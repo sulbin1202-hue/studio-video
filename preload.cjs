@@ -1,0 +1,32 @@
+// Cầu nối an toàn giữa giao diện và phần máy: giao diện chỉ gọi được đúng các việc liệt kê ở đây.
+const {contextBridge, ipcRenderer} = require('electron');
+
+contextBridge.exposeInMainWorld('bs', {
+  state: () => ipcRenderer.invoke('state'),
+  saveConfig: (patch) => ipcRenderer.invoke('config:save', patch),
+  getChannel: (id) => ipcRenderer.invoke('channel:get', id),
+  saveChannel: (c) => ipcRenderer.invoke('channel:save', c),
+  pickLegacy: () => ipcRenderer.invoke('legacy:pick'),
+  pickDataDir: () => ipcRenderer.invoke('data:pick'),
+  runChecks: () => ipcRenderer.invoke('checks:run'),
+  updateCheck: () => ipcRenderer.invoke('update:check'),
+  updateApply: () => ipcRenderer.invoke('update:apply'),
+  action: (name) => ipcRenderer.invoke('action', name),
+  setApiKey: (k) => ipcRenderer.invoke('apikey:set', k),
+  chatLoad: (id) => ipcRenderer.invoke('chat:load', id),
+  chatReset: (id) => ipcRenderer.invoke('chat:reset', id),
+  chatAsk: (channelId, text) => ipcRenderer.invoke('chat:ask', {channelId, text}),
+  chatCancel: () => ipcRenderer.invoke('chat:cancel'),
+  projects: (channelId) => ipcRenderer.invoke('project:list', channelId),
+  project: (channelId, id) => ipcRenderer.invoke('project:get', {channelId, id}),
+  projectCreate: (o) => ipcRenderer.invoke('project:create', o),
+  projectRerun: (channelId, id) => ipcRenderer.invoke('project:rerun', {channelId, id}),
+  projectChoose: (channelId, id, index) => ipcRenderer.invoke('project:choose', {channelId, id, index}),
+  projectRevise: (channelId, id, request) => ipcRenderer.invoke('project:revise', {channelId, id, request}),
+  projectEdit: (channelId, id, script) => ipcRenderer.invoke('project:edit', {channelId, id, script}),
+  projectApprove: (channelId, id) => ipcRenderer.invoke('project:approve', {channelId, id}),
+  projectArchive: (channelId, id, archived) => ipcRenderer.invoke('project:archive', {channelId, id, archived}),
+  candidates: (channelId, query, exclude) => ipcRenderer.invoke('project:candidates', {channelId, query, exclude}),
+  onProjectChanged: (fn) => ipcRenderer.on('project:changed', (_e, ev) => fn(ev)),
+  onChatEvent: (fn) => ipcRenderer.on('chat:event', (_e, ev) => fn(ev)),
+});

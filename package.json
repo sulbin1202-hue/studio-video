@@ -1,0 +1,16 @@
+{
+  "name": "bin-studio",
+  "productName": "Bin Studio",
+  "version": "0.2.1",
+  "private": true,
+  "description": "Bin Studio: làm video YouTube trên máy, trợ lý AI dùng gói Claude",
+  "type": "module",
+  "main": "main.mjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.mjs"
+  },
+  "devDependencies": {
+    "electron": "45.6.1"
+  }
+}

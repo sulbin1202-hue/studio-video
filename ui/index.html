@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: file:; media-src 'self' file:; style-src 'self'; script-src 'self'">
+<title>Bin Studio</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <nav id="side">
+    <div class="brand">Bin <b>Studio</b></div>
+    <button class="nav on" data-view="home">Trang chủ</button>
+    <button class="nav" data-view="channels">Kênh</button>
+    <button class="nav" data-view="kho" title="Có ở giai đoạn 5">Kho tư liệu</button>
+    <div class="grow"></div>
+    <button class="nav small" data-view="checks">Kiểm tra máy</button>
+    <button class="nav small" data-view="settings">Cài đặt</button>
+    <div class="ver" id="ver"></div>
+  </nav>
+
+  <main>
+    <header id="top">
+      <label class="pick">Kênh
+        <select id="chanSel"></select>
+      </label>
+      <div class="lights">
+        <span class="light" id="lightAi" title="Trợ lý AI">AI</span>
+        <span class="light ok" id="lightMay" title="Máy dựng">Máy rảnh</span>
+      </div>
+      <button class="primary hidden" id="updBadge">⬆ Có bản mới: Cập nhật</button>
+      <button class="ghost" id="toggleChat">Trợ lý AI</button>
+    </header>
+
+    <section class="view on" id="view-home">
+      <div class="box red">
+        <div class="box-h"><h2>Dự án đang làm</h2><button class="primary" id="newProject">＋ Dự án mới</button></div>
+        <form id="newForm" class="newform hidden" autocomplete="off">
+          <label>Ý tưởng video (viết tự nhiên, càng rõ càng tốt)<textarea id="npIdea" rows="3" required maxlength="2000" placeholder="Ví dụ: Vệ sinh laptop tại nhà, so sánh nhiệt độ trước và sau, có nên mang ra tiệm không"></textarea></label>
+          <div class="row">
+            <label class="inline">Thời lượng (phút)<input id="npMin" type="number" min="1" max="15" step="0.5"></label>
+            <label class="radio"><input type="checkbox" id="npSurvey"> Phòng Khảo sát xem video cùng chủ đề trước (tốn thêm 1 lượt AI)</label>
+          </div>
+          <div class="row"><button class="primary" type="submit" id="npGo">Bắt đầu họp</button><button class="ghost" type="button" id="npCancel">Đóng</button><span id="npMsg" class="muted small"></span></div>
+        </form>
+        <div id="projList" class="plist"></div>
+      </div>
+      <div class="grid2">
+        <div class="box">
+          <h3>Hạn mức AI (gói Claude)</h3>
+          <div class="meter" id="meter"></div>
+          <p class="muted small">App chỉ đếm số lượt gọi. Số % chính xác xem ở trang của Claude.</p>
+          <button class="ghost" data-action="open-usage">Xem hạn mức chính xác</button>
+        </div>
+        <div class="box">
+          <h3>Kênh đang chọn</h3>
+          <div id="chanCard" class="muted">Chưa có kênh.</div>
+        </div>
+      </div>
+      <details class="box"><summary>Đã làm / Đã đăng</summary><div id="projDone" class="plist"></div></details>
+    </section>
+
+    <section class="view" id="view-project">
+      <div class="box-h"><div class="row m0"><button class="ghost" id="projBack">← Trang chủ</button><h2 id="projTitle" class="m0"></h2></div><button class="ghost" id="projArchive"></button></div>
+      <div id="projBody"></div>
+    </section>
+
+    <section class="view" id="view-channels">
+      <div class="box-h"><h2>Kênh</h2><button class="primary" id="newChannel">＋ Kênh mới</button></div>
+      <div id="chanList" class="cards"></div>
+      <form id="chanForm" class="box hidden" autocomplete="off">
+        <h3 id="chanFormTitle">Hồ sơ kênh</h3>
+        <input type="hidden" name="id">
+        <div class="grid2">
+          <label>Tên kênh<input name="name" required maxlength="80"></label>
+          <label>Nguồn ý tưởng (trang web, chủ đề)<input name="ideaSource"></label>
+        </div>
+        <label>Chủ đề chính<textarea name="topic" rows="2"></textarea></label>
+        <label>Khán giả<textarea name="audience" rows="2"></textarea></label>
+        <label>Giọng văn<textarea name="tone" rows="2"></textarea></label>
+        <label>Cách hiện logo<input name="logoRule"></label>
+        <div class="grid3">
+          <label>Kiểu nhạc nền<input name="music.mood"></label>
+          <label>Nhịp thấp nhất (BPM)<input name="music.bpmMin" type="number" min="60" max="200"></label>
+          <label>Nhịp cao nhất (BPM)<input name="music.bpmMax" type="number" min="60" max="200"></label>
+        </div>
+        <div class="grid3">
+          <label>Phụ đề: số chữ mỗi lần<input name="subtitles.wordsPerShow" type="number" min="1" max="8"></label>
+          <label>Phụ đề: chữ mỗi giây<input name="subtitles.wordsPerSecond" type="number" min="1" max="6" step="0.5"></label>
+          <label>Ghi chú giọng đọc<input name="voice.note"></label>
+        </div>
+        <details><summary>Nội quy riêng của kênh</summary>
+          <textarea name="rules" rows="14" class="mono"></textarea>
+        </details>
+        <details><summary>Nâng cao</summary>
+          <label>Thư mục bộ dựng (studio)<input name="engineDir"></label>
+          <label>Thư mục logo<input name="logoDir"></label>
+        </details>
+        <div class="row"><button class="primary" type="submit">Lưu kênh</button><button class="ghost" type="button" id="chanCancel">Đóng</button><span id="chanMsg" class="muted"></span></div>
+      </form>
+    </section>
+
+    <section class="view" id="view-kho">
+      <div class="box"><h2>Kho tư liệu</h2><p class="muted">Lưới ảnh các đoạn footage, rê chuột để xem thử, lọc theo kênh và chủ đề. Có ở giai đoạn 5. Hiện tại kho vẫn nằm trong studio cũ.</p></div>
+    </section>
+
+    <section class="view" id="view-checks">
+      <div class="box-h"><h2>Kiểm tra máy</h2><button class="primary" id="runChecks">Kiểm tra lại</button></div>
+      <ul id="checkList" class="checks"></ul>
+    </section>
+
+    <section class="view" id="view-settings">
+      <h2>Cài đặt</h2>
+      <div class="box">
+        <h3>Nguồn AI</h3>
+        <label class="radio"><input type="radio" name="aiSource" value="plan"> Gói Claude của anh (mặc định, trừ vào hạn mức gói)</label>
+        <label class="radio"><input type="radio" name="aiSource" value="api"> API key (dự phòng, tính tiền theo lượt)</label>
+        <div id="apiBox" class="hidden">
+          <label>API key từ Claude Console<input id="apiKey" type="password" placeholder="sk-ant-..."></label>
+          <div class="row"><button class="ghost" id="saveKey">Lưu khóa</button><button class="ghost" id="clearKey">Xóa khóa</button><span id="keyMsg" class="muted"></span></div>
+        </div>
+      </div>
+      <div class="box grid3">
+        <label>Model cho chat<select data-model="chat"></select></label>
+        <label>Model viết kịch bản<select data-model="script"></select></label>
+        <label>Model quét kho<select data-model="scan"></select></label>
+      </div>
+      <div class="box">
+        <label>Thời lượng video dài mặc định (phút)<input id="targetMinutes" type="number" min="1" max="15" step="0.5"></label>
+        <p class="muted small">Gói Pro: nên để khoảng 3 phút.</p>
+      </div>
+      <div class="box">
+        <h3>Cập nhật Bin Studio</h3>
+        <p id="updText" class="muted">Phiên bản hiện tại: <b id="updVer"></b></p>
+        <ul id="updNotes" class="small"></ul>
+        <div class="row"><button class="ghost" id="updCheck">Kiểm tra cập nhật</button><button class="primary hidden" id="updGo">Cập nhật ngay</button><button class="ghost hidden" id="updGit">Cài Git</button><button class="ghost hidden" id="updLogin">Đăng nhập GitHub</button></div>
+      </div>
+      <div class="box">
+        <h3>Dữ liệu</h3>
+        <p>Thư mục dữ liệu: <code id="dataDir"></code></p>
+        <div class="row"><button class="ghost" data-action="open-data">Mở thư mục</button><button class="ghost" id="pickData">Đổi chỗ lưu</button><button class="ghost" id="pickLegacy">Chọn thư mục studio cũ</button></div>
+        <p class="muted small" id="legacyDir"></p>
+      </div>
+    </section>
+  </main>
+
+  <aside id="chat">
+    <div class="chat-h"><b>Trợ lý AI</b><span class="muted small" id="chatChan"></span><button class="ghost small" id="chatNew" title="Bắt đầu cuộc trò chuyện mới">Mới</button></div>
+    <div id="msgs"></div>
+    <div id="chatStatus" class="muted small"></div>
+    <form id="chatForm">
+      <textarea id="chatIn" rows="3" placeholder="Nhắn cho trợ lý... (Enter để gửi, Shift+Enter xuống dòng)"></textarea>
+      <div class="row"><button class="primary" type="submit" id="chatSend">Gửi</button><button class="ghost hidden" type="button" id="chatStop">Dừng</button></div>
+    </form>
+  </aside>
+</div>
+<div id="modal" class="modal hidden"><div class="modal-in">
+  <div class="box-h"><h3 id="modalTitle" class="m0"></h3><button class="ghost" id="modalClose">Đóng</button></div>
+  <input id="modalSearch" placeholder="Tìm đoạn theo từ khóa, Enter để tìm">
+  <div id="modalBody"></div>
+</div></div>
+<script src="md.js"></script>
+<script src="app.js"></script>
+<script src="player.js"></script>
+<script src="project.js"></script>
+</body>
+</html>
