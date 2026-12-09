@@ -1,5 +1,5 @@
 // Bin Studio: cửa sổ chính (Electron). Mọi việc nặng chạy ở đây, giao diện chỉ gọi qua window.bs (preload.cjs).
-import {app, BrowserWindow, ipcMain, dialog, shell, safeStorage} from 'electron';
+import {app, BrowserWindow, ipcMain, dialog, shell, safeStorage, clipboard} from 'electron';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -13,9 +13,10 @@ import {resolveClaudeBin, buildArgs, buildEnv, runClaude, runSimple, friendlyErr
 import {systemPrompt, projectSystemPrompt, loadChat, appendChat, resetChat} from './core/assistant.mjs';
 import {writeJson} from './core/store.mjs';
 import {loadSegments, rankSegments, thumbPath, videoPath} from './core/kho.mjs';
-import {STEPS, createProject, getProject, saveProject, listProjects, projectPath} from './core/projects.mjs';
+import {STEPS, createProject, getProject, saveProject, listProjects, projectPath, markPosted} from './core/projects.mjs';
 import {runSurvey, runMeeting, chooseOption, runScript, reviseScript, editScript, approveScript} from './core/pipeline.mjs';
 import {indexSegments, analyze, buildTimeline} from './core/script.mjs';
+import {buildPostText, PLATFORMS, accountUrl} from './core/platforms.mjs';
 import {winConsoleCommand} from './core/winconsole.mjs';
 import {resolveGit, checkUpdate, applyUpdate} from './core/update.mjs';
 import {loadLog, saveLog, recordCall, summarize} from './core/quota.mjs';
@@ -367,6 +368,32 @@ ipcMain.handle('project:approve', (_e, {channelId, id}) => {
   writeJson(projectPath(ctx.cfg.dataDir, p, 'job.json'), r.job);
   saveProject(ctx.cfg.dataDir, r.project);
   return {ok: true};
+});
+// Hub đăng: chữ soạn sẵn cho từng nền tảng + trạng thái đã đăng.
+ipcMain.handle('project:hub', (_e, {channelId, id}) => {
+  const cfg = config();
+  const p = getProject(cfg.dataDir, channelId, id);
+  const ch = getChannel(cfg.dataDir, channelId);
+  if (!p || !ch) return null;
+  const yt = p.posted?.youtube?.url || '';
+  const rows = [{id: 'youtube', name: 'YouTube', enabled: true, manual: false, account: ch.youtube.url, open: ch.youtube.studioUrl || 'https://studio.youtube.com/', channelUrl: ch.youtube.channelId ? `https://www.youtube.com/channel/${ch.youtube.channelId}` : '', ...buildPostText('youtube', p.script)}];
+  for (const pl of PLATFORMS) {
+    const c = ch.platforms[pl.id];
+    if (!c.enabled) continue;
+    rows.push({id: pl.id, name: pl.name, enabled: true, manual: true, account: c.account, note: c.note, open: pl.post, accountUrl: accountUrl(pl.id, c.account), ...buildPostText(pl.id, p.script, {link: yt})});
+  }
+  return {rows: rows.map((r) => ({...r, posted: p.posted?.[r.id] || null})), hasScript: !!p.script, approved: !!p.approvedAt, ytLinked: !!ch.youtube.url, channelName: ch.name};
+});
+ipcMain.handle('project:posted', (_e, {channelId, id, platform, done, url}) => {
+  const cfg = config();
+  const p = getProject(cfg.dataDir, channelId, id);
+  if (!p) return false;
+  saveProject(cfg.dataDir, markPosted(p, platform, {done, url}));
+  return true;
+});
+ipcMain.handle('clipboard:write', (_e, text) => {
+  clipboard.writeText(String(text || '').slice(0, 20000));
+  return true;
 });
 ipcMain.handle('project:archive', (_e, {channelId, id, archived}) => {
   const cfg = config();

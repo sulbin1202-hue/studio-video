@@ -28,7 +28,7 @@ function render() {
     : '<option value="">(chưa có kênh)</option>';
   $('#chatChan').textContent = ch ? '· ' + ch.name : '';
   $('#chanCard').innerHTML = ch
-    ? `<div class="t"><b>${esc(ch.name)}</b></div><div class="muted">${esc(ch.topic || 'Chưa ghi chủ đề')}</div><div class="muted small">YouTube: ${ch.youtube.connected ? 'đã kết nối' : 'chưa kết nối'}</div>`
+    ? `<div class="t"><b>${esc(ch.name)}</b></div><div class="muted">${esc(ch.topic || 'Chưa ghi chủ đề')}</div><div class="muted small">YouTube: ${ch.youtube.url ? 'đã nối kênh' : 'chưa nối kênh'}</div>`
     : 'Chưa có kênh. Vào mục Kênh để tạo, hoặc Cài đặt > Chọn thư mục studio cũ.';
   renderQuota();
   renderChannels();
@@ -116,7 +116,7 @@ function renderChannels() {
   $('#chanList').innerHTML =
     S.channels
       .map(
-        (c) => `<div class="card ${ch && c.id === ch.id ? 'on' : ''}" data-id="${esc(c.id)}"><div class="t">${esc(c.name)}</div><div class="d">${esc(c.topic || 'Chưa ghi chủ đề')}</div><div class="d">YouTube: ${c.youtube.connected ? 'đã kết nối' : 'chưa kết nối'}</div></div>`,
+        (c) => `<div class="card ${ch && c.id === ch.id ? 'on' : ''}" data-id="${esc(c.id)}"><div class="t">${esc(c.name)}</div><div class="d">${esc(c.topic || 'Chưa ghi chủ đề')}</div><div class="d">YouTube: ${c.youtube.url ? 'đã nối kênh' : 'chưa nối kênh'}</div></div>`,
       )
       .join('') || '<p class="muted">Chưa có kênh nào.</p>';
   $$('#chanList .card').forEach((el) => el.addEventListener('click', () => openChannel(el.dataset.id)));
@@ -130,10 +130,31 @@ function setPath(o, p, v) {
   cur[ks.at(-1)] = v;
 }
 
+const PLATS = [['facebook', 'Facebook', 'https://facebook.com/ten-trang'], ['instagram', 'Instagram', '@ten.tai.khoan'], ['threads', 'Threads', '@ten.tai.khoan'], ['tiktok', 'TikTok', '@ten.tai.khoan'], ['x', 'X (Twitter)', '@ten.tai.khoan']];
+function platRows() {
+  $('#platRows').innerHTML = PLATS.map(
+    ([id, name, ph]) => `<div class="plat"><label class="radio"><input type="checkbox" name="platforms.${id}.enabled"> ${name}</label><input name="platforms.${id}.account" placeholder="${ph}"><input name="platforms.${id}.note" placeholder="Ghi chú (ví dụ: dùng tài khoản công ty)"></div>`,
+  ).join('');
+}
+const YT_RE = /(UC[\w-]{22})|(@[\w.\-]{2,60})/;
+function ytInfo() {
+  const v = $('#chanForm [name="youtube.url"]').value.trim();
+  const m = v.match(YT_RE);
+  $('#ytInfo').textContent = !v ? 'Chưa nối kênh YouTube.' : m ? 'Nhận ra kênh: ' + m[0] : 'Địa chỉ này chưa đúng dạng, app sẽ báo khi lưu.';
+  $('#ytOpen').disabled = !m;
+}
+$('#chanForm [name="youtube.url"]').addEventListener('input', ytInfo);
+$('#ytOpen').addEventListener('click', () => {
+  const m = $('#chanForm [name="youtube.url"]').value.match(YT_RE);
+  if (!m) return;
+  window.open(m[1] ? 'https://studio.youtube.com/channel/' + m[1] : 'https://studio.youtube.com/', '_blank');
+});
 async function openChannel(id) {
   const c = id ? await window.bs.getChannel(id) : {name: '', music: {bpmMin: 110, bpmMax: 130, mood: ''}, subtitles: {wordsPerShow: 1, wordsPerSecond: 3}, voice: {note: ''}, rules: ''};
   const f = $('#chanForm');
-  $$('#chanForm [name]').forEach((el) => (el.value = getPath(c, el.name) ?? ''));
+  platRows();
+  $$('#chanForm [name]').forEach((el) => (el.type === 'checkbox' ? (el.checked = !!getPath(c, el.name)) : (el.value = getPath(c, el.name) ?? '')));
+  ytInfo();
   $('#chanFormTitle').textContent = id ? 'Hồ sơ kênh: ' + c.name : 'Kênh mới';
   $('#chanMsg').textContent = '';
   f.classList.remove('hidden');
@@ -144,7 +165,7 @@ $('#chanCancel').addEventListener('click', () => $('#chanForm').classList.add('h
 $('#chanForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const data = {};
-  $$('#chanForm [name]').forEach((el) => setPath(data, el.name, el.type === 'number' ? Number(el.value) : el.value));
+  $$('#chanForm [name]').forEach((el) => setPath(data, el.name, el.type === 'checkbox' ? el.checked : el.type === 'number' ? Number(el.value) : el.value));
   const r = await window.bs.saveChannel(data);
   if (!r.ok) {
     $('#chanMsg').textContent = r.errors.join(' ');

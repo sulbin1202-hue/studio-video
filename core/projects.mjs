@@ -40,6 +40,7 @@ export function createProject(dataDir, channelId, {idea, targetMin = 3, wantSurv
     scriptWarnings: [],
     approvedAt: 0,
     archived: false,
+    posted: {},
     log: [{t: now, dept: 'Anh Bin', text: 'Tạo dự án: ' + text.slice(0, 200)}],
     createdAt: now,
     updatedAt: now,
@@ -77,4 +78,14 @@ export function listProjects(dataDir, channelId) {
 
 export function projectPath(dataDir, p, file = '') {
   return path.join(projDir(dataDir, p.channelId, p.id), file);
+}
+
+// Hub đăng: ghi nhớ nền tảng nào anh đã đăng (và link bài nếu có). Chỉ nhận nền tảng đã biết.
+export function markPosted(p, platform, {done = true, url = ''} = {}, {now = Date.now()} = {}) {
+  if (!['youtube', 'facebook', 'instagram', 'threads', 'tiktok', 'x'].includes(platform)) return p;
+  const u = /^https:\/\//i.test(String(url)) ? String(url).slice(0, 500) : '';
+  const posted = {...(p.posted || {})};
+  if (done) posted[platform] = {at: now, url: u};
+  else delete posted[platform];
+  return {...addLog(p, 'Anh Bin', `${done ? 'Đã đăng' : 'Bỏ dấu đã đăng'} trên ${platform}.`, now), posted};
 }

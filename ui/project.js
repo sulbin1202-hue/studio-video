@@ -66,13 +66,49 @@
           }</section>`;
         })
         .join('') +
+      (p.script ? '<div class="box" id="hubBox"></div>' : '') +
       `<details class="box"><summary>Các phòng đã làm gì (nhật ký)</summary><ul class="log">${p.log
         .slice()
         .reverse()
         .map((l) => `<li><span class="muted small">${new Date(l.t).toLocaleString('vi-VN')}</span> <b>${esc(l.dept)}</b>: ${esc(l.text)}</li>`)
         .join('')}</ul></details>`;
     wire(v);
+    loadHub();
   }
+
+  // ---- Hub đăng bài: chữ soạn sẵn cho từng nền tảng, anh đăng tay rồi tick ----
+  async function loadHub() {
+    const box = $('#hubBox');
+    if (!box || !cur) return;
+    const hub = await window.bs.projectHub(cur.channelId, cur.id);
+    if (!hub) return;
+    const warn = hub.ytLinked ? '' : '<p class="warns-line">Kênh này chưa nối địa chỉ YouTube Studio. Vào mục Kênh, mở kênh, dán địa chỉ vào ô “Kênh YouTube để đăng”, để đăng đúng kênh.</p>';
+    box.innerHTML = `<h3>Hub đăng bài · kênh ${esc(hub.channelName)}</h3>${warn}<p class="muted small">Đăng tự động lên YouTube có ở giai đoạn 4 (đúng kênh đã nối). Bây giờ app soạn sẵn chữ, anh bấm Sao chép, mở trang đăng, đăng xong tick “Đã đăng”.</p>` +
+      hub.rows
+        .map(
+          (r) => `<div class="hubrow ${r.posted ? 'done' : ''}" data-plat="${esc(r.id)}">
+        <div class="hub-h"><b>${esc(r.name)}</b>${r.account ? `<span class="muted small">${esc(r.account)}</span>` : ''}<span class="grow"></span>
+          <a class="btnlink" href="${esc(r.open)}" target="_blank">Mở trang đăng</a>
+          <label class="inline"><input type="checkbox" data-done="${esc(r.id)}" ${r.posted ? 'checked' : ''}> Đã đăng</label></div>
+        ${r.note ? `<p class="muted small">${esc(r.note)}</p>` : ''}
+        ${hub.hasScript ? `<div class="hub-b">${r.id === 'youtube' ? hubField('Tiêu đề', r.title) + hubField('Mô tả', r.body) + hubField('Thẻ và bình luận ghim', r.extra) : hubField('Nội dung đăng', r.body)}</div>` : '<p class="muted small">Chưa có kịch bản để soạn chữ.</p>'}
+        ${r.posted ? `<input class="posturl" data-url="${esc(r.id)}" placeholder="Dán link bài đã đăng (không bắt buộc)" value="${esc(r.posted.url || '')}">` : ''}
+      </div>`,
+        )
+        .join('');
+    $$('[data-copy]', box).forEach((b) => b.addEventListener('click', async () => {
+      await window.bs.copy(b.previousElementSibling.value);
+      const t = b.textContent;
+      b.textContent = 'Đã chép ✓';
+      setTimeout(() => (b.textContent = t), 1200);
+    }));
+    $$('[data-done]', box).forEach((c) => c.addEventListener('change', async () => {
+      await window.bs.projectPosted(cur.channelId, cur.id, c.dataset.done, c.checked, '');
+      loadHub();
+    }));
+    $$('[data-url]', box).forEach((i) => i.addEventListener('change', () => window.bs.projectPosted(cur.channelId, cur.id, i.dataset.url, true, i.value)));
+  }
+  const hubField = (label, text) => (text ? `<div class="hubf"><span class="muted small">${esc(label)}</span><textarea readonly rows="${Math.min(8, Math.max(2, String(text).split('\n').length + 1))}">${esc(text)}</textarea><button class="ghost small" data-copy>Sao chép</button></div>` : '');
 
   function stepNote(p, n) {
     if (n === 1) return p.wantSurvey ? 'có khảo sát' : '';

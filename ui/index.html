@@ -89,6 +89,17 @@
           <label>Phụ đề: chữ mỗi giây<input name="subtitles.wordsPerSecond" type="number" min="1" max="6" step="0.5"></label>
           <label>Ghi chú giọng đọc<input name="voice.note"></label>
         </div>
+        <div class="box sub">
+          <h3>Kênh YouTube để đăng</h3>
+          <label>Địa chỉ kênh YouTube Studio (dán link trên thanh địa chỉ khi anh mở Studio của kênh này)<input name="youtube.url" placeholder="https://studio.youtube.com/channel/UC..."></label>
+          <div class="row"><span id="ytInfo" class="muted small"></span><button class="ghost small" type="button" id="ytOpen">Mở YouTube Studio của kênh</button></div>
+          <p class="muted small">Cách lấy: mở studio.youtube.com, chọn đúng kênh (bấm avatar, Chuyển đổi tài khoản), copy cả địa chỉ trên thanh trình duyệt. Chấp nhận cả link trang kênh hoặc @tên kênh. Lúc đăng video, app đối chiếu đúng kênh này.</p>
+        </div>
+        <div class="box sub">
+          <h3>Kênh truyền thông khác (hub đăng thủ công)</h3>
+          <p class="muted small">Tick nền tảng nào kênh này dùng. App soạn sẵn chữ đăng cho từng nơi, mở đúng trang, anh bấm đăng rồi tick "Đã đăng". Chưa nền tảng nào đăng tự động được.</p>
+          <div id="platRows"></div>
+        </div>
         <details><summary>Nội quy riêng của kênh</summary>
           <textarea name="rules" rows="14" class="mono"></textarea>
         </details>

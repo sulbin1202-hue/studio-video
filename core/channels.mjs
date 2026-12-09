@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {readJson, writeJson, ensureDir} from './store.mjs';
+import {parseYoutubeChannel, blankPlatforms, cleanPlatforms} from './platforms.mjs';
 
 const MAX_TEXT = 2000;
 
@@ -31,7 +32,8 @@ export function blankChannel(name = '') {
     voice: {model: 'eleven_v3', note: ''},
     music: {bpmMin: 110, bpmMax: 130, mood: 'công nghệ, nhịp mạnh'},
     subtitles: {wordsPerShow: 1, wordsPerSecond: 3},
-    youtube: {connected: false, label: ''},
+    youtube: {connected: false, label: '', url: '', channelId: '', handle: '', studioUrl: ''},
+    platforms: blankPlatforms(),
     engineDir: '',
     createdAt: 0,
   };
@@ -39,6 +41,13 @@ export function blankChannel(name = '') {
 
 const clip = (v) => String(v ?? '').slice(0, MAX_TEXT).trim();
 const num = (v, lo, hi, d) => (Number.isFinite(Number(v)) && Number(v) >= lo && Number(v) <= hi ? Number(v) : d);
+
+// Ô địa chỉ YouTube: hiểu link Studio / trang kênh / @handle / mã UC. "connected" = app đã biết kênh nào (chưa phải đăng nhập OAuth).
+function cleanYoutube(y = {}) {
+  const url = clip(y.url);
+  const p = parseYoutubeChannel(url);
+  return {connected: !!(p || y.connected), label: clip(y.label), url, channelId: p?.channelId || '', handle: p?.handle || '', studioUrl: p?.studioUrl || ''};
+}
 
 // Làm sạch dữ liệu từ giao diện trước khi lưu. Trả về {channel, errors}.
 export function validateChannel(input) {
@@ -64,16 +73,20 @@ export function validateChannel(input) {
       wordsPerShow: num(c.subtitles?.wordsPerShow, 1, 8, 1),
       wordsPerSecond: num(c.subtitles?.wordsPerSecond, 1, 6, 3),
     },
-    youtube: {connected: !!c.youtube?.connected, label: clip(c.youtube?.label)},
+    youtube: cleanYoutube(c.youtube),
+    platforms: cleanPlatforms(c.platforms),
     engineDir: clip(c.engineDir),
     createdAt: Number(c.createdAt) || 0,
   };
   const errors = [];
   if (!out.name) errors.push('Kênh cần có tên.');
+  if (out.youtube.url && !parseYoutubeChannel(out.youtube.url)) errors.push('Địa chỉ YouTube chưa đúng. Dán link YouTube Studio (studio.youtube.com/channel/UC...), link trang kênh hoặc @tên kênh.');
   if (out.music.bpmMin > out.music.bpmMax) errors.push('Nhịp nhạc thấp nhất phải nhỏ hơn nhịp cao nhất.');
   return {channel: out, errors};
 }
 
+// Kênh lưu từ bản cũ chưa có các trường mới: bù mặc định khi đọc.
+const upgrade = (c) => (c ? {...blankChannel(), ...c, youtube: {...blankChannel().youtube, ...c.youtube}, platforms: cleanPlatforms(c.platforms)} : c);
 const dirOf = (dataDir, id) => path.join(dataDir, 'kenh', id);
 
 export function listChannels(dataDir) {
@@ -83,13 +96,14 @@ export function listChannels(dataDir) {
     .readdirSync(root)
     .map((id) => readJson(path.join(root, id, 'kenh.json'), null))
     .filter(Boolean)
+    .map(upgrade)
     .sort((a, b) => a.createdAt - b.createdAt);
 }
 
 export function getChannel(dataDir, id) {
   const c = readJson(path.join(dirOf(dataDir, id), 'kenh.json'), null);
   if (!c) return null;
-  return {...c, rules: readRules(dataDir, id)};
+  return {...upgrade(c), rules: readRules(dataDir, id)};
 }
 
 export function readRules(dataDir, id) {
