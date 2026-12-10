@@ -46,6 +46,27 @@ export const OPTIONS_SCHEMA = {
   required: ['options'],
 };
 
+// Làm lại từ video mẫu: tách khung cảnh của video mẫu và đưa 2 phương án làm lại bằng kho của mình.
+export const MAU_SCHEMA = {
+  type: 'object',
+  properties: {
+    summary: {type: 'string'},
+    whyWorks: {type: 'array', items: {type: 'string'}, maxItems: 6},
+    khung: {
+      type: 'array',
+      minItems: 3,
+      maxItems: 16,
+      items: {
+        type: 'object',
+        properties: {from: {type: 'number'}, to: {type: 'number'}, purpose: {type: 'string'}, idea: {type: 'string'}, visual: {type: 'string'}},
+        required: ['from', 'to', 'purpose', 'idea'],
+      },
+    },
+    options: OPTIONS_SCHEMA.properties.options,
+  },
+  required: ['summary', 'khung', 'options'],
+};
+
 const BEAT = {
   type: 'object',
   properties: {
@@ -133,14 +154,33 @@ const SCRIPT_RULES = [
   '9. thumb.photo là id một đoạn đẹp nhất (ảnh thật), thumb.lines tối đa 2 dòng, mỗi dòng tối đa 3 từ.',
 ].join('\n');
 
-export function scriptPrompt({brief, option, targetMin, segments, survey}) {
+export const MAU_RULE = '10. LÀM LẠI TỪ VIDEO MẪU: giữ cấu trúc, thứ tự ý và nhịp (mốc giờ) của khung bên dưới, nhưng KHÔNG chép lời của video mẫu. Viết lời hoàn toàn mới bằng giọng kênh mình, dùng hình thật trong kho của mình. Ý nào video mẫu có mà kho không có hình thì đổi sang ý tương đương kho có, hoặc ghi canQuay.';
+
+export function mauPrompt({brief, model, digest, targetMin, coverage, segCount}) {
+  return [
+    ROLE,
+    'Việc: anh muốn LÀM LẠI một video mẫu bằng tư liệu của kênh mình. Đọc lời và mốc giờ của video mẫu dưới đây.',
+    '1. summary: video mẫu kể gì, theo nhịp nào (2-4 câu). whyWorks: vì sao nó hút người xem (hook, nhịp, cao trào, cái kết).',
+    '2. khung: tách video mẫu thành các cảnh theo mốc giờ (from, to tính bằng giây). purpose = vai trò cảnh (hook, mở máy, phát hiện, xử lý, kết quả, chốt...), idea = ý chính của cảnh bằng lời của bạn (không chép nguyên câu), visual = hình đoán được từ lời.',
+    `3. options: 2 phương án làm lại bằng kho của mình. Phương án 1 giữ sát nhịp và độ dài video mẫu. Phương án 2 giữ khung nhưng phát triển thành video khoảng ${targetMin} phút (dưới 5 phút) có thêm giá trị (mẹo, số đo trước/sau). Hook là câu hỏi mở chỉ trả lời ở cuối. outline đi theo thứ tự khung. footageNote: kho có đủ hình cho từng cảnh không, thiếu gì cần quay thêm.`,
+    'Không chép lời người khác vào phương án. Không bịa số liệu: chỉ dùng số có trong kho hoặc để trống.',
+    '',
+    `## Kênh\n${brief}`,
+    `## Video mẫu: ${model.title || model.id} (${model.channel || 'không rõ kênh'}, ${model.durationSec ? Math.round(model.durationSec) + ' giây' : 'không rõ độ dài'})`,
+    digest || '(không có lời: chỉ có hình và nhạc)',
+    `## Kho tư liệu của mình (${segCount} đoạn hợp chủ đề). Chủ đề có nhiều hình nhất:\n${coverage || '(kho trống)'}`,
+  ].join('\n');
+}
+
+export function scriptPrompt({brief, option, targetMin, segments, survey, khung}) {
   return [
     ROLE,
     `Việc: viết KỊCH BẢN video dài khoảng ${targetMin} phút theo phương án đã chọn, kèm tiêu đề, mô tả (có mốc chương), tag, hashtag, bình luận ghim, thumbnail.`,
-    SCRIPT_RULES,
+    SCRIPT_RULES + (khung ? '\n' + MAU_RULE : ''),
     '',
     `## Kênh\n${brief}`,
     `## Phương án đã chọn\n${JSON.stringify(option, null, 1)}`,
+    khung ? `## Khung video mẫu (giữ cấu trúc và nhịp, không chép lời)\n${khung}` : '',
     survey ? `## Bài học từ khảo sát\n${survey}` : '',
     `## Kho tư liệu (id | giây | hạng | mô tả)\n${segments || '(kho chưa có đoạn hợp chủ đề: để footage rỗng và ghi canQuay)'}`,
   ]
@@ -148,15 +188,18 @@ export function scriptPrompt({brief, option, targetMin, segments, survey}) {
     .join('\n');
 }
 
-export function revisePrompt({brief, script, request, segments}) {
+export function revisePrompt({brief, script, request, segments, khung}) {
   return [
     ROLE,
     'Việc: SỬA kịch bản dưới đây theo yêu cầu của anh. Giữ nguyên những phần anh không nhắc tới. Trả về kịch bản đầy đủ.',
-    SCRIPT_RULES,
+    SCRIPT_RULES + (khung ? '\n' + MAU_RULE : ''),
+    khung ? `## Khung video mẫu\n${khung}` : '',
     '',
     `## Kênh\n${brief}`,
     `## Yêu cầu sửa của anh\n${request}`,
     `## Kịch bản hiện tại\n${JSON.stringify(script)}`,
     `## Kho tư liệu (id | giây | hạng | mô tả)\n${segments}`,
-  ].join('\n');
+  ]
+    .filter(Boolean)
+    .join('\n');
 }

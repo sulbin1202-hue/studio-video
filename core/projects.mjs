@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {readJson, writeJson, ensureDir} from './store.mjs';
 import {slugify} from './channels.mjs';
+import {parseVideoId} from './mau.mjs';
 
 // Các bước anh thấy trên màn dự án (đúng luồng anh muốn).
 export const STEPS = [
@@ -16,8 +17,10 @@ export const STEPS = [
 
 const projDir = (dataDir, channelId, id) => path.join(dataDir, 'kenh', channelId, 'du-an', id);
 
-export function createProject(dataDir, channelId, {idea, targetMin = 3, wantSurvey = false}, {now = Date.now()} = {}) {
-  const text = String(idea || '').trim().slice(0, 3000);
+export function createProject(dataDir, channelId, {idea, targetMin = 3, wantSurvey = false, mauUrl = ''}, {now = Date.now()} = {}) {
+  const mid = mauUrl ? parseVideoId(mauUrl) : '';
+  if (mauUrl && !mid) return {ok: false, errors: ['Link video mẫu không đúng. Anh dán link YouTube (video hoặc Shorts).']};
+  const text = (String(idea || '').trim() || (mid ? `Làm lại từ video mẫu ${mid}` : '')).slice(0, 3000);
   if (!text) return {ok: false, errors: ['Anh ghi ý tưởng video trước nhé.']};
   const base = slugify(text.split(/\n/)[0]).slice(0, 50);
   let id = base;
@@ -29,7 +32,8 @@ export function createProject(dataDir, channelId, {idea, targetMin = 3, wantSurv
     title: text.split(/\n/)[0].slice(0, 100),
     idea: text,
     targetMin: Number(targetMin) >= 1 && Number(targetMin) <= 15 ? Number(targetMin) : 3,
-    wantSurvey: !!wantSurvey,
+    wantSurvey: mid ? false : !!wantSurvey,
+    mau: mid ? {url: `https://www.youtube.com/watch?v=${mid}`, id: mid} : null,
     step: 2,
     busy: '',
     error: '',
@@ -72,7 +76,7 @@ export function listProjects(dataDir, channelId) {
     .readdirSync(root)
     .map((id) => readJson(path.join(root, id, 'du-an.json'), null))
     .filter(Boolean)
-    .map(({id, title, step, busy, error, archived, updatedAt, approvedAt}) => ({id, title, step, busy, error, archived, updatedAt, approvedAt}))
+    .map(({id, title, step, busy, error, archived, updatedAt, approvedAt, mau}) => ({id, title, step, busy, error, archived, updatedAt, approvedAt, fromMau: !!mau}))
     .sort((a, b) => b.updatedAt - a.updatedAt);
 }
 

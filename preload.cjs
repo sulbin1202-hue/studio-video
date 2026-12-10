@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('bs', {
   projects: (channelId) => ipcRenderer.invoke('project:list', channelId),
   project: (channelId, id) => ipcRenderer.invoke('project:get', {channelId, id}),
   projectCreate: (o) => ipcRenderer.invoke('project:create', o),
+  projectMauPaste: (channelId, id, text) => ipcRenderer.invoke('project:mau-paste', {channelId, id, text}),
   projectRerun: (channelId, id) => ipcRenderer.invoke('project:rerun', {channelId, id}),
   projectChoose: (channelId, id, index) => ipcRenderer.invoke('project:choose', {channelId, id, index}),
   projectRevise: (channelId, id, request) => ipcRenderer.invoke('project:revise', {channelId, id, request}),
