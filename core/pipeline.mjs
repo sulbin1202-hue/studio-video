@@ -1,7 +1,8 @@
 // Các bước AI của một dự án. Mọi lượt AI đi qua ctx.ai(...) để main.mjs đếm hạn mức và để test giả lập được.
 import {channelBrief} from './channels.mjs';
 import {rankSegments, segmentsForPrompt, coverageSummary} from './kho.mjs';
-import {SURVEY_SCHEMA, OPTIONS_SCHEMA, SCRIPT_SCHEMA, surveyPrompt, optionsPrompt, scriptPrompt, revisePrompt} from './prompts.mjs';
+import {SURVEY_SCHEMA, OPTIONS_SCHEMA, SCRIPT_SCHEMA, MAU_SCHEMA, surveyPrompt, optionsPrompt, scriptPrompt, revisePrompt, mauPrompt} from './prompts.mjs';
+import {fetchModel, parsePasted, modelDigest, khungText, copyCheck} from './mau.mjs';
 import {indexSegments, normalizeScript, analyze, toEngineJob} from './script.mjs';
 import {addLog} from './projects.mjs';
 
@@ -14,8 +15,10 @@ function surveyText(s) {
 
 function queryFor(p) {
   const opt = p.options?.[p.chosen];
-  return [p.idea, opt?.title, opt?.angle, ...(opt?.outline || [])].filter(Boolean).join(' ');
+  const k = (p.mau?.khung || []).map((x) => `${x.idea} ${x.visual || ''}`).join(' ');
+  return [p.idea, opt?.title, opt?.angle, ...(opt?.outline || []), k].filter(Boolean).join(' ');
 }
+const khungOf = (p) => (p.mau?.khung?.length ? khungText(p.mau.khung) : '');
 
 function fail(p, res, what) {
   const msg = res.limit?.hit ? 'Gói Claude đã hết hạn mức. Anh chờ tới giờ mở lại rồi bấm Chạy lại.' : `${what} chưa xong: ${res.text || 'không có kết quả'}`;
@@ -28,7 +31,57 @@ export async function runSurvey(ctx, p) {
   return {...addLog(p, 'Phòng Khảo sát', `Xem ${res.structured.videos.length} video cùng chủ đề.`), survey: res.structured, error: ''};
 }
 
+// ---- Làm lại từ video mẫu ----
+// Bước 1: lấy lời + mốc giờ của video mẫu (YouTube, rồi yt-dlp). Không được thì chờ anh dán lời.
+export async function loadModel(ctx, p) {
+  if (p.mau?.transcript?.length) return p;
+  const r = await (ctx.fetchModel || fetchModel)(p.mau.url, ctx.fetchDeps || {});
+  if (!r.ok) {
+    const mau = {...p.mau, ...(r.partial || {}), needPaste: true};
+    return {...addLog(p, 'Phòng Khảo sát', r.error), mau, busy: '', error: r.error};
+  }
+  const m = r.model;
+  const mau = {...p.mau, ...m, needPaste: false};
+  const title = p.title.startsWith('Làm lại từ video mẫu ') ? `Làm lại: ${m.title || m.id}`.slice(0, 100) : p.title;
+  return {...addLog(p, 'Phòng Khảo sát', `Lấy lời video mẫu "${m.title}" (${m.transcript.length} câu, ${Math.round(m.durationSec)} giây, nguồn ${m.source}).`), mau, title, error: ''};
+}
+
+// Anh dán lời (khi app không tự lấy được).
+export function pasteModel(p, text) {
+  const transcript = parsePasted(text, p.mau?.durationSec || 0);
+  if (!transcript.length) return {...p, error: 'Ô lời video mẫu đang trống.'};
+  return {...addLog(p, 'Anh Bin', `Dán lời video mẫu (${transcript.length} dòng).`), mau: {...p.mau, transcript, source: 'dan-tay', needPaste: false}, error: ''};
+}
+
+// Bước 2: tách khung cảnh của mẫu + 2 phương án làm lại bằng kho (1 lượt AI, thay cho buổi họp thường).
+export async function runMauMeeting(ctx, p) {
+  const m = p.mau;
+  const segs = rankSegments(ctx.segments, `${p.idea} ${m.title || ''} ${(m.transcript || []).map((r) => r.text).join(' ')}`, {limit: 400});
+  const res = await ctx.ai({
+    kind: 'hop-mau',
+    model: ctx.models.script,
+    schema: MAU_SCHEMA,
+    prompt: mauPrompt({brief: channelBrief(ctx.channel), model: m, digest: modelDigest(m), targetMin: p.targetMin, coverage: coverageSummary(segs), segCount: segs.length}),
+  });
+  if (!res.ok || !res.structured) return fail(p, res, 'Phân tích video mẫu');
+  const st = res.structured;
+  const khung = (st.khung || [])
+    .map((k) => ({from: Math.max(0, Number(k.from) || 0), to: Math.max(0, Number(k.to) || 0), purpose: String(k.purpose || '').slice(0, 80), idea: String(k.idea || '').slice(0, 300), visual: String(k.visual || '').slice(0, 200)}))
+    .sort((a, b) => a.from - b.from);
+  const options = (st.options || []).slice(0, 3);
+  return {
+    ...addLog(p, 'Phòng Chiến lược', `Tách video mẫu thành ${khung.length} cảnh, đưa ${options.length} phương án làm lại.`),
+    mau: {...m, summary: String(st.summary || ''), whyWorks: (st.whyWorks || []).slice(0, 6), khung},
+    options,
+    chosen: -1,
+    busy: '',
+    error: '',
+    step: 2,
+  };
+}
+
 export async function runMeeting(ctx, p) {
+  if (p.mau?.url) return runMauMeeting(ctx, p);
   const segs = rankSegments(ctx.segments, p.idea, {limit: 400});
   const res = await ctx.ai({
     kind: 'hop',
@@ -50,7 +103,8 @@ function finishScript(ctx, p, raw, dept, note) {
   const idx = indexSegments(ctx.segments);
   const {script, warnings} = normalizeScript(raw, idx);
   const a = analyze(script, {targetMin: p.targetMin});
-  return {...addLog(p, dept, note), script, scriptWarnings: [...warnings, ...a.warnings], title: script.title || p.title, busy: '', error: '', step: 3, approvedAt: 0};
+  const copied = p.mau?.transcript ? copyCheck(script, p.mau) : [];
+  return {...addLog(p, dept, note), script, scriptWarnings: [...copied, ...warnings, ...a.warnings], title: script.title || p.title, busy: '', error: '', step: 3, approvedAt: 0};
 }
 
 export async function runScript(ctx, p) {
@@ -61,7 +115,7 @@ export async function runScript(ctx, p) {
     kind: 'kich-ban',
     model: ctx.models.script,
     schema: SCRIPT_SCHEMA,
-    prompt: scriptPrompt({brief: channelBrief(ctx.channel), option: opt, targetMin: p.targetMin, segments: segmentsForPrompt(segs), survey: surveyText(p.survey)}),
+    prompt: scriptPrompt({brief: channelBrief(ctx.channel), option: opt, targetMin: p.targetMin, segments: segmentsForPrompt(segs), survey: surveyText(p.survey), khung: khungOf(p)}),
   });
   if (!res.ok || !res.structured) return fail(p, res, 'Kịch bản');
   return finishScript(ctx, p, res.structured, 'Phòng Biên kịch', `Viết kịch bản ${res.structured.scenes.length} cảnh, các phòng chọn hình, SEO, thumbnail.`);
@@ -77,7 +131,7 @@ export async function reviseScript(ctx, p, request) {
     kind: 'sua-kich-ban',
     model: ctx.models.script,
     schema: SCRIPT_SCHEMA,
-    prompt: revisePrompt({brief: channelBrief(ctx.channel), script: p.script, request: req, segments: segmentsForPrompt([...extra, ...pool])}),
+    prompt: revisePrompt({brief: channelBrief(ctx.channel), script: p.script, request: req, segments: segmentsForPrompt([...extra, ...pool]), khung: khungOf(p)}),
   });
   if (!res.ok || !res.structured) return fail(addLog(p, 'Anh Bin', 'Yêu cầu sửa: ' + req), res, 'Sửa kịch bản');
   return finishScript(ctx, addLog(p, 'Anh Bin', 'Yêu cầu sửa: ' + req), res.structured, 'Phòng Biên kịch', 'Sửa kịch bản theo yêu cầu.');

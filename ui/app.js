@@ -96,15 +96,21 @@ $('#newForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const ch = activeChannel();
   const idea = $('#npIdea').value.trim();
-  if (!ch || !idea) return;
+  const mauUrl = $('#npMau').value.trim();
+  if (!ch) return;
+  if (!idea && !mauUrl) {
+    $('#npMsg').textContent = 'Anh ghi ý tưởng hoặc dán link video mẫu.';
+    return;
+  }
   $('#npGo').disabled = true;
-  const r = await window.bs.projectCreate({channelId: ch.id, idea, targetMin: Number($('#npMin').value) || S.config.targetMinutes, wantSurvey: $('#npSurvey').checked});
+  const r = await window.bs.projectCreate({channelId: ch.id, idea, mauUrl, targetMin: Number($('#npMin').value) || S.config.targetMinutes, wantSurvey: $('#npSurvey').checked});
   $('#npGo').disabled = false;
   if (!r.ok) {
     $('#npMsg').textContent = (r.errors || [r.error]).join(' ');
     return;
   }
   $('#npIdea').value = '';
+  $('#npMau').value = '';
   $('#newForm').classList.add('hidden');
   window.BSProject.open(ch.id, r.project.id);
 });

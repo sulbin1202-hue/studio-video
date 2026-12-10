@@ -132,3 +132,9 @@ button{white-space:nowrap}
 .hubf{display:grid;grid-template-columns:1fr auto;gap:6px;align-items:start;margin-top:8px}.hubf>span{grid-column:1/-1}.hubf textarea{margin:0}
 .posturl{margin-top:8px}.warns-line{background:#2a2412;color:var(--amber);border-radius:10px;padding:8px 12px}
 .hub-h label.inline input,label.inline input[type=checkbox]{width:auto}
+
+/* Khung video mẫu */
+table.khung { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 13px; }
+table.khung th, table.khung td { text-align: left; padding: 4px 6px; border-bottom: 1px solid rgba(255,255,255,.08); vertical-align: top; }
+table.khung td:first-child { white-space: nowrap; }
+#mauPaste { width: 100%; }

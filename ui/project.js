@@ -62,7 +62,7 @@
         .map((s) => {
           const st = stepState(p, s.n);
           return `<section class="step ${st}"><div class="step-h"><span class="num">${st === 'done' ? '✓' : s.n}</span><b>${esc(s.label)}</b><span class="muted small">${esc(stepNote(p, s.n))}</span></div>${
-            st === 'later' ? '' : st === 'done' ? `<details class="step-b"><summary>Xem lại</summary>${stepBody(v, s.n, st)}</details>` : `<div class="step-b">${stepBody(v, s.n, st)}</div>`
+            st === 'later' ? '' : st === 'done' ? `<details class="step-b" ${s.n === 1 && p.mau && !p.mau.transcript?.length ? 'open' : ''}><summary>Xem lại</summary>${stepBody(v, s.n, st)}</details>` : `<div class="step-b">${stepBody(v, s.n, st)}</div>`
           }</section>`;
         })
         .join('') +
@@ -111,7 +111,7 @@
   const hubField = (label, text) => (text ? `<div class="hubf"><span class="muted small">${esc(label)}</span><textarea readonly rows="${Math.min(8, Math.max(2, String(text).split('\n').length + 1))}">${esc(text)}</textarea><button class="ghost small" data-copy>Sao chép</button></div>` : '');
 
   function stepNote(p, n) {
-    if (n === 1) return p.wantSurvey ? 'có khảo sát' : '';
+    if (n === 1) return p.mau ? 'làm lại từ video mẫu' : p.wantSurvey ? 'có khảo sát' : '';
     if (n === 2 && p.chosen >= 0) return 'Đã chọn: ' + (p.options[p.chosen]?.title || '');
     if (n === 3 && p.approvedAt) return 'Đã duyệt ' + new Date(p.approvedAt).toLocaleString('vi-VN');
     return '';
@@ -120,7 +120,7 @@
   function stepBody(v, n, st) {
     const p = v.project;
     if (n === 1) {
-      return `<p>${esc(p.idea).replace(/\n/g, '<br>')}</p><p class="muted small">Thời lượng mục tiêu: ${p.targetMin} phút</p>${surveyHtml(p.survey)}`;
+      return `<p>${esc(p.idea).replace(/\n/g, '<br>')}</p><p class="muted small">Thời lượng mục tiêu: ${p.targetMin} phút</p>${mauHtml(p)}${surveyHtml(p.survey)}`;
     }
     if (n === 2) {
       if (!p.options.length) return `<p class="muted">${p.busy ? 'Đang họp...' : 'Chưa có phương án.'}</p>`;
@@ -143,6 +143,25 @@
     if (n === 4) return '<p class="muted">Máy tạo giọng và dựng video: có ở giai đoạn 3. Gói dựng (job.json) đã lưu trong thư mục dự án.</p>';
     if (n === 5) return '<p class="muted">Có ở giai đoạn 3.</p>';
     return '<p class="muted">Có ở giai đoạn 4.</p>';
+  }
+
+  // Video mẫu: thông tin, lời có mốc giờ, khung cảnh do các phòng tách. Lấy lời hỏng thì cho anh dán.
+  function mauHtml(p) {
+    const m = p.mau;
+    if (!m) return '';
+    const head = `<b>Video mẫu</b> <a href="${esc(m.url)}" target="_blank">${esc(m.title || m.url)}</a>${m.channel ? ' · ' + esc(m.channel) : ''}${m.durationSec ? ' · ' + fmt(m.durationSec) : ''}`;
+    const paste = !m.transcript?.length
+      ? `<p class="muted small">${p.busy ? 'Đang lấy lời video mẫu...' : 'Chưa có lời video mẫu. Anh mở video, bật “Hiện bản chép lời” rồi dán vào đây (có mốc giờ càng tốt).'}</p>
+         <textarea id="mauPaste" rows="5" placeholder="0:00 Câu mở đầu...&#10;0:13 ..."></textarea>
+         <div class="row"><button class="primary" id="mauPasteBtn" ${p.busy ? 'disabled' : ''}>Phân tích video mẫu (1 lượt AI)</button></div>`
+      : '';
+    const khung = m.khung?.length
+      ? `<table class="khung"><tr><th>Mốc</th><th>Vai trò</th><th>Ý của cảnh</th><th>Hình</th></tr>${m.khung.map((k) => `<tr><td>${fmt(k.from)}–${fmt(k.to)}</td><td>${esc(k.purpose)}</td><td>${esc(k.idea)}</td><td class="muted">${esc(k.visual || '')}</td></tr>`).join('')}</table>`
+      : '';
+    const lines = m.transcript?.length
+      ? `<details><summary>Lời video mẫu (${m.transcript.length} câu, chỉ để tham khảo nhịp, không chép)</summary><ul class="small">${m.transcript.map((r) => `<li><span class="muted">${fmt(r.start)}</span> ${esc(r.text)}</li>`).join('')}</ul></details>`
+      : '';
+    return `<div class="box sub">${head}${m.summary ? `<p>${esc(m.summary)}</p>` : ''}${m.whyWorks?.length ? `<ul class="small">${m.whyWorks.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${khung}${lines}${paste}</div>`;
   }
 
   function surveyHtml(s) {
@@ -226,6 +245,10 @@
   function wire(v) {
     const p = v.project;
     $('#pRerun')?.addEventListener('click', () => window.bs.projectRerun(cur.channelId, cur.id));
+    $('#mauPasteBtn')?.addEventListener('click', () => {
+      const t = $('#mauPaste').value.trim();
+      if (t) window.bs.projectMauPaste(cur.channelId, cur.id, t);
+    });
     $$('[data-choose]').forEach((b) => b.addEventListener('click', () => window.bs.projectChoose(cur.channelId, cur.id, Number(b.dataset.choose))));
     if (p.script && v.timeline && v.timeline.shots.length && $('#draft')) player = new window.DraftPlayer($('#draft'), v);
     $$('[data-say]').forEach((t) =>

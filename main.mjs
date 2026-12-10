@@ -14,7 +14,7 @@ import {systemPrompt, projectSystemPrompt, loadChat, appendChat, resetChat} from
 import {writeJson} from './core/store.mjs';
 import {loadSegments, rankSegments, thumbPath, videoPath} from './core/kho.mjs';
 import {STEPS, createProject, getProject, saveProject, listProjects, projectPath, markPosted} from './core/projects.mjs';
-import {runSurvey, runMeeting, chooseOption, runScript, reviseScript, editScript, approveScript} from './core/pipeline.mjs';
+import {runSurvey, runMeeting, chooseOption, runScript, reviseScript, editScript, approveScript, loadModel, pasteModel} from './core/pipeline.mjs';
 import {indexSegments, analyze, buildTimeline} from './core/script.mjs';
 import {buildPostText, PLATFORMS, accountUrl} from './core/platforms.mjs';
 import {winConsoleCommand} from './core/winconsole.mjs';
@@ -272,6 +272,12 @@ async function runStep(channelId, id, label, fn) {
 }
 
 async function surveyThenMeeting(ctx, p) {
+  if (p.mau && !p.mau.transcript?.length) {
+    p = await loadModel(ctx, p);
+    if (p.error) return p;
+    saveProject(ctx.cfg.dataDir, {...p, busy: 'Các phòng đang tách khung video mẫu...'});
+    notify(p.channelId, p.id);
+  }
   if (p.wantSurvey && !p.survey) {
     p = await runSurvey(ctx, p);
     if (p.error) return p;
@@ -329,13 +335,21 @@ ipcMain.handle('project:get', (_e, {channelId, id}) => {
   const p = freshen(ctx && getProject(ctx.cfg.dataDir, channelId, id));
   return p ? viewOf(ctx, p) : null;
 });
-ipcMain.handle('project:create', (_e, {channelId, idea, targetMin, wantSurvey}) => {
+ipcMain.handle('project:create', (_e, {channelId, idea, targetMin, wantSurvey, mauUrl}) => {
   const cfg = config();
-  const r = createProject(cfg.dataDir, channelId, {idea, targetMin: targetMin || cfg.targetMinutes, wantSurvey});
+  const r = createProject(cfg.dataDir, channelId, {idea, targetMin: targetMin || cfg.targetMinutes, wantSurvey, mauUrl});
   if (!r.ok) return r;
-  runStep(channelId, r.project.id, wantSurvey ? 'Phòng Khảo sát đang tìm video cùng chủ đề...' : 'Các phòng đang họp...', surveyThenMeeting);
+  const label = r.project.mau ? 'Đang lấy lời và nhịp cảnh của video mẫu...' : wantSurvey ? 'Phòng Khảo sát đang tìm video cùng chủ đề...' : 'Các phòng đang họp...';
+  runStep(channelId, r.project.id, label, surveyThenMeeting);
   return r;
 });
+// Làm lại từ video mẫu: app không tự lấy được lời thì anh dán vào, rồi các phòng tách khung.
+ipcMain.handle('project:mau-paste', (_e, {channelId, id, text}) =>
+  runStep(channelId, id, 'Các phòng đang tách khung video mẫu...', async (ctx, p) => {
+    const x = pasteModel(p, text);
+    return x.error ? x : runMeeting(ctx, {...x, options: []});
+  }),
+);
 ipcMain.handle('project:rerun', (_e, {channelId, id}) => {
   const ctx = ctxFor(channelId);
   const p = ctx && getProject(ctx.cfg.dataDir, channelId, id);

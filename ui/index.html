@@ -36,7 +36,8 @@
       <div class="box red">
         <div class="box-h"><h2>Dự án đang làm</h2><button class="primary" id="newProject">＋ Dự án mới</button></div>
         <form id="newForm" class="newform hidden" autocomplete="off">
-          <label>Ý tưởng video (viết tự nhiên, càng rõ càng tốt)<textarea id="npIdea" rows="3" required maxlength="2000" placeholder="Ví dụ: Vệ sinh laptop tại nhà, so sánh nhiệt độ trước và sau, có nên mang ra tiệm không"></textarea></label>
+          <label>Ý tưởng video (viết tự nhiên, càng rõ càng tốt)<textarea id="npIdea" rows="3" maxlength="2000" placeholder="Ví dụ: Vệ sinh laptop tại nhà, so sánh nhiệt độ trước và sau, có nên mang ra tiệm không"></textarea></label>
+          <label>Làm lại từ video mẫu (không bắt buộc): dán link YouTube, app lấy lời và nhịp cảnh làm khung, các phòng viết lời mới và ghép hình từ kho<input id="npMau" placeholder="https://youtube.com/shorts/..." maxlength="300"></label>
           <div class="row">
             <label class="inline">Thời lượng (phút)<input id="npMin" type="number" min="1" max="15" step="0.5"></label>
             <label class="radio"><input type="checkbox" id="npSurvey"> Phòng Khảo sát xem video cùng chủ đề trước (tốn thêm 1 lượt AI)</label>
