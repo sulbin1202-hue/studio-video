@@ -16,7 +16,7 @@ import {loadSegments, rankSegments, thumbPath, videoPath} from './core/kho.mjs';
 import {STEPS, createProject, getProject, saveProject, listProjects, projectPath, markPosted} from './core/projects.mjs';
 import {chooseOption, editOption, editScript, approveScript, loadModel, pasteModel, planStep, runPlanned} from './core/pipeline.mjs';
 import {khoClips, scanFolder, addKhoClips, addFiles, removeSource, setFileInfo, confirmNguon, projectSegments, librarySegments, nguonOf, VIDEO_EXT} from './core/nguon.mjs';
-import {STAGES, framesDir, prepareSource, planRead, applyRead, skipRead, defaultOrder, setMarks, confirmOrder} from './core/doc.mjs';
+import {STAGES, framesDir, prepareSource, mergePrepared, planRead, applyRead, skipRead, defaultOrder, setMarks, confirmOrder} from './core/doc.mjs';
 import {resolveFfmpeg, runFfmpeg, listFrames, thumbAt, probe, previewArgs} from './core/media.mjs';
 import * as ED from './core/edit.mjs';
 import {voiceConfig, voicePlan, voiceEstimate, runVoice} from './core/voice.mjs';
@@ -475,7 +475,7 @@ async function posterJob(channelId, id) {
     for (;;) {
       const p = getProject(config().dataDir, channelId, id);
       const ctx = p && ctxFor(channelId, p);
-      if (!ctx) break;
+      if (!ctx || projectBusy.has(key)) break; // nhường máy cho bước đang chạy, mở lại dự án là làm tiếp
       const c = nguonOf(p).clips.find(needsPoster);
       if (!c) break;
       const bin = resolveFfmpeg({engineDir: ctx.engineDir});
@@ -503,14 +503,16 @@ ipcMain.handle('nguon:remove', (_e, {channelId, id, key}) => mutate(channelId, i
 ipcMain.handle('nguon:info', (_e, {channelId, id, key, mota, dur}) => mutate(channelId, id, (p) => setFileInfo(p, key, {mota, dur})));
 ipcMain.handle('nguon:confirm', (_e, {channelId, id}) => {
   const v = mutate(channelId, id, (p, ctx) => confirmNguon(p, ctx.segments.filter((s) => s.q !== 'C').length));
-  if (v && !v.project.error && nguonOf(v.project).clips.some((c) => c.kind === 'file' && !c.sheets)) prepare(channelId, id);
+  if (v && !v.project.error && nguonOf(v.project).clips.some((c) => c.kind === 'file' && !c.sheets && !c.sheetsFail)) prepare(channelId, id);
   return v;
 });
 
 // ---- Bước 3: đọc source ----
 function prepare(channelId, id) {
   return runStep(channelId, id, 'Máy đang đo clip và trích ảnh (miễn phí, không dùng AI)...', (ctx, p) =>
-    prepareSource(p, {projDir: ctx.projDir, bin: resolveFfmpeg({engineDir: ctx.engineDir}), onClip: (k, name) => setProgress(p, `Trích ảnh clip ${k}: ${name}`, 0)}).finally(() => progress.delete(`${p.channelId}/${p.id}`)),
+    prepareSource(p, {projDir: ctx.projDir, bin: resolveFfmpeg({engineDir: ctx.engineDir}), onClip: (k, name, total) => setProgress(p, `Trích ảnh clip ${k}/${total}: ${name}`, Math.round(((k - 1) / total) * 100))})
+      .then((r) => (r.updates ? mergePrepared(getProject(config().dataDir, channelId, id) || p, r) : r))
+      .finally(() => progress.delete(`${p.channelId}/${p.id}`)),
   );
 }
 function setProgress(p, label, pct) {
@@ -689,7 +691,7 @@ function estimateFor(channelId, id, step, request) {
 ipcMain.handle('project:estimate', (_e, {channelId, id, step, request}) => estimateFor(channelId, id, step, request));
 function readPlan(ctx, p) {
   const files = nguonOf(p).clips.filter((c) => c.kind === 'file');
-  if (files.some((c) => !c.sheets)) return {ok: false, error: 'Máy chưa trích ảnh xong cho các clip mới. Anh bấm “Đo và trích ảnh” trước.'};
+  if (files.some((c) => !c.sheets && !c.sheetsFail)) return {ok: false, error: 'Máy chưa trích ảnh xong cho các clip mới. Anh bấm “Đo và trích ảnh” trước.'};
   if (!ctx.library.length) return {ok: false, error: 'Dự án chưa có footage.'};
   return {ok: true, calls: [planRead(ctx, p, {projDir: ctx.projDir})]};
 }

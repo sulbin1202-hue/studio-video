@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
+import {EventEmitter} from 'node:events';
 
 import {loadSegments} from '../core/kho.mjs';
 import {createProject, getProject, saveProject} from '../core/projects.mjs';
@@ -399,4 +400,45 @@ test('bản xem thử khi rê chuột: 6 giây, 480px, H.264 (máy có ffmpeg)',
   assert.match(st, /h264/);
   assert.match(st, /480x270/);
   assert.equal(previewArgs(src, 5, out)[previewArgs(src, 5, out).indexOf('-ss') + 1], '0.00');
+});
+
+test('trích ảnh: bỏ qua clip đã có ảnh, clip lỗi không làm hỏng cả lượt, gộp vào bản mới nhất', async () => {
+  const {prepareSource, mergePrepared} = await import('../core/doc.mjs');
+  const d = tmp();
+  const base = {id: 'x', channelId: 'c', log: [], nguon: {clips: [
+    {key: 'f-a', kind: 'file', name: 'a.mp4', file: path.join(d, 'a.mp4'), sheets: 3},
+    {key: 'f-b', kind: 'file', name: 'b.mp4', file: path.join(d, 'b.mp4')},
+    {key: 'kho:k', kind: 'kho', clip: 'k'},
+  ]}};
+  const calls = [];
+  // ffmpeg giả: probe trả độ dài, trích ảnh thì báo thành công nhưng không ra ảnh nào.
+  const spawn = (bin, args) => {
+    calls.push(args.join(' '));
+    const ee = new EventEmitter();
+    ee.stdout = new EventEmitter();
+    ee.stderr = new EventEmitter();
+    ee.kill = () => {};
+    setTimeout(() => {
+      if (!args.includes('-filter_complex')) ee.stderr.emit('data', Buffer.from('Duration: 00:00:12.00, start'));
+      ee.emit('close', args.includes('-filter_complex') ? 0 : 1);
+    }, 5);
+    return ee;
+  };
+  const r = await prepareSource(base, {projDir: d, bin: 'ff', spawn});
+  assert.equal(calls.filter((c) => c.includes('-filter_complex')).length, 1, 'chỉ trích clip b');
+  assert.equal(r.updates['f-b'].sheetsFail, true);
+  assert.ok(!r.updates['f-a']);
+  assert.match(r.log.at(-1).text, /1 clip mới, 1 clip không trích được \(b\.mp4\)/);
+  // Trong lúc trích, anh sửa mô tả clip b và app tạo xong ảnh xem thử: gộp không mất gì.
+  const fresh = {...base, nguon: {clips: base.nguon.clips.map((c) => (c.key === 'f-b' ? {...c, mota: 'mở hộp', poster: true} : c))}};
+  const m = mergePrepared(fresh, r);
+  const b = m.nguon.clips.find((c) => c.key === 'f-b');
+  assert.equal(b.mota, 'mở hộp');
+  assert.equal(b.poster, true);
+  assert.equal(b.sheetsFail, true);
+  assert.ok(!('updates' in m));
+  // Bấm lại: không làm gì thêm.
+  const r2 = await prepareSource(m, {projDir: d, bin: 'ff', spawn});
+  assert.equal(Object.keys(r2.updates).length, 0);
+  assert.match(r2.log.at(-1).text, /không cần trích lại/);
 });

@@ -26,28 +26,42 @@ const stageRank = (id) => {
 export const framesDir = (projDir, key) => path.join(projDir, '.anh', key.replace(/[^a-z0-9-]/gi, '_'));
 
 // 3a: đo thời lượng, giờ quay và trích ảnh cho các clip mới. Không gọi AI.
+// Đo và trích ảnh các clip máy chưa có ảnh. Clip đã trích (hoặc đã biết không trích được) thì bỏ qua,
+// bấm lại không làm lại từ đầu. Một clip lỗi không làm hỏng cả lượt: clip đó được đánh dấu sheetsFail.
+// Trả về dự án mới kèm `updates` (key → trường đã đổi) để main gộp vào bản dự án mới nhất trên đĩa.
 export async function prepareSource(p, {projDir, bin, spawn, onClip = () => {}}) {
   const n = nguonOf(p);
-  const clips = [];
-  let done = 0;
-  for (const c of n.clips) {
-    if (c.kind !== 'file') {
-      clips.push(c);
-      continue;
-    }
-    onClip(++done, c.name);
+  const todo = n.clips.filter((c) => c.kind === 'file' && !c.sheets && !c.sheetsFail);
+  const updates = {};
+  const failed = [];
+  let k = 0;
+  for (const c of todo) {
+    onClip(++k, c.name, todo.length);
     const info = await probe({bin, file: c.file, spawn});
     const out = framesDir(projDir, c.key);
     ensureDir(out);
     let frames = listFrames(out);
+    let why = '';
     if (!frames.sheets.length) {
       const r = await runFfmpeg({bin, args: frameArgs(c.file, out), spawn, timeoutMs: 20 * 60 * 1000}).done;
-      if (!r.ok) return {...p, busy: '', error: `Không trích được ảnh của ${c.name}: ${r.stderr.slice(-300)}`};
       frames = listFrames(out);
+      if (!r.ok) why = r.stderr.trim().split('\n').pop()?.slice(0, 200) || 'ffmpeg lỗi';
+      else if (!frames.sheets.length) why = 'clip không có hình đọc được';
     }
-    clips.push({...c, dur: info.dur || c.dur, created: info.created || c.created || 0, vertical: !!info.vertical, sheets: frames.sheets.length});
+    updates[c.key] = {dur: info.dur || c.dur, created: info.created || c.created || 0, vertical: !!info.vertical, sheets: frames.sheets.length, sheetsFail: !frames.sheets.length, sheetsWhy: why};
+    if (!frames.sheets.length) failed.push(c.name);
   }
-  return {...addLog(p, 'Máy', `Đo và trích ảnh ${done} clip mới.`), nguon: {...n, clips}, error: ''};
+  const clips = n.clips.map((c) => (updates[c.key] ? {...c, ...updates[c.key]} : c));
+  const msg = todo.length ? `Đo và trích ảnh ${todo.length} clip mới${failed.length ? `, ${failed.length} clip không trích được (${failed.slice(0, 3).join(', ')}${failed.length > 3 ? '...' : ''})` : ''}.` : 'Các clip đều đã có ảnh, không cần trích lại.';
+  return {...addLog(p, 'Máy', msg), nguon: {...n, clips}, updates, error: ''};
+}
+
+// Gộp kết quả trích ảnh vào bản dự án mới nhất (trong lúc trích, anh có thể sửa mô tả hoặc app vừa tạo ảnh xem thử).
+export function mergePrepared(fresh, result) {
+  const n = nguonOf(fresh);
+  const up = result.updates || {};
+  const {updates, ...rest} = result;
+  return {...fresh, log: rest.log, error: rest.error, busy: rest.busy, nguon: {...n, clips: n.clips.map((c) => (up[c.key] ? {...c, ...up[c.key]} : c))}};
 }
 
 export const READ_SCHEMA = {
