@@ -76,7 +76,7 @@ export function rankSegments(segments, query, {limit = 220} = {}) {
 
 // Danh sách gọn cho AI: mỗi dòng một đoạn.
 export function segmentsForPrompt(segs) {
-  return segs.map((s) => `${s.id} | ${s.dur.toFixed(1)}s | ${s.q}${s.hero ? '★' : ''}${s.doc ? ' dọc' : ''} | ${s.mota}`).join('\n');
+  return segs.map((s) => `${s.id} | ${s.dur.toFixed(1)}s | ${s.q}${s.hero ? '★' : ''}${s.doc ? ' dọc' : ''} | ${s.mota}${s.stage ? ` | ${s.stage}` : ''}${s.result ? ' | KẾT QUẢ' : ''}`).join('\n');
 }
 
 // Tóm tắt kho theo thẻ chủ đề (để Họp biết kho có gì mà không cần danh sách dài).

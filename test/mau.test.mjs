@@ -240,7 +240,7 @@ test('mẫu: đi hết luồng A-Z (lấy lời → tách khung → chọn → k
   assert.ok(hop, 'dự án có video mẫu thì họp kiểu tách khung');
   assert.match(hop.prompt, /\[0:13-0:19\] I thought the inside/);
   assert.match(hop.prompt, /KHÔNG chép|Không chép/);
-  assert.equal(p.step, 2);
+  assert.equal(p.step, 5);
   assert.equal(p.options.length, 2);
   assert.equal(p.mau.khung.length, 6);
   assert.equal(p.mau.khung[0].purpose, 'Hook thách thức');
@@ -251,7 +251,7 @@ test('mẫu: đi hết luồng A-Z (lấy lời → tách khung → chọn → k
   assert.match(kb.prompt, /LÀM LẠI TỪ VIDEO MẪU/);
   assert.match(kb.prompt, /b2#27/, 'đoạn kho hợp khung được gửi cho AI');
   assert.equal(p.targetMin, 1.5);
-  assert.equal(p.step, 3);
+  assert.equal(p.step, 6);
   assert.ok(p.scriptWarnings.some((w) => /Cảnh 3, câu 1: trùng lời video mẫu/.test(w)));
   assert.ok(p.scriptWarnings.some((w) => /b2#06 đã dùng/.test(w)), 'luật không lặp cảnh vẫn chạy');
 
@@ -262,7 +262,7 @@ test('mẫu: đi hết luồng A-Z (lấy lời → tách khung → chọn → k
   saveProject(data, p);
   const r = approveScript(ctx, getProject(data, 'kenh-thu', p.id), {now: 5});
   assert.equal(r.ok, true);
-  assert.equal(r.project.step, 4);
+  assert.equal(r.project.step, 7);
   assert.equal(r.job.scenes.length, 4);
   assert.equal(r.job.canQuay[0].shot, 'Cận tra dầu bạc đạn quạt');
   assert.match(r.job.scenes[0].footage, /^b2#06~5$/);

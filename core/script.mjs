@@ -116,7 +116,7 @@ export function buildTimeline(script, segIndex) {
 }
 
 // Đổi kịch bản đã duyệt thành gói dựng cho bộ dựng cũ (định dạng jobs/<slug>/job.json).
-export function toEngineJob({slug, script, channel, targetMin}) {
+export function toEngineJob({slug, script, channel, targetMin, segments = []}) {
   const scenes = script.scenes.map((sc) => {
     const beats = sc.beats.map((b) => ({
       say: b.say,
@@ -141,6 +141,16 @@ export function toEngineJob({slug, script, channel, targetMin}) {
     scenes,
     shorts: [],
     canQuay: script.canQuay,
+    // Clip mới quay (chưa nằm trong kho): đường dẫn file và khoảng giây của từng đoạn đang dùng.
+    files: filesOf(script, segments),
     madeBy: 'Bin Studio',
   };
+}
+
+function filesOf(script, segments) {
+  const used = new Set(script.scenes.flatMap((sc) => sc.beats.flatMap((b) => b.footage.map((f) => f.id))));
+  if (script.thumb?.photo) used.add(script.thumb.photo);
+  const out = {};
+  for (const s of segments) if (s.abs && used.has(s.id)) out[s.id] = {file: s.file, from: s.from, to: s.to};
+  return out;
 }
