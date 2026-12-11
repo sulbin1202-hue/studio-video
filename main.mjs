@@ -17,7 +17,7 @@ import {STEPS, createProject, getProject, saveProject, listProjects, projectPath
 import {chooseOption, editOption, editScript, approveScript, loadModel, pasteModel, planStep, runPlanned} from './core/pipeline.mjs';
 import {khoClips, scanFolder, addKhoClips, addFiles, removeSource, setFileInfo, confirmNguon, projectSegments, librarySegments, nguonOf, VIDEO_EXT} from './core/nguon.mjs';
 import {STAGES, framesDir, prepareSource, planRead, applyRead, skipRead, defaultOrder, setMarks, confirmOrder} from './core/doc.mjs';
-import {resolveFfmpeg, runFfmpeg, listFrames, thumbAt} from './core/media.mjs';
+import {resolveFfmpeg, runFfmpeg, listFrames, thumbAt, probe} from './core/media.mjs';
 import * as ED from './core/edit.mjs';
 import {voiceConfig, voicePlan, voiceEstimate, runVoice} from './core/voice.mjs';
 import {estimateCalls, estimateText} from './core/estimate.mjs';
@@ -323,7 +323,7 @@ function nguonView(ctx, p) {
         dur: c.kind === 'kho' ? k?.dur || 0 : c.dur,
         segs: count,
         missing: c.kind === 'kho' ? !k : !fs.existsSync(c.file),
-        thumb: k ? fileUrl(thumbPath(ctx.engineDir, k.first)) : '',
+        thumb: k ? fileUrl(thumbPath(ctx.engineDir, k.first)) : c.kind === 'file' ? fileUrl(path.join(framesDir(ctx.projDir, c.key), 'poster.jpg')) : '',
         video: c.kind === 'file' ? fileUrl(c.file) : '',
       };
     }),
@@ -413,6 +413,7 @@ ipcMain.handle('project:list', (_e, channelId) => listProjects(config().dataDir,
 ipcMain.handle('project:get', (_e, {channelId, id}) => {
   const p = freshen(getProject(config().dataDir, channelId, id));
   const ctx = p && ctxFor(channelId, p);
+  if (p && !p.busy && nguonOf(p).clips.some((c) => c.kind === 'file' && !c.poster && !c.posterFail)) posterJob(channelId, id);
   return ctx ? viewOf(ctx, p) : null;
 });
 // Tạo dự án: chỉ lưu ý tưởng. KHÔNG gọi AI. Bước tiếp theo là anh chọn footage.
@@ -454,9 +455,42 @@ ipcMain.handle('nguon:pick-files', async () => {
   if (r.canceled || !r.filePaths.length) return null;
   return {dir: '', files: r.filePaths.map((f) => ({file: f, name: path.basename(f), size: fs.statSync(f).size, url: fileUrl(f)}))};
 });
-ipcMain.handle('nguon:add-files', (_e, {channelId, id, files}) =>
-  mutate(channelId, id, (p) => addFiles(p, (files || []).filter((f) => VIDEO_EXT.test(String(f)) && fs.existsSync(String(f))))),
-);
+ipcMain.handle('nguon:add-files', (_e, {channelId, id, files}) => {
+  const v = mutate(channelId, id, (p) => addFiles(p, (files || []).filter((f) => VIDEO_EXT.test(String(f)) && fs.existsSync(String(f)))));
+  posterJob(channelId, id);
+  return v;
+});
+
+// Clip mới: máy đo thời lượng và lấy MỘT ảnh đại diện bằng ffmpeg (nhẹ), thay cho việc nạp cả video vào giao diện.
+const posterRunning = new Set();
+async function posterJob(channelId, id) {
+  const key = `${channelId}/${id}`;
+  if (posterRunning.has(key)) return;
+  posterRunning.add(key);
+  try {
+    for (;;) {
+      const p = getProject(config().dataDir, channelId, id);
+      const ctx = p && ctxFor(channelId, p);
+      if (!ctx) break;
+      const c = nguonOf(p).clips.find((x) => x.kind === 'file' && !x.poster && !x.posterFail);
+      if (!c) break;
+      const bin = resolveFfmpeg({engineDir: ctx.engineDir});
+      const info = await probe({bin, file: c.file});
+      const dir = framesDir(ctx.projDir, c.key);
+      fs.mkdirSync(dir, {recursive: true});
+      const r = await runFfmpeg({bin, args: ['-hide_banner', '-loglevel', 'error', '-y', '-ss', String(Math.min(1, (info.dur || 2) / 2)), '-i', c.file, '-frames:v', '1', '-vf', 'scale=320:-2', path.join(dir, 'poster.jpg')], timeoutMs: 60000}).done;
+      // Đọc lại dự án (anh có thể vừa sửa mô tả) rồi chỉ ghi thông tin clip này.
+      const cur = getProject(config().dataDir, channelId, id);
+      if (!cur) break;
+      const n = nguonOf(cur);
+      const clips = n.clips.map((x) => (x.key === c.key ? {...x, dur: info.dur || x.dur, created: info.created || x.created || 0, vertical: !!info.vertical, poster: r.ok, posterFail: !r.ok} : x));
+      saveProject(config().dataDir, {...cur, nguon: {...n, clips}});
+    }
+  } finally {
+    posterRunning.delete(key);
+    notify(channelId, id);
+  }
+}
 ipcMain.handle('nguon:remove', (_e, {channelId, id, key}) => mutate(channelId, id, (p) => removeSource(p, key)));
 ipcMain.handle('nguon:info', (_e, {channelId, id, key, mota, dur}) => mutate(channelId, id, (p) => setFileInfo(p, key, {mota, dur})));
 ipcMain.handle('nguon:confirm', (_e, {channelId, id}) => {

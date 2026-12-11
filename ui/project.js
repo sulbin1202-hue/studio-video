@@ -29,6 +29,7 @@
     close() {
       player?.destroy();
       player = null;
+      releaseMedia($('#projBody'));
       cur = null;
     },
   });
@@ -87,6 +88,7 @@
     player?.destroy();
     player = null;
     tview = null;
+    releaseMedia(box);
     const rail = v.steps
       .map((s) => {
         const ok = reachable(p, s.n);
@@ -109,6 +111,37 @@
     }));
     $('#pClear')?.addEventListener('click', () => call(window.bs.projectRerun(...C())));
     wire(v, cur.sel);
+  }
+
+  // Giải phóng video cũ trước khi vẽ lại: Chromium giữ bộ giải mã của thẻ <video> bị gỡ khá lâu,
+  // vẽ lại nhiều lần với video 4K là đầy RAM (lỗi bản 0.5.0 ở bước Chọn source).
+  function releaseMedia(root) {
+    root.querySelectorAll('video,audio').forEach((m) => {
+      try {
+        m.pause();
+        m.removeAttribute('src');
+        m.load();
+      } catch {}
+    });
+  }
+  // Xem thử khi rê chuột: chỉ một video được tạo, rời chuột là hủy hẳn.
+  function hoverPreview(el, url) {
+    let vd = null;
+    el.addEventListener('mouseenter', () => {
+      if (!url) return;
+      vd = document.createElement('video');
+      Object.assign(vd, {muted: true, autoplay: true, playsInline: true, className: 'hovervid'});
+      vd.src = url;
+      el.after(vd);
+    });
+    el.addEventListener('mouseleave', () => {
+      if (!vd) return;
+      vd.pause();
+      vd.removeAttribute('src');
+      vd.load();
+      vd.remove();
+      vd = null;
+    });
   }
 
   const busy = () => !!cur.view.project.busy;
@@ -169,7 +202,7 @@
     const cards = n.clips
       .map(
         (c) => `<div class="src ${c.missing ? 'bad' : ''}">
-          ${c.kind === 'file' ? `<video src="${esc(c.video)}#t=1" muted preload="metadata" data-dur="${esc(c.key)}" ${c.dur ? '' : 'data-need="1"'}></video>` : `<img alt="" src="${esc(c.thumb)}">`}
+          <div class="src-img">${c.thumb ? `<img alt="" src="${esc(c.thumb)}" data-hover="${esc(c.video)}">` : `<div class="noimg small">${c.kind === 'file' ? 'đang lấy ảnh...' : ''}</div>`}</div>
           <div class="src-b"><b>${esc(c.name)}</b><span class="pill">${c.kind === 'kho' ? 'kho cũ' : 'mới quay'}</span>
             <div class="muted small">${c.dur ? fmt(c.dur) : 'đang đo...'} · ${c.segs} đoạn${c.missing ? ' · <span class="bad-t">không thấy file</span>' : ''}</div>
             ${c.kind === 'file' ? `<input data-mota="${esc(c.key)}" value="${esc(c.mota)}" placeholder="Ghi ngắn clip này quay gì (không bắt buộc)">` : `<div class="small">${esc(c.mota)}</div>`}
@@ -286,9 +319,9 @@
                 const seg = v.segs[f.id];
                 const a = Number.isFinite(f.in) ? f.in : seg?.from || 0;
                 const z = Number.isFinite(f.out) ? f.out : a + f.sec;
-                return `<div class="cut" data-cut="${si}:${bi}:${fi}"><video src="${esc(seg?.video || '')}#t=${a}" muted preload="metadata" controls></video>
+                return `<div class="cut" data-cut="${si}:${bi}:${fi}"><video data-src="${esc(seg?.video || '')}#t=${a}" poster="${esc(seg?.thumb || '')}" muted preload="none" controls></video>
                   <div class="row small"><label class="inline">Vào<input type="number" step="0.1" min="0" data-in value="${a.toFixed(1)}"></label><button class="ghost small" data-setin>⇤ tại đây</button>
-                  <label class="inline">Ra<input type="number" step="0.1" min="0" data-out value="${z.toFixed(1)}"></label><button class="ghost small" data-setout>tại đây ⇥</button><span class="muted">${(z - a).toFixed(1)}s</span></div>
+                  <label class="inline">Ra<input type="number" step="0.1" min="0" data-out value="${z.toFixed(1)}"></label><button class="ghost small" data-setout>tại đây ⇥</button><span class="muted cutlen">${(z - a).toFixed(1)}s</span></div>
                   <div class="muted small">${esc(seg?.mota || f.id)}</div></div>`;
               })
               .join('') || '<span class="warn small">Câu này chưa có hình</span>'}</div></div>`;
@@ -492,11 +525,12 @@
   // ---- 2 ----
   function wireNguon(v) {
     $$('[data-rm]').forEach((b) => b.addEventListener('click', () => call(window.bs.nguonRemove(...C(), b.dataset.rm))));
-    $$('[data-mota]').forEach((i) => i.addEventListener('change', () => call(window.bs.nguonInfo(...C(), i.dataset.mota, i.value, undefined))));
-    // Đo thời lượng clip mới ngay bằng trình phát (không cần chờ máy).
-    $$('video[data-need]').forEach((vd) => vd.addEventListener('loadedmetadata', () => {
-      if (vd.duration > 0) window.bs.nguonInfo(...C(), vd.dataset.dur, undefined, vd.duration).then((x) => x && (cur.view = x));
+    // Lưu mô tả âm thầm, không vẽ lại cả màn.
+    $$('[data-mota]').forEach((i) => i.addEventListener('change', async () => {
+      const x = await window.bs.nguonInfo(...C(), i.dataset.mota, i.value, undefined);
+      if (x?.project) cur.view = x;
     }));
+    $$('img[data-hover]').forEach((img) => hoverPreview(img, img.dataset.hover));
     $('#addFolder')?.addEventListener('click', async () => pickPreview(await window.bs.nguonPickFolder()));
     $('#addFiles')?.addEventListener('click', async () => pickPreview(await window.bs.nguonPickFiles()));
     $('#addKho')?.addEventListener('click', openKho);
@@ -518,10 +552,11 @@
     $('#modalTitle').textContent = r.dir ? `Thư mục: ${r.dir}` : 'Clip đã chọn';
     $('#modalSearch').classList.add('hidden');
     $('#modalBody').innerHTML = `<p class="muted small">${r.files.length} file video. Rê chuột để xem thử, bỏ tick clip không dùng.</p>
-      <div class="pickgrid">${r.files.map((f, i) => `<label class="pick"><video src="${esc(f.url)}#t=1" muted preload="metadata" data-hv></video><div class="small"><input type="checkbox" data-f="${i}" checked> ${esc(f.name)}</div><div class="muted small">${(f.size / 1048576).toFixed(0)} MB</div></label>`).join('')}</div>
+      <div class="pickgrid">${r.files.map((f, i) => `<label class="pick"><div class="noimg pv" data-hv="${esc(f.url)}">▶ rê chuột xem thử</div><div class="small"><input type="checkbox" data-f="${i}" checked> ${esc(f.name)}</div><div class="muted small">${(f.size / 1048576).toFixed(0)} MB</div></label>`).join('')}</div>
       <div class="next"><button class="primary" id="pfOk">Thêm vào dự án</button></div>`;
-    hoverPlay($('#modalBody'));
+    $$('[data-hv]', $('#modalBody')).forEach((el) => hoverPreview(el, el.dataset.hv));
     $('#pfOk').onclick = async () => {
+      releaseMedia($('#modalBody'));
       const files = $$('[data-f]').filter((c) => c.checked).map((c) => r.files[Number(c.dataset.f)].file);
       m.classList.add('hidden');
       $('#modalSearch').classList.remove('hidden');
@@ -553,12 +588,6 @@
     draw();
   }
 
-  function hoverPlay(root) {
-    $$('video[data-hv]', root).forEach((vd) => {
-      vd.addEventListener('mouseenter', () => vd.play().catch(() => {}));
-      vd.addEventListener('mouseleave', () => vd.pause());
-    });
-  }
 
   // ---- 4 ----
   function wireOrder(v) {
@@ -572,15 +601,7 @@
       cur.sel = 5;
       render();
     });
-    $$('img[data-hover]').forEach((img) => {
-      let vd = null;
-      img.addEventListener('mouseenter', () => {
-        vd = document.createElement('video');
-        Object.assign(vd, {src: img.dataset.hover, muted: true, autoplay: true, className: 'hovervid'});
-        img.after(vd);
-      });
-      img.addEventListener('mouseleave', () => vd?.remove());
-    });
+    $$('img[data-hover]').forEach((img) => hoverPreview(img, img.dataset.hover));
     let drag = null;
     $$('[data-ord]').forEach((row) => {
       row.addEventListener('dragstart', () => (drag = row));
@@ -640,14 +661,27 @@
       const vd = $('video', box);
       const a = $('[data-in]', box);
       const z = $('[data-out]', box);
-      const save = () => call(window.bs.cutSet(...C(), si, bi, fi, Number(a.value), Number(z.value)));
+      // Chỉ nạp video khi anh bấm vào ô đó (không nạp mọi clip cùng lúc).
+      const load = () => {
+        if (!vd.getAttribute('src')) vd.src = vd.dataset.src;
+      };
+      vd.addEventListener('pointerdown', load);
+      vd.addEventListener('focus', load);
+      const save = async () => {
+        const x = await window.bs.cutSet(...C(), si, bi, fi, Number(a.value), Number(z.value));
+        if (x?.project) cur.view = x;
+        const len = $('.cutlen', box);
+        if (len) len.textContent = `${Math.max(0, Number(z.value) - Number(a.value)).toFixed(1)}s`;
+      };
       a.addEventListener('change', save);
       z.addEventListener('change', save);
       $('[data-setin]', box).addEventListener('click', () => {
+        if (!vd.getAttribute('src')) return load();
         a.value = vd.currentTime.toFixed(1);
         save();
       });
       $('[data-setout]', box).addEventListener('click', () => {
+        if (!vd.getAttribute('src')) return load();
         z.value = vd.currentTime.toFixed(1);
         save();
       });
