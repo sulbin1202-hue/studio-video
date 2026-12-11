@@ -175,7 +175,7 @@ test('các bước AI: khảo sát → họp → chọn → kịch bản → s�
   p = chooseOption(p, 1);
   assert.equal(p.chosen, 1);
   p = await runScript(ctx, p);
-  assert.equal(p.step, 3);
+  assert.equal(p.step, 6);
   assert.equal(p.title, 'Vệ sinh laptop tại nhà');
   assert.ok(p.scriptWarnings.length > 0);
   assert.match(ctx.calls[2].prompt, /lap#01/);
@@ -191,7 +191,7 @@ test('các bước AI: khảo sát → họp → chọn → kịch bản → s�
   assert.equal(ctx.calls.length, 4);
   const r = approveScript(ctx, p, {now: 9});
   assert.equal(r.ok, true);
-  assert.equal(r.project.step, 4);
+  assert.equal(r.project.step, 7);
   assert.equal(r.project.approvedAt, 9);
   assert.equal(r.job.slug, p.id);
 });

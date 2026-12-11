@@ -4,15 +4,26 @@ import path from 'node:path';
 import {readJson, writeJson, ensureDir} from './store.mjs';
 import {slugify} from './channels.mjs';
 import {parseVideoId} from './mau.mjs';
+import {migrateProject} from './nguon.mjs';
 
 // Các bước anh thấy trên màn dự án (đúng luồng anh muốn).
+// Như một app dựng video, đúng thứ tự anh Bin đặt: chọn source → đọc source → đánh dấu thứ tự → kịch bản khung →
+// ý tưởng và lời → cắt đoạn → ghép timeline → sub → lồng tiếng → duyệt tổng → render → xuất.
+// Bước nào tốn hạn mức Claude hay credit giọng chỉ chạy khi anh bấm nút và xác nhận ước tính.
 export const STEPS = [
-  {n: 1, key: 'y-tuong', label: 'Ý tưởng'},
-  {n: 2, key: 'hop', label: 'Họp chọn phương án'},
-  {n: 3, key: 'kich-ban', label: 'Kịch bản và bản nháp'},
-  {n: 4, key: 'dung', label: 'Máy dựng'},
-  {n: 5, key: 'duyet-video', label: 'Duyệt video'},
-  {n: 6, key: 'dang', label: 'Đăng'},
+  {n: 1, key: 'du-an', label: 'Dự án mới', cost: ''},
+  {n: 2, key: 'nguon', label: 'Chọn source', cost: ''},
+  {n: 3, key: 'doc', label: 'Đọc source', cost: 'ai'},
+  {n: 4, key: 'thu-tu', label: 'Đánh dấu thứ tự', cost: ''},
+  {n: 5, key: 'khung', label: 'Lên kịch bản khung', cost: 'ai'},
+  {n: 6, key: 'y-tuong', label: 'Ý tưởng và lời', cost: 'ai'},
+  {n: 7, key: 'cat', label: 'Cắt đoạn', cost: ''},
+  {n: 8, key: 'timeline', label: 'Timeline và preview', cost: ''},
+  {n: 9, key: 'sub', label: 'Viết sub', cost: ''},
+  {n: 10, key: 'giong', label: 'Lồng tiếng', cost: 'credit'},
+  {n: 11, key: 'duyet', label: 'Duyệt tổng', cost: ''},
+  {n: 12, key: 'render', label: 'Render', cost: 'may'},
+  {n: 13, key: 'xuat', label: 'Xuất và đăng', cost: ''},
 ];
 
 const projDir = (dataDir, channelId, id) => path.join(dataDir, 'kenh', channelId, 'du-an', id);
@@ -27,6 +38,7 @@ export function createProject(dataDir, channelId, {idea, targetMin = 3, wantSurv
   for (let k = 2; fs.existsSync(projDir(dataDir, channelId, id)); k++) id = `${base}-${k}`;
   const p = {
     version: 1,
+    flow: 2,
     id,
     channelId,
     title: text.split(/\n/)[0].slice(0, 100),
@@ -35,6 +47,17 @@ export function createProject(dataDir, channelId, {idea, targetMin = 3, wantSurv
     wantSurvey: mid ? false : !!wantSurvey,
     mau: mid ? {url: `https://www.youtube.com/watch?v=${mid}`, id: mid} : null,
     step: 2,
+    nguon: {clips: [], confirmedAt: 0},
+    read: null,
+    marks: {order: [], seg: {}},
+    orderAt: 0,
+    scriptAt: 0,
+    cutAt: 0,
+    tl: null,
+    subAt: 0,
+    voice: null,
+    reviewAt: 0,
+    render: null,
     busy: '',
     error: '',
     survey: null,
@@ -56,7 +79,7 @@ export function createProject(dataDir, channelId, {idea, targetMin = 3, wantSurv
 
 export function getProject(dataDir, channelId, id) {
   if (!/^[a-z0-9-]{1,60}$/.test(String(id))) return null;
-  return readJson(path.join(projDir(dataDir, channelId, id), 'du-an.json'), null);
+  return migrateProject(readJson(path.join(projDir(dataDir, channelId, id), 'du-an.json'), null));
 }
 
 export function saveProject(dataDir, p, {now = Date.now()} = {}) {
@@ -76,6 +99,7 @@ export function listProjects(dataDir, channelId) {
     .readdirSync(root)
     .map((id) => readJson(path.join(root, id, 'du-an.json'), null))
     .filter(Boolean)
+    .map(migrateProject)
     .map(({id, title, step, busy, error, archived, updatedAt, approvedAt, mau}) => ({id, title, step, busy, error, archived, updatedAt, approvedAt, fromMau: !!mau}))
     .sort((a, b) => b.updatedAt - a.updatedAt);
 }

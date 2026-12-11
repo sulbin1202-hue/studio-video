@@ -40,9 +40,10 @@
           <label>Làm lại từ video mẫu (không bắt buộc): dán link YouTube, app lấy lời và nhịp cảnh làm khung, các phòng viết lời mới và ghép hình từ kho<input id="npMau" placeholder="https://youtube.com/shorts/..." maxlength="300"></label>
           <div class="row">
             <label class="inline">Thời lượng (phút)<input id="npMin" type="number" min="1" max="15" step="0.5"></label>
-            <label class="radio"><input type="checkbox" id="npSurvey"> Phòng Khảo sát xem video cùng chủ đề trước (tốn thêm 1 lượt AI)</label>
+            <label class="radio"><input type="checkbox" id="npSurvey"> Lúc họp, Phòng Khảo sát xem video cùng chủ đề (thêm 1 lượt AI, app vẫn hỏi trước)</label>
           </div>
-          <div class="row"><button class="primary" type="submit" id="npGo">Bắt đầu họp</button><button class="ghost" type="button" id="npCancel">Đóng</button><span id="npMsg" class="muted small"></span></div>
+          <p class="muted small">Tạo dự án chưa tốn gì. Bước tiếp theo anh chọn footage cho video này.</p>
+          <div class="row"><button class="primary" type="submit" id="npGo">Tạo dự án</button><button class="ghost" type="button" id="npCancel">Đóng</button><span id="npMsg" class="muted small"></span></div>
         </form>
         <div id="projList" class="plist"></div>
       </div>
@@ -173,7 +174,13 @@
 </div></div>
 <script src="md.js"></script>
 <script src="app.js"></script>
+<div id="confirm" class="modal hidden"><div class="modal-in cf">
+  <h3 class="cf-title"></h3>
+  <div class="cf-body"></div>
+  <div class="next"><button class="ghost cf-no">Hủy</button><button class="primary cf-ok">Chạy</button></div>
+</div></div>
 <script src="player.js"></script>
+<script src="editor.js"></script>
 <script src="project.js"></script>
 </body>
 </html>

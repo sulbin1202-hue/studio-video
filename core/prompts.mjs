@@ -135,7 +135,7 @@ export function optionsPrompt({idea, brief, targetMin, survey, coverage, segCoun
     `## Kênh\n${brief}`,
     `## Ý tưởng của anh\n${idea}`,
     survey ? `## Kết quả khảo sát\n${survey}` : '',
-    `## Kho tư liệu (${segCount} đoạn hợp chủ đề). Chủ đề có nhiều hình nhất:\n${coverage || '(kho trống)'}`,
+    `## Footage anh đã chọn cho dự án này (${segCount} đoạn). Chỉ được dựa vào footage này. Chủ đề có nhiều hình nhất:\n${coverage || '(chưa có thẻ chủ đề)'}`,
   ]
     .filter(Boolean)
     .join('\n');
@@ -152,9 +152,10 @@ const SCRIPT_RULES = [
   '7. Tổng số giây footage của beat phải xấp xỉ thời gian đọc câu (khoảng 4 âm tiết mỗi giây).',
   '8. Thao tác lặp dài thì đặt speed 2 hoặc 4 (tua nhanh) thay vì kéo dài video.',
   '9. thumb.photo là id một đoạn đẹp nhất (ảnh thật), thumb.lines tối đa 2 dòng, mỗi dòng tối đa 3 từ.',
+  '10. Danh sách footage đã được anh xếp theo TRÌNH TỰ THẬT (cột cuối là giai đoạn). Kể theo đúng trình tự đó. Đoạn ghi KẾT QUẢ chỉ được dùng ở cảnh tiết lộ gần cuối (thumbnail thì được).',
 ].join('\n');
 
-export const MAU_RULE = '10. LÀM LẠI TỪ VIDEO MẪU: giữ cấu trúc, thứ tự ý và nhịp (mốc giờ) của khung bên dưới, nhưng KHÔNG chép lời của video mẫu. Viết lời hoàn toàn mới bằng giọng kênh mình, dùng hình thật trong kho của mình. Ý nào video mẫu có mà kho không có hình thì đổi sang ý tương đương kho có, hoặc ghi canQuay.';
+export const MAU_RULE = '11. LÀM LẠI TỪ VIDEO MẪU: giữ cấu trúc, thứ tự ý và nhịp (mốc giờ) của khung bên dưới, nhưng KHÔNG chép lời của video mẫu. Viết lời hoàn toàn mới bằng giọng kênh mình, dùng hình thật trong kho của mình. Ý nào video mẫu có mà kho không có hình thì đổi sang ý tương đương kho có, hoặc ghi canQuay.';
 
 export function mauPrompt({brief, model, digest, targetMin, coverage, segCount}) {
   return [
@@ -168,7 +169,7 @@ export function mauPrompt({brief, model, digest, targetMin, coverage, segCount})
     `## Kênh\n${brief}`,
     `## Video mẫu: ${model.title || model.id} (${model.channel || 'không rõ kênh'}, ${model.durationSec ? Math.round(model.durationSec) + ' giây' : 'không rõ độ dài'})`,
     digest || '(không có lời: chỉ có hình và nhạc)',
-    `## Kho tư liệu của mình (${segCount} đoạn hợp chủ đề). Chủ đề có nhiều hình nhất:\n${coverage || '(kho trống)'}`,
+    `## Footage anh đã chọn cho dự án này (${segCount} đoạn). Chỉ được dựa vào footage này. Chủ đề có nhiều hình nhất:\n${coverage || '(chưa có thẻ chủ đề)'}`,
   ].join('\n');
 }
 
@@ -182,7 +183,7 @@ export function scriptPrompt({brief, option, targetMin, segments, survey, khung}
     `## Phương án đã chọn\n${JSON.stringify(option, null, 1)}`,
     khung ? `## Khung video mẫu (giữ cấu trúc và nhịp, không chép lời)\n${khung}` : '',
     survey ? `## Bài học từ khảo sát\n${survey}` : '',
-    `## Kho tư liệu (id | giây | hạng | mô tả)\n${segments || '(kho chưa có đoạn hợp chủ đề: để footage rỗng và ghi canQuay)'}`,
+    `## Footage anh đã chọn cho dự án (id | giây | hạng | mô tả). CHỈ dùng id trong danh sách này\n${segments || '(chưa có đoạn: để footage rỗng và ghi canQuay)'}`,
   ]
     .filter(Boolean)
     .join('\n');
@@ -198,7 +199,7 @@ export function revisePrompt({brief, script, request, segments, khung}) {
     `## Kênh\n${brief}`,
     `## Yêu cầu sửa của anh\n${request}`,
     `## Kịch bản hiện tại\n${JSON.stringify(script)}`,
-    `## Kho tư liệu (id | giây | hạng | mô tả)\n${segments}`,
+    `## Footage anh đã chọn cho dự án (id | giây | hạng | mô tả). CHỈ dùng id trong danh sách này\n${segments}`,
   ]
     .filter(Boolean)
     .join('\n');

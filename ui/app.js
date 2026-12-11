@@ -66,7 +66,7 @@ $('#chanSel').addEventListener('change', async (e) => {
 });
 
 // ---------- Dự án ----------
-const STEP_NAME = ['', 'Ý tưởng', 'Họp', 'Kịch bản', 'Máy dựng', 'Duyệt video', 'Đăng'];
+const STEP_NAME = ['', 'Dự án', 'Chọn source', 'Đọc source', 'Thứ tự', 'Kịch bản khung', 'Ý tưởng và lời', 'Cắt đoạn', 'Timeline', 'Sub', 'Lồng tiếng', 'Duyệt tổng', 'Render', 'Xuất và đăng'];
 async function refreshProjects() {
   const ch = S && activeChannel();
   if (!ch) {
@@ -81,7 +81,7 @@ async function refreshProjects() {
     }<span class="grow"></span><span class="muted small">${new Date(p.updatedAt).toLocaleString('vi-VN')}</span></div>`;
   const now = list.filter((p) => !p.archived);
   const done = list.filter((p) => p.archived);
-  $('#projList').innerHTML = now.map(row).join('') || '<p class="muted">Chưa có dự án. Bấm “＋ Dự án mới”, gõ ý tưởng, các phòng sẽ họp và đưa 2 đến 3 phương án.</p>';
+  $('#projList').innerHTML = now.map(row).join('') || '<p class="muted">Chưa có dự án. Bấm “＋ Dự án mới”, gõ ý tưởng, rồi chọn footage cho video. Dự án cũ chỉ mở khi anh bấm vào.</p>';
   $('#projDone').innerHTML = done.map(row).join('') || '<p class="muted">Chưa có.</p>';
   $$('[data-pid]').forEach((el) => el.addEventListener('click', () => window.BSProject.open(ch.id, el.dataset.pid)));
 }
