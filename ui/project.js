@@ -125,23 +125,42 @@
     });
   }
   // Xem thử khi rê chuột: chỉ một video được tạo, rời chuột là hủy hẳn.
+  // Video nằm đè lên ảnh nên không được bắt chuột (pointer-events:none), nếu không ảnh sẽ nhận
+  // mouseleave ngay khi video hiện ra và video bị hủy trước khi kịp phát (lỗi 0.5.1).
   function hoverPreview(el, url) {
     let vd = null;
-    el.addEventListener('mouseenter', () => {
-      if (!url) return;
-      vd = document.createElement('video');
-      Object.assign(vd, {muted: true, autoplay: true, playsInline: true, className: 'hovervid'});
-      vd.src = url;
-      el.after(vd);
-    });
-    el.addEventListener('mouseleave', () => {
+    let timer = 0;
+    const stop = () => {
+      clearTimeout(timer);
       if (!vd) return;
       vd.pause();
       vd.removeAttribute('src');
       vd.load();
       vd.remove();
       vd = null;
+    };
+    el.addEventListener('mouseenter', () => {
+      if (!url || vd) return;
+      vd = document.createElement('video');
+      Object.assign(vd, {muted: true, autoplay: true, loop: true, playsInline: true, preload: 'auto', className: 'hovervid'});
+      const m = /#t=([\d.]+)/.exec(url);
+      const from = m ? Number(m[1]) : 0;
+      // Đoạn cắt: chỉ phát 6 giây kể từ điểm bắt đầu rồi quay lại.
+      if (m) vd.addEventListener('timeupdate', () => { if (vd && vd.currentTime > from + 6) vd.currentTime = from; });
+      vd.addEventListener('error', () => {
+        if (!vd) return;
+        const note = document.createElement('div');
+        note.className = 'hovervid hovernote small';
+        note.textContent = 'Máy không phát được định dạng video này để xem thử';
+        vd.replaceWith(note);
+        vd = null;
+        timer = setTimeout(() => note.remove(), 2500);
+      });
+      vd.src = url;
+      el.after(vd);
+      vd.play().catch(() => {});
     });
+    el.addEventListener('mouseleave', stop);
   }
 
   const busy = () => !!cur.view.project.busy;

@@ -12,7 +12,7 @@ import {khoClips, scanFolder, addKhoClips, addFiles, removeSource, setFileInfo, 
 import {planStep, runPlanned, runMeeting, chooseOption, editOption} from '../core/pipeline.mjs';
 import {estimateCalls, estimateText, pastOf} from '../core/estimate.mjs';
 import {planRead, applyRead, defaultOrder, setMarks, confirmOrder, framesDir} from '../core/doc.mjs';
-import {parseProbe, frameArgs, listFrames, thumbAt, runFfmpeg, resolveFfmpeg} from '../core/media.mjs';
+import {parseProbe, frameArgs, listFrames, thumbAt, runFfmpeg, resolveFfmpeg, previewArgs, probe} from '../core/media.mjs';
 import * as ED from '../core/edit.mjs';
 import {parseEnv, voiceConfig, voicePlan, voiceEstimate, runVoice, wordsFromAlignment} from '../core/voice.mjs';
 import {normalizeScript, indexSegments} from '../core/script.mjs';
@@ -380,4 +380,23 @@ test('render thật bằng ffmpeg (máy có ffmpeg)', {skip: !hasFfmpeg && 'máy
   assert.equal(info.h, 1080);
   assert.ok(Math.abs(info.dur - plan.total) < 0.3, `${info.dur} vs ${plan.total}`);
   assert.match(probe, /Audio: aac/);
+});
+
+test('bản xem thử khi rê chuột: 6 giây, 480px, H.264 (máy có ffmpeg)', {skip: !hasFfmpeg && 'máy không có ffmpeg'}, async () => {
+  const d = tmp();
+  // Nguồn HEVC giống video điện thoại, Chromium không phải lúc nào cũng phát được.
+  const src = path.join(d, 'goc.mp4');
+  const mk = spawnSync(FF, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=size=1920x1080:rate=30:duration=20', '-c:v', 'libx265', '-pix_fmt', 'yuv420p', src]);
+  if (mk.status !== 0) spawnSync(FF, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=size=1920x1080:rate=30:duration=20', '-c:v', 'mpeg4', src]);
+  const out = path.join(d, 'preview.mp4');
+  const args = previewArgs(src, 20, out);
+  assert.equal(args[args.indexOf('-ss') + 1], '2.00');
+  const r = await runFfmpeg({bin: FF, args}).done;
+  assert.equal(r.ok, true, r.stderr);
+  const info = await probe({bin: FF, file: out});
+  assert.ok(info.dur > 5 && info.dur < 7, String(info.dur));
+  const st = spawnSync(FF, ['-hide_banner', '-i', out]).stderr.toString();
+  assert.match(st, /h264/);
+  assert.match(st, /480x270/);
+  assert.equal(previewArgs(src, 5, out)[previewArgs(src, 5, out).indexOf('-ss') + 1], '0.00');
 });

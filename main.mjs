@@ -17,7 +17,7 @@ import {STEPS, createProject, getProject, saveProject, listProjects, projectPath
 import {chooseOption, editOption, editScript, approveScript, loadModel, pasteModel, planStep, runPlanned} from './core/pipeline.mjs';
 import {khoClips, scanFolder, addKhoClips, addFiles, removeSource, setFileInfo, confirmNguon, projectSegments, librarySegments, nguonOf, VIDEO_EXT} from './core/nguon.mjs';
 import {STAGES, framesDir, prepareSource, planRead, applyRead, skipRead, defaultOrder, setMarks, confirmOrder} from './core/doc.mjs';
-import {resolveFfmpeg, runFfmpeg, listFrames, thumbAt, probe} from './core/media.mjs';
+import {resolveFfmpeg, runFfmpeg, listFrames, thumbAt, probe, previewArgs} from './core/media.mjs';
 import * as ED from './core/edit.mjs';
 import {voiceConfig, voicePlan, voiceEstimate, runVoice} from './core/voice.mjs';
 import {estimateCalls, estimateText} from './core/estimate.mjs';
@@ -300,6 +300,9 @@ function fileThumb(ctx, s) {
   if (!ctx.frames.has(s.clip)) ctx.frames.set(s.clip, listFrames(framesDir(ctx.projDir, s.clip)).thumbs);
   return thumbAt(ctx.frames.get(s.clip), s.from);
 }
+// Bản xem thử nhẹ (480p, H.264, 6 giây) cho clip máy: phát được mọi định dạng gốc (HEVC, MOV iPhone...)
+// mà không phải giải mã file 4K khi rê chuột.
+const previewUrl = (ctx, c) => fileUrl(path.join(framesDir(ctx.projDir, c.key), 'preview.mp4')) || fileUrl(c.file);
 const segFile = (ctx, s) => (s.abs ? s.file : videoPath(ctx.engineDir, s));
 const segView = (ctx, s) => ({id: s.id, clip: s.clip, mota: s.mota, dur: s.dur, from: s.from, to: s.to, q: s.q, stage: s.stage || '', result: !!s.result, skip: !!s.skip, abs: !!s.abs, thumb: fileUrl(s.abs ? fileThumb(ctx, s) : thumbPath(ctx.engineDir, s)), video: fileUrl(segFile(ctx, s))});
 
@@ -324,7 +327,7 @@ function nguonView(ctx, p) {
         segs: count,
         missing: c.kind === 'kho' ? !k : !fs.existsSync(c.file),
         thumb: k ? fileUrl(thumbPath(ctx.engineDir, k.first)) : c.kind === 'file' ? fileUrl(path.join(framesDir(ctx.projDir, c.key), 'poster.jpg')) : '',
-        video: c.kind === 'file' ? fileUrl(c.file) : '',
+        video: c.kind === 'kho' ? (k ? fileUrl(segFile(ctx, k.first)) : '') : previewUrl(ctx, c),
       };
     }),
   };
@@ -413,7 +416,7 @@ ipcMain.handle('project:list', (_e, channelId) => listProjects(config().dataDir,
 ipcMain.handle('project:get', (_e, {channelId, id}) => {
   const p = freshen(getProject(config().dataDir, channelId, id));
   const ctx = p && ctxFor(channelId, p);
-  if (p && !p.busy && nguonOf(p).clips.some((c) => c.kind === 'file' && !c.poster && !c.posterFail)) posterJob(channelId, id);
+  if (p && !p.busy && nguonOf(p).clips.some(needsPoster)) posterJob(channelId, id);
   return ctx ? viewOf(ctx, p) : null;
 });
 // Tạo dự án: chỉ lưu ý tưởng. KHÔNG gọi AI. Bước tiếp theo là anh chọn footage.
@@ -463,6 +466,7 @@ ipcMain.handle('nguon:add-files', (_e, {channelId, id, files}) => {
 
 // Clip mới: máy đo thời lượng và lấy MỘT ảnh đại diện bằng ffmpeg (nhẹ), thay cho việc nạp cả video vào giao diện.
 const posterRunning = new Set();
+const needsPoster = (c) => c.kind === 'file' && ((!c.poster && !c.posterFail) || (!c.preview && !c.previewFail));
 async function posterJob(channelId, id) {
   const key = `${channelId}/${id}`;
   if (posterRunning.has(key)) return;
@@ -472,18 +476,22 @@ async function posterJob(channelId, id) {
       const p = getProject(config().dataDir, channelId, id);
       const ctx = p && ctxFor(channelId, p);
       if (!ctx) break;
-      const c = nguonOf(p).clips.find((x) => x.kind === 'file' && !x.poster && !x.posterFail);
+      const c = nguonOf(p).clips.find(needsPoster);
       if (!c) break;
       const bin = resolveFfmpeg({engineDir: ctx.engineDir});
       const info = await probe({bin, file: c.file});
       const dir = framesDir(ctx.projDir, c.key);
       fs.mkdirSync(dir, {recursive: true});
       const r = await runFfmpeg({bin, args: ['-hide_banner', '-loglevel', 'error', '-y', '-ss', String(Math.min(1, (info.dur || 2) / 2)), '-i', c.file, '-frames:v', '1', '-vf', 'scale=320:-2', path.join(dir, 'poster.jpg')], timeoutMs: 60000}).done;
+      // Ghi ra file tạm rồi đổi tên, để lúc đang tạo dở thì rê chuột vẫn dùng file gốc.
+      const tmp = path.join(dir, 'preview.tmp.mp4');
+      const pv = await runFfmpeg({bin, args: previewArgs(c.file, info.dur, tmp), timeoutMs: 120000}).done;
+      if (pv.ok) fs.renameSync(tmp, path.join(dir, 'preview.mp4'));
       // Đọc lại dự án (anh có thể vừa sửa mô tả) rồi chỉ ghi thông tin clip này.
       const cur = getProject(config().dataDir, channelId, id);
       if (!cur) break;
       const n = nguonOf(cur);
-      const clips = n.clips.map((x) => (x.key === c.key ? {...x, dur: info.dur || x.dur, created: info.created || x.created || 0, vertical: !!info.vertical, poster: r.ok, posterFail: !r.ok} : x));
+      const clips = n.clips.map((x) => (x.key === c.key ? {...x, dur: info.dur || x.dur, created: info.created || x.created || 0, vertical: !!info.vertical, poster: r.ok, posterFail: !r.ok, preview: pv.ok, previewFail: !pv.ok} : x));
       saveProject(config().dataDir, {...cur, nguon: {...n, clips}});
     }
   } finally {

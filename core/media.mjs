@@ -96,3 +96,10 @@ export function thumbAt(thumbs, t) {
   if (!thumbs.length) return '';
   return thumbs[Math.min(thumbs.length - 1, Math.max(0, Math.round(t / FRAME_EVERY)))];
 }
+
+// Lệnh ffmpeg tạo bản xem thử: 6 giây từ khoảng 10% clip, 480px, H.264 không tiếng, faststart.
+export function previewArgs(file, dur, out) {
+  const d = Number(dur) || 0;
+  const ss = d > 12 ? Math.min(d * 0.1, d - 7) : 0;
+  return ['-hide_banner', '-loglevel', 'error', '-y', '-ss', ss.toFixed(2), '-i', file, '-t', '6', '-an', '-vf', 'scale=480:-2,fps=24', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '30', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out];
+}
