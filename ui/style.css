@@ -166,7 +166,7 @@ table.khung td:first-child { white-space: nowrap; }
 .ord.skip{opacity:.4}.ord.res{border-color:#6b1d1f}
 .ord img{width:112px;aspect-ratio:16/9;object-fit:cover;border-radius:4px;background:#000}
 .ord select{margin:0;padding:4px}.grip{cursor:grab;color:var(--muted)}
-.hovervid{position:absolute;left:58px;top:6px;width:240px;z-index:3;border-radius:6px;box-shadow:0 6px 20px #000}
+.hovervid{pointer-events:none;background:#000;position:absolute;left:58px;top:6px;width:240px;z-index:3;border-radius:6px;box-shadow:0 6px 20px #000}
 .idea label{margin-top:8px}
 .paper .scene{margin-bottom:8px}.pline{display:grid;grid-template-columns:1fr auto auto auto;gap:8px;align-items:center;padding:6px 0;border-top:1px dashed var(--line)}
 .pline textarea{margin:0}.pshots{display:flex;gap:4px}.pshots img{width:64px;height:36px;object-fit:cover;border-radius:4px;background:#000}
@@ -214,3 +214,4 @@ table.khung td:first-child { white-space: nowrap; }
 .src-img .hovervid{left:0;top:0;width:280px}
 .noimg.pv{width:100%;aspect-ratio:16/9;height:auto;border-radius:6px;font-size:12px;position:relative}
 .pick{position:relative}.pick .hovervid{left:0;top:0;width:100%}
+.hovernote{padding:10px;color:#fff;background:#000c}
