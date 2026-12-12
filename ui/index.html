@@ -39,10 +39,11 @@
           <label>Ý tưởng video (viết tự nhiên, càng rõ càng tốt)<textarea id="npIdea" rows="3" maxlength="2000" placeholder="Ví dụ: Vệ sinh laptop tại nhà, so sánh nhiệt độ trước và sau, có nên mang ra tiệm không"></textarea></label>
           <label>Làm lại từ video mẫu (không bắt buộc): dán link YouTube, app lấy lời và nhịp cảnh làm khung, các phòng viết lời mới và ghép hình từ kho<input id="npMau" placeholder="https://youtube.com/shorts/..." maxlength="300"></label>
           <div class="row">
-            <label class="inline">Thời lượng (phút)<input id="npMin" type="number" min="1" max="15" step="0.5"></label>
+            <label class="inline">Độ dài video từ<input id="npMin" type="number" min="0.5" max="60" step="0.5"></label>
+            <label class="inline">đến<input id="npMax" type="number" min="0.5" max="60" step="0.5"> phút</label>
             <label class="radio"><input type="checkbox" id="npSurvey"> Lúc họp, Phòng Khảo sát xem video cùng chủ đề (thêm 1 lượt AI, app vẫn hỏi trước)</label>
           </div>
-          <p class="muted small">Tạo dự án chưa tốn gì. Bước tiếp theo anh chọn footage cho video này.</p>
+          <p class="muted small">Tạo dự án chưa tốn gì. App và AI luôn giữ đúng độ dài anh đặt, không tự rút ngắn. Bước tiếp theo anh chọn footage cho video này.</p>
           <div class="row"><button class="primary" type="submit" id="npGo">Tạo dự án</button><button class="ghost" type="button" id="npCancel">Đóng</button><span id="npMsg" class="muted small"></span></div>
         </form>
         <div id="projList" class="plist"></div>
@@ -139,7 +140,8 @@
         <label>Model quét kho<select data-model="scan"></select></label>
       </div>
       <div class="box">
-        <label>Thời lượng video dài mặc định (phút)<input id="targetMinutes" type="number" min="1" max="15" step="0.5"></label>
+        <div class="row"><label class="inline">Độ dài mặc định cho dự án mới: từ<input id="lenMin" type="number" min="0.5" max="60" step="0.5"></label><label class="inline">đến<input id="lenMax" type="number" min="0.5" max="60" step="0.5"> phút</label></div>
+        <p class="muted small">App và AI luôn giữ đúng độ dài anh đặt. Mỗi dự án sửa riêng được ở đầu màn dự án.</p>
         <p class="muted small">Gói Pro: nên để khoảng 3 phút.</p>
       </div>
       <div class="box">

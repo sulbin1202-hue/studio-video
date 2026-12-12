@@ -5,7 +5,7 @@
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
   const fmt = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec) % 60).padStart(2, '0')}`;
-  const ADVICE = {vua: 'Vừa thời lượng', 'tua-nhanh': 'Nên tua nhanh đoạn lặp', 'tang-thoi-luong': 'Nên tăng thời lượng'};
+  const ADVICE = {vua: 'Footage đủ cho độ dài này', 'tua-nhanh': 'Có đoạn lặp nên tua nhanh', 'thieu-hinh': 'Thiếu hình, nên quay thêm', 'tang-thoi-luong': 'Nên tăng thời lượng'};
   const COST = {ai: 'AI', credit: 'credit', may: 'máy'};
   const E = () => window.BSEditor;
 
@@ -97,7 +97,11 @@
       })
       .join('');
     const s = v.steps[cur.sel - 1];
-    box.innerHTML = `${banner}<div class="ed"><nav class="rail">${rail}<p class="muted small rail-n">AI = tốn hạn mức Claude, credit = tốn credit giọng. App luôn hỏi trước khi chạy.</p></nav>
+    const B = v.budget;
+    const lenBar = `<div class="lenbar ${B.status}"><b>Độ dài anh đặt: ${esc(v.length.label)}</b>
+      <span class="lenedit"><input type="number" id="lenA" min="0.5" max="60" step="0.5" value="${v.length.min}"> – <input type="number" id="lenB" min="0.5" max="60" step="0.5" value="${v.length.max}"> phút <button class="ghost small" id="lenSave" ${dis()}>Lưu</button></span>
+      <span class="muted small">${esc(B.text)}</span>${v.analysis ? `<span class="pill ${v.analysis.length.ok ? '' : 'warn'}">${esc(v.analysis.length.text)}</span>` : ''}</div>`;
+    box.innerHTML = `${banner}${lenBar}<div class="ed"><nav class="rail">${rail}<p class="muted small rail-n">AI = tốn hạn mức Claude, credit = tốn credit giọng. App luôn hỏi trước khi chạy.</p></nav>
       <div class="pane"><h2 class="pane-h">${s.n}. ${esc(s.label)}</h2>${guideHtml(v, cur.sel)}${panel(v, cur.sel)}</div></div>
       <details class="box"><summary>Nhật ký dự án</summary><ul class="log">${p.log
         .slice()
@@ -110,6 +114,7 @@
       render();
     }));
     $('#pClear')?.addEventListener('click', () => call(window.bs.projectRerun(...C())));
+    $('#lenSave')?.addEventListener('click', () => call(window.bs.projectLength(...C(), Number($('#lenA').value), Number($('#lenB').value))));
     const g = guideOf(v, cur.sel);
     if (g.hit) $$(g.hit).forEach((b) => b.classList.add('pulse'));
     wire(v, cur.sel);
@@ -254,11 +259,11 @@
     const e = await window.bs.projectEstimate(...C(), step, request);
     if (!e.ok) return alert(e.error);
     const k = (n) => (n >= 1000 ? `${(n / 1000).toFixed(1)} nghìn` : n);
-    const html = `<p>Bước này gọi Claude <b>${e.calls} lượt</b> (${e.aiSource === 'api' ? 'API key, tính tiền' : 'trừ vào hạn mức gói Pro'}).</p>
+    const html = `<p>Bước này gọi Claude <b>${e.calls} lượt</b> (${e.aiSource === 'api' ? 'API key, tính tiền' : 'trừ vào hạn mức gói Pro'}). Độ dài video anh đặt: <b>${esc(e.length || '')}</b>.</p>
       <ul>${e.items.map((x) => `<li><b>${esc(x.label)}</b> · model ${esc(x.model)}${x.images ? ` · ${x.images} tấm ảnh` : ''}<br><span class="muted small">≈ ${k(x.input)} token vào, ${k(x.output)} token ra${x.past ? ` · ${x.past.n} lần trước${x.past.sec ? `, trung bình ${x.past.sec} giây` : ''}${x.past.costUsd ? `, ≈ ${x.past.costUsd} USD quy đổi` : ''}` : ''}</span></li>`).join('')}</ul>
       <p class="muted small">Tổng ≈ ${k(e.total)} token. Đã dùng: ${e.quota.last5h} lượt trong 5 giờ qua, ${e.quota.week} lượt 7 ngày.</p>`;
     if (!(await E().confirmBox({title: 'Xác nhận chạy AI', html, ok: 'Chạy (tốn hạn mức)'}))) return;
-    const r = await window.bs.projectRun(...C(), step, request, true);
+    const r = await window.bs.projectRun(...C(), step, request, true, e.ticket);
     if (!r.ok && r.error) alert(r.error);
     P.reload();
   }
@@ -328,6 +333,7 @@
         .map((c) => `<tr><td>${esc(c.name)}</td><td>${c.dur ? fmt(c.dur) : '-'}</td><td>${cell(c)}</td><td>${c.doan?.length || '-'}</td></tr>`)
         .join('') || '<tr><td colspan="4" class="muted">Không có clip mới (chỉ dùng kho cũ).</td></tr>'}</table>
       ${p.read?.story ? `<div class="box sub"><b>Trình tự Phòng Hình ảnh đọc được</b><p>${esc(p.read.story)}</p></div>` : ''}
+      ${p.read ? `<div class="box sub budget ${v.budget.status}"><b>Ngân sách thời lượng</b><p>${esc(v.budget.text)}</p>${v.budget.choices.length ? `<ul>${v.budget.choices.map((c) => `<li>${esc(c.label)}</li>`).join('')}</ul><p class="muted small">Anh chọn cách xử lý: thêm clip ở bước 2, hoặc sửa độ dài ở thanh trên cùng. App không tự đổi.</p>` : ''}</div>` : ''}
       ${raw.length && ready ? `<p class="ok-line">Đã đo và trích ảnh xong ${st.ok} clip${st.fail ? `, ${st.fail} clip không trích được` : ''}.</p>` : ''}
       <div class="row">${raw.length && !ready ? `<button class="primary" id="docPrep" ${dis()}>Đo và trích ảnh (máy làm, miễn phí)</button>` : ''}
         <button class="${ready ? 'primary' : 'ghost'}" id="docRun" ${ready && !busy() ? '' : 'disabled'}>${p.read && !p.read.skipped ? 'Đọc lại bằng AI' : 'Đọc source bằng AI'} (xem ước tính)</button>
@@ -360,7 +366,8 @@
     const opts = p.options
       .map(
         (o, i) => `<div class="opt ${i === p.chosen ? 'on' : ''}">
-          <div class="opt-h"><b>${i + 1}. ${esc(o.title)}</b><span class="pill">${o.minutes} phút</span></div>
+          <div class="opt-h"><b>${i + 1}. ${esc(o.title)}</b><span class="pill">${esc(v.length.label)}</span></div>
+          ${o.minutesAi ? `<p class="small muted">AI đề xuất ${o.minutesAi} phút, app giữ đúng ${esc(v.length.label)} anh đặt.</p>` : ''}
           <p><span class="muted">Góc kể:</span> ${esc(o.angle)}</p>
           <p><span class="muted">Hook:</span> “${esc(o.hook)}”</p>
           <ol class="small">${(o.outline || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ol>
@@ -392,7 +399,7 @@
     const sc = p.script;
     const warn = p.scriptWarnings.length ? `<ul class="warns">${p.scriptWarnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>` : '<p class="ok-line">Không thấy lỗi luật nào.</p>';
     return `${form}
-      <div class="stats"><div><b>${fmt(a.totalSec)}</b><span>ước tính (anh đặt ${v.length.label})</span></div><div><b>${sc.scenes.length}</b><span>cảnh</span></div><div><b>≈ ${a.credits.toLocaleString('vi-VN')}</b><span>credit giọng</span></div></div>
+      <div class="stats"><div class="${a.length.ok ? '' : 'warn'}"><b>${fmt(a.totalSec)}</b><span>ước tính (anh đặt ${v.length.label})</span></div>${sc.chapters?.length ? `<div><b>${sc.chapters.length}</b><span>chương</span></div>` : ''}<div><b>${sc.scenes.length}</b><span>cảnh</span></div><div><b>≈ ${a.credits.toLocaleString('vi-VN')}</b><span>credit giọng</span></div></div>
       ${warn}
       <h3>Kịch bản trên giấy</h3>
       <div class="paper">${sc.scenes
@@ -593,7 +600,7 @@
         if (!e.lines) return alert('Câu nào cũng đã có giọng, không cần đọc thêm.');
         const html = `<p>ElevenLabs đọc <b>${e.lines} câu</b> (${e.chars.toLocaleString('vi-VN')} ký tự), model ${esc(e.model)}.</p><p>Tốn khoảng <b>${e.credits.toLocaleString('vi-VN')} credit</b>. ${e.kept ? `Giữ ${e.kept} câu đã có, không tốn thêm.` : ''}</p>`;
         if (!(await E().confirmBox({title: 'Xác nhận lồng tiếng', html, ok: 'Lồng tiếng (tốn credit)'}))) return;
-        const r = await window.bs.voiceRun(...C(), only, true);
+        const r = await window.bs.voiceRun(...C(), only, true, e.ticket);
         if (!r.ok && r.error) alert(r.error);
         P.reload();
       };

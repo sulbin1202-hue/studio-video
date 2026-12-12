@@ -76,18 +76,19 @@ async function refreshProjects() {
   }
   const list = await window.bs.projects(ch.id);
   const row = (p) =>
-    `<div class="prow" data-pid="${esc(p.id)}"><b>${esc(p.title)}</b><span class="pill">${p.step}. ${STEP_NAME[p.step] || ''}</span>${
+    `<div class="prow" data-pid="${esc(p.id)}"><b>${esc(p.title)}</b><span class="pill">${p.posted ? 'Đã đăng' : p.rendered ? 'Đã render' : `${p.step}. ${STEP_NAME[p.step] || ''}`}</span>${p.length ? `<span class="pill">${esc(p.length)}</span>` : ''}${
       p.busy ? `<span class="small warn"><span class="spin"></span>${esc(p.busy)}</span>` : p.error ? '<span class="small bad-t">Lỗi, mở để chạy lại</span>' : ''
     }<span class="grow"></span><span class="muted small">${new Date(p.updatedAt).toLocaleString('vi-VN')}</span></div>`;
-  const now = list.filter((p) => !p.archived);
-  const done = list.filter((p) => p.archived);
+  const now = list.filter((p) => !p.archived && !p.rendered && !p.posted);
+  const done = list.filter((p) => p.archived || p.rendered || p.posted);
   $('#projList').innerHTML = now.map(row).join('') || '<p class="muted">Chưa có dự án. Bấm “＋ Dự án mới”, gõ ý tưởng, rồi chọn footage cho video. Dự án cũ chỉ mở khi anh bấm vào.</p>';
   $('#projDone').innerHTML = done.map(row).join('') || '<p class="muted">Chưa có.</p>';
   $$('[data-pid]').forEach((el) => el.addEventListener('click', () => window.BSProject.open(ch.id, el.dataset.pid)));
 }
 $('#newProject').addEventListener('click', () => {
   $('#newForm').classList.toggle('hidden');
-  $('#npMin').value = S.config.targetMinutes;
+  $('#npMin').value = S.config.lengthMin;
+  $('#npMax').value = S.config.lengthMax;
   $('#npMsg').textContent = '';
   $('#npIdea').focus();
 });
@@ -103,7 +104,7 @@ $('#newForm').addEventListener('submit', async (e) => {
     return;
   }
   $('#npGo').disabled = true;
-  const r = await window.bs.projectCreate({channelId: ch.id, idea, mauUrl, targetMin: Number($('#npMin').value) || S.config.targetMinutes, wantSurvey: $('#npSurvey').checked});
+  const r = await window.bs.projectCreate({channelId: ch.id, idea, mauUrl, length: {min: Number($('#npMin').value) || S.config.lengthMin, max: Number($('#npMax').value) || Number($('#npMin').value) || S.config.lengthMax}, wantSurvey: $('#npSurvey').checked});
   $('#npGo').disabled = false;
   if (!r.ok) {
     $('#npMsg').textContent = (r.errors || [r.error]).join(' ');
@@ -224,7 +225,8 @@ function renderSettings() {
   $$('[data-model]').forEach((sel) => {
     sel.innerHTML = MODELS.map(([v, t]) => `<option value="${v}" ${S.config.models[sel.dataset.model] === v ? 'selected' : ''}>${t}</option>`).join('');
   });
-  $('#targetMinutes').value = S.config.targetMinutes;
+  $('#lenMin').value = S.config.lengthMin;
+  $('#lenMax').value = S.config.lengthMax;
   $('#dataDir').textContent = S.config.dataDir;
   $('#legacyDir').textContent = S.config.legacyStudioDir ? 'Studio cũ: ' + S.config.legacyStudioDir : 'Chưa nối với studio cũ.';
 }
@@ -240,10 +242,12 @@ $$('[data-model]').forEach((sel) =>
     render();
   }),
 );
-$('#targetMinutes').addEventListener('change', async (e) => {
-  S = await window.bs.saveConfig({targetMinutes: Number(e.target.value)});
-  render();
-});
+['#lenMin', '#lenMax'].forEach((sel) =>
+  $(sel).addEventListener('change', async () => {
+    S = await window.bs.saveConfig({lengthMin: Number($('#lenMin').value), lengthMax: Number($('#lenMax').value)});
+    render();
+  }),
+);
 $('#saveKey').addEventListener('click', async () => {
   S = await window.bs.setApiKey($('#apiKey').value);
   $('#apiKey').value = '';

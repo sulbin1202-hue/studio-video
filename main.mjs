@@ -228,24 +228,13 @@ const studio = createStudio({
 const plain = (r) => (r && typeof r === 'object' && 'done' in r ? (({done, ...x}) => x)(r) : r);
 const on = (name, fn) => ipcMain.handle(name, async (_e, a) => plain(await fn(a || {})));
 
-// Giao diện bản 0.5 chỉ gửi confirmed=true sau khi anh bấm trên hộp ước tính, chưa gửi vé.
-// Lớp nối giữ vé của lần ước tính gần nhất cho từng bước để đưa vào lõi (lõi vẫn kiểm vé và lời gửi đi).
-const lastTicket = new Map();
-const tkey = (a, step) => `${a.channelId}/${a.id}/${step}`;
-function estimateAndKeep(a, step) {
-  const r = studio.estimate({...a, step});
-  if (r.ok) lastTicket.set(tkey(a, step), r.ticket);
-  return r;
-}
-function runWithTicket(a, step) {
-  const ticket = a.ticket || lastTicket.get(tkey(a, step));
-  lastTicket.delete(tkey(a, step));
-  return studio.run({...a, step, ticket});
-}
+// Bước tốn tiền: giao diện gửi lại đúng vé của hộp ước tính anh vừa bấm xác nhận. Lõi kiểm vé.
+const estimateStep = (a, step) => studio.estimate({...a, step});
+const runStepTicket = (a, step) => studio.run({...a, step});
 
 ipcMain.handle('project:list', (_e, channelId) => studio.list(channelId));
 on('project:get', (a) => studio.get(a));
-on('project:create', (a) => studio.create({...a, length: a.length || (a.targetMin ? {min: a.targetMin, max: a.targetMin} : {min: config().targetMinutes, max: config().targetMinutes})}));
+on('project:create', (a) => studio.create({...a, length: a.length || {min: config().lengthMin, max: config().lengthMax}}));
 on('project:length', (a) => studio.setLength(a));
 on('nguon:kho', (a) => studio.kho(a));
 on('nguon:add-kho', (a) => studio.addKho(a));
@@ -277,11 +266,8 @@ on('tl:confirm', (a) => studio.tlConfirm(a));
 on('sub:edit', (a) => studio.subEdit(a));
 on('sub:regen', (a) => studio.subRegen(a));
 on('sub:confirm', (a) => studio.subConfirm(a));
-on('voice:estimate', (a) => {
-  const r = estimateAndKeep(a, 'giong');
-  return r.ok ? {...r, credits: r.credits, lines: r.lines} : r;
-});
-on('voice:run', (a) => runWithTicket(a, 'giong'));
+on('voice:estimate', (a) => estimateStep(a, 'giong'));
+on('voice:run', (a) => runStepTicket(a, 'giong'));
 on('review:approve', (a) => studio.reviewApprove(a));
 on('render:run', (a) => studio.render(a));
 on('render:cancel', () => studio.renderCancel());
@@ -292,8 +278,8 @@ on('render:open', (a) => {
 });
 on('project:mau-load', (a) => studio.mauLoad(a));
 on('project:mau-paste', (a) => studio.mauPaste(a));
-on('project:estimate', (a) => estimateAndKeep(a, a.step));
-on('project:run', (a) => runWithTicket(a, a.step));
+on('project:estimate', (a) => estimateStep(a, a.step));
+on('project:run', (a) => runStepTicket(a, a.step));
 on('project:rerun', (a) => studio.clearError(a));
 on('project:choose', (a) => studio.choose(a));
 on('project:edit', (a) => studio.editScript(a));

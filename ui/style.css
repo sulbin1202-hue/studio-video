@@ -221,3 +221,11 @@ table.khung td:first-child { white-space: nowrap; }
 .pulse{animation:pulse 1.6s ease-in-out infinite;outline:2px solid var(--red);outline-offset:2px}
 .pulse:disabled{animation:none;outline:none}
 @keyframes pulse{50%{outline-color:transparent}}
+
+/* 1.0: thanh độ dài anh đặt + ngân sách thời lượng */
+.lenbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 10px 14px; margin: 0 0 12px; border-radius: 10px; background: #171a21; border: 1px solid #2a2f3a; }
+.lenbar.thieu, .lenbar.sat { border-color: #b7791f; }
+.lenbar .lenedit input { width: 64px; }
+.box.sub.budget.du { border-left: 3px solid #2f9e5b; }
+.box.sub.budget.thieu, .box.sub.budget.sat { border-left: 3px solid #b7791f; }
+.stats .warn b { color: #f0b429; }
