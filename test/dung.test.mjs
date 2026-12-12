@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
+import {EventEmitter} from 'node:events';
 
 import {loadSegments} from '../core/kho.mjs';
 import {createProject, getProject, saveProject} from '../core/projects.mjs';
@@ -115,18 +116,16 @@ test('ước tính: chưa xác nhận thì không chạy; có số token và l�
   assert.equal(planStep(ctx, p, 'sua', {request: ''}).ok, false);
 });
 
-test('main.mjs: mọi lần gọi Claude của dự án đều đi qua chốt xác nhận', () => {
+test('main.mjs chỉ nối giao diện với lõi: không tự gọi AI hay ElevenLabs cho dự án', () => {
   const src = fs.readFileSync(new URL('../main.mjs', import.meta.url), 'utf8');
-  assert.match(src, /if \(confirmed !== true\) return \{ok: false, needConfirm: true/);
-  assert.doesNotMatch(src, /surveyThenMeeting/);
-  // project:create không chạy bước nào ở nền
-  const create = src.slice(src.indexOf("ipcMain.handle('project:create'"), src.indexOf('// Sửa trực tiếp dự án'));
-  assert.doesNotMatch(create, /runStep/);
-  // các chỗ gọi runPlanned/ctx.ai chỉ nằm sau chốt xác nhận
-  const runIdx = src.indexOf("ipcMain.handle('project:run'");
-  assert.ok(src.indexOf('runPlanned(ctx') > runIdx);
-  assert.equal((src.match(/runPlanned\(ctx/g) || []).length, 1);
-  assert.match(src.slice(src.indexOf("ipcMain.handle('voice:run'"), src.indexOf("ipcMain.handle('voice:run'") + 200), /confirmed !== true/);
+  const proj = src.slice(src.indexOf('// ---------- Dự án ----------'));
+  assert.doesNotMatch(proj, /runPlanned|runReads|runVoice|ctx\.ai/);
+  assert.match(proj, /createStudio\(/);
+  // lõi: AI chỉ nằm trong Cổng chi phí
+  const core = fs.readFileSync(new URL('../core/studio.mjs', import.meta.url), 'utf8');
+  assert.equal((core.match(/deps\.ai\(/g) || []).length, 1);
+  assert.equal((core.match(/deps\.fetch\(/g) || []).length, 1);
+  assert.ok(core.indexOf('deps.ai(') < core.indexOf('const scopeCtx'), 'deps.ai chỉ được gọi trong createGate');
 });
 
 test('đọc source: tấm ảnh ghép, AI chia đoạn và gắn giai đoạn, thứ tự, kết quả', () => {
@@ -180,7 +179,7 @@ test('đọc source: tấm ảnh ghép, AI chia đoạn và gắn giai đoạn, 
 });
 
 test('ý tưởng: sửa phương án không tốn AI, bước kịch bản đi theo thứ tự đã đánh dấu', async () => {
-  let p = createProject(tmp(), 'kenh', {idea: 'Lắp PC'}).project;
+  let p = createProject(tmp(), 'kenh', {idea: 'Lắp PC', length: {min: 3, max: 3}}).project;
   const all = loadSegments(engine());
   p = addKhoClips(p, ['pc'], khoClips(all));
   p = setMarks(p, {seg: {'pc#02': {stage: 'ket-qua', result: true}}});
@@ -193,7 +192,7 @@ test('ý tưởng: sửa phương án không tốn AI, bước kịch bản đi 
   p = editOption(p, 0, {hook: 'Hook mới của anh', outline: 'ý 1\n\ný 2', minutes: 2});
   assert.equal(p.options[0].hook, 'Hook mới của anh');
   assert.deepEqual(p.options[0].outline, ['ý 1', 'ý 2']);
-  assert.equal(p.targetMin, 2);
+  assert.deepEqual(p.settings.length, {min: 3, max: 3}, 'sửa phương án không đổi độ dài anh đặt');
   assert.equal(ctx.calls.length, 1);
   const plan = planStep(ctx, p, 'kich-ban');
   assert.match(plan.calls[0].prompt, /Hook mới của anh/);
@@ -262,7 +261,7 @@ test('cắt đoạn và ghép timeline: khớp lời, kéo thả, cắt mép, t�
   assert.equal(ED.editSub(tl, 0, {t: 'MỘT!'}).subs[0].t, 'MỘT!');
 });
 
-test('giọng: ước tính credit, đọc từng câu, giữ câu không đổi, khớp timeline và sub theo giọng', async () => {
+test('giọng: ước tính credit, đọc mỗi cảnh một mạch, giữ cảnh không đổi, khớp timeline và sub theo giọng', async () => {
   const {idx, script} = scriptFix();
   const eng = tmp();
   fs.writeFileSync(path.join(eng, '.env'), '# x\nELEVENLABS_API_KEY=k123\nELEVENLABS_VOICE_ID=v1,v2\nELEVENLABS_MODEL=eleven_flash_v2_5\n');
@@ -273,6 +272,8 @@ test('giọng: ước tính credit, đọc từng câu, giữ câu không đổi
   const plan = voicePlan(script, null, cfg);
   const est = voiceEstimate(plan, cfg);
   assert.equal(est.lines, 3);
+  assert.equal(est.scenes, 2, '2 cảnh = 2 lượt gọi');
+  assert.equal(plan[0].text, 'một hai ba bốn năm sáu. bảy tám.', 'cả cảnh đọc liền một mạch');
   assert.equal(est.credits, Math.round(est.chars * 0.5));
   assert.deepEqual(wordsFromAlignment({characters: [...'ab cd'], character_start_times_seconds: [0, 0.1, 0.2, 0.3, 0.4]}), [{w: 'ab', t: 0}, {w: 'cd', t: 0.3}]);
   const sent = [];
@@ -285,18 +286,20 @@ test('giọng: ước tính credit, đọc từng câu, giữ câu không đổi
   const out = tmp();
   let r = await runVoice({script, voice: null, cfg, outDir: out, fetchImpl});
   assert.equal(r.ok, true);
-  assert.equal(sent.length, 3);
+  assert.equal(sent.length, 2);
+  assert.equal(r.beats[1].dur > 0 && r.beats[0].dur > 0, true);
+  assert.ok(r.beats[1].words[0].t < 0.2, 'câu thứ hai tính giờ từ đầu file của nó');
   assert.match(sent[0].url, /text-to-speech\/v1\/with-timestamps/);
   assert.equal(sent[0].key, 'k123');
   assert.ok(fs.existsSync(r.beats[0].file));
   const voice = {beats: r.beats};
   // chạy lại: không câu nào đổi thì không gọi
   r = await runVoice({script, voice, cfg, outDir: out, fetchImpl});
-  assert.equal(sent.length, 3);
-  // đọc lại đúng 1 câu
+  assert.equal(sent.length, 2);
+  // đọc lại câu 2 → đọc lại cả cảnh chứa nó
   r = await runVoice({script, voice, cfg, outDir: out, fetchImpl, only: [1]});
-  assert.equal(sent.length, 4);
-  assert.equal(sent[3].body.text, 'bảy tám');
+  assert.equal(sent.length, 3);
+  assert.equal(sent[2].body.text, 'một hai ba bốn năm sáu. bảy tám.');
   const fail = await runVoice({script, voice: null, cfg: {...cfg, key: ''}, outDir: out, fetchImpl});
   assert.match(fail.error, /ELEVENLABS_API_KEY/);
   let tl = ED.buildTimeline(script, idx, {music: 'm.mp3'});
@@ -399,4 +402,45 @@ test('bản xem thử khi rê chuột: 6 giây, 480px, H.264 (máy có ffmpeg)',
   assert.match(st, /h264/);
   assert.match(st, /480x270/);
   assert.equal(previewArgs(src, 5, out)[previewArgs(src, 5, out).indexOf('-ss') + 1], '0.00');
+});
+
+test('trích ảnh: bỏ qua clip đã có ảnh, clip lỗi không làm hỏng cả lượt, gộp vào bản mới nhất', async () => {
+  const {prepareSource, mergePrepared} = await import('../core/doc.mjs');
+  const d = tmp();
+  const base = {id: 'x', channelId: 'c', log: [], nguon: {clips: [
+    {key: 'f-a', kind: 'file', name: 'a.mp4', file: path.join(d, 'a.mp4'), sheets: 3},
+    {key: 'f-b', kind: 'file', name: 'b.mp4', file: path.join(d, 'b.mp4')},
+    {key: 'kho:k', kind: 'kho', clip: 'k'},
+  ]}};
+  const calls = [];
+  // ffmpeg giả: probe trả độ dài, trích ảnh thì báo thành công nhưng không ra ảnh nào.
+  const spawn = (bin, args) => {
+    calls.push(args.join(' '));
+    const ee = new EventEmitter();
+    ee.stdout = new EventEmitter();
+    ee.stderr = new EventEmitter();
+    ee.kill = () => {};
+    setTimeout(() => {
+      if (!args.includes('-filter_complex')) ee.stderr.emit('data', Buffer.from('Duration: 00:00:12.00, start'));
+      ee.emit('close', args.includes('-filter_complex') ? 0 : 1);
+    }, 5);
+    return ee;
+  };
+  const r = await prepareSource(base, {projDir: d, bin: 'ff', spawn});
+  assert.equal(calls.filter((c) => c.includes('-filter_complex')).length, 1, 'chỉ trích clip b');
+  assert.equal(r.updates['f-b'].sheetsFail, true);
+  assert.ok(!r.updates['f-a']);
+  assert.match(r.log.at(-1).text, /1 clip mới, 1 clip không trích được \(b\.mp4\)/);
+  // Trong lúc trích, anh sửa mô tả clip b và app tạo xong ảnh xem thử: gộp không mất gì.
+  const fresh = {...base, nguon: {clips: base.nguon.clips.map((c) => (c.key === 'f-b' ? {...c, mota: 'mở hộp', poster: true} : c))}};
+  const m = mergePrepared(fresh, r);
+  const b = m.nguon.clips.find((c) => c.key === 'f-b');
+  assert.equal(b.mota, 'mở hộp');
+  assert.equal(b.poster, true);
+  assert.equal(b.sheetsFail, true);
+  assert.ok(!('updates' in m));
+  // Bấm lại: không làm gì thêm.
+  const r2 = await prepareSource(m, {projDir: d, bin: 'ff', spawn});
+  assert.equal(Object.keys(r2.updates).length, 0);
+  assert.match(r2.log.at(-1).text, /không cần trích lại/);
 });

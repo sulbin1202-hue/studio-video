@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {readJson, writeJson} from './store.mjs';
+import {normalizeLength} from './settings.mjs';
 
 export const AI_SOURCES = ['plan', 'api'];
 export const MODEL_CHOICES = ['haiku', 'sonnet', 'opus'];
@@ -14,6 +15,8 @@ export const DEFAULT_CONFIG = Object.freeze({
   legacyStudioDir: '',
   activeChannel: '',
   targetMinutes: 3,
+  lengthMin: 3,
+  lengthMax: 5,
 });
 
 // Chỗ để dữ liệu: ưu tiên ổ D (dễ sao lưu, không đầy ổ C), không có thì Documents.
@@ -35,6 +38,10 @@ export function normalizeConfig(cfg) {
   }
   const m = Number(out.targetMinutes);
   out.targetMinutes = Number.isFinite(m) && m >= 1 && m <= 15 ? m : DEFAULT_CONFIG.targetMinutes;
+  // Khoảng độ dài mặc định cho dự án mới (anh sửa ở Cài đặt). Mỗi dự án vẫn sửa riêng được.
+  const L = normalizeLength({min: out.lengthMin, max: out.lengthMax}, {min: DEFAULT_CONFIG.lengthMin, max: DEFAULT_CONFIG.lengthMax});
+  out.lengthMin = L.min;
+  out.lengthMax = L.max;
   return out;
 }
 

@@ -1,6 +1,8 @@
 // Phần dựng: cắt đoạn, ghép timeline (kiểu CapCut: một track hình liền, track giọng, track sub, track nhạc),
 // sub từng chữ, khớp hình theo giọng, kiểm luật trước khi render, và lệnh ffmpeg để render trên máy.
+import crypto from 'node:crypto';
 import {speechSec} from './script.mjs';
+import {lengthVerdict, lengthOf} from './settings.mjs';
 
 const r2 = (x) => Math.round(x * 100) / 100;
 const MIN_CLIP = 0.3;
@@ -57,15 +59,32 @@ export const clipLen = (c) => Math.max(0, (c.out - c.in) / (c.speed || 1));
 export const videoTotal = (tl) => r2(tl.clips.reduce((a, c) => a + clipLen(c), 0));
 export const audioTotal = (tl) => (tl.beats.length ? r2(tl.beats.at(-1).start + tl.beats.at(-1).dur) : 0);
 
-// Kéo dài/thu ngắn điểm ra của các clip trong mỗi câu để hình vừa khít lời (giữ điểm vào anh đã cắt).
+// Khớp hình theo lời: mỗi câu, tổng hình = thời lượng lời.
+// Hình dài hơn lời: rút điểm ra. Hình ngắn hơn lời: kéo dài điểm ra nhưng KHÔNG lấn sang khúc hình mà clip khác
+// đang dùng (tránh lặp cảnh), còn thiếu thì chạy chậm lại (tối đa 0,5x). Vẫn thiếu thì Duyệt tổng báo "hình khớp lời".
+const srcOf = (c) => c.src || String(c.seg).split('#')[0];
 export function fitClips(clips, beats) {
-  const k = new Map();
+  const want = new Map();
   for (const b of beats) {
     const sum = clips.filter((c) => c.beat === b.i).reduce((a, c) => a + clipLen(c), 0);
-    if (sum > 0) k.set(b.i, b.dur / sum);
+    if (sum > 0) want.set(b.i, b.dur / sum);
   }
   // Giữ nguyên thứ tự clip anh đã kéo trên timeline.
-  return clips.map((c) => (k.has(c.beat) ? {...c, out: r2(c.in + (c.out - c.in) * k.get(c.beat))} : c));
+  return clips.map((c) => {
+    const k = want.get(c.beat);
+    if (!k) return c;
+    const sp = c.speed || 1;
+    if (k <= 1) return {...c, out: r2(c.in + (c.out - c.in) * k)};
+    const wantLen = clipLen(c) * k;
+    const others = clips.filter((o) => o !== c && srcOf(o) === srcOf(c) && o.in >= c.in).map((o) => o.in);
+    const cap = others.length ? Math.min(...others) : Infinity;
+    const out = Math.min(c.in + wantLen * sp, Math.max(c.out, cap));
+    const got = (out - c.in) / sp;
+    if (got >= wantLen - 0.01) return {...c, out: r2(out)};
+    // Chạy chậm lại cho đủ (giữ nguyên khúc hình).
+    const slow = Math.max(0.5, (out - c.in) / wantLen);
+    return {...c, out: r2(out), speed: Math.round(Math.min(sp, slow) * 10000) / 10000}; // không làm tròn 2 số lẻ: 100 câu cộng dồn lệch cả giây
+  });
 }
 
 export function buildTimeline(script, segIndex, {voice = null, music = '', now = Date.now()} = {}) {
@@ -76,7 +95,7 @@ export function buildTimeline(script, segIndex, {voice = null, music = '', now =
       const seg = segIndex.get(f.id);
       if (!seg) return;
       const c = cutOf(f, seg);
-      clips.push({uid: uid(), seg: f.id, in: c.in, out: c.out, speed: b.speed, beat: i});
+      clips.push({uid: uid(), seg: f.id, src: seg.clip, in: c.in, out: c.out, speed: b.speed, beat: i});
     }),
   );
   const tl = {beats, clips: fitClips(clips, beats), subs: [], music: {file: music, vol: 0.35}, builtAt: now};
@@ -118,12 +137,12 @@ export function splitAt(tl, t) {
   return {...tl, clips};
 }
 export const deleteClip = (tl, id) => ({...tl, clips: tl.clips.filter((c) => c.uid !== id)});
-export const setClipSpeed = (tl, id, speed) => ({...tl, clips: tl.clips.map((c) => (c.uid === id ? {...c, speed: [0.5, 1, 2, 4].includes(Number(speed)) ? Number(speed) : 1} : c))});
+export const setClipSpeed = (tl, id, speed) => ({...tl, clips: tl.clips.map((c) => (c.uid === id ? {...c, speed: [0.5, 0.75, 1, 1.5, 2, 4].includes(Number(speed)) ? Number(speed) : 1} : c))});
 export const setMusic = (tl, music) => ({...tl, music: {file: String(music?.file ?? tl.music.file), vol: Math.min(1, Math.max(0, Number(music?.vol ?? tl.music.vol)))}});
 
 // Thêm một đoạn vào cuối câu (hoặc vị trí chỉ định).
 export function insertClip(tl, seg, {beat = 0, at = -1, sec = 3} = {}) {
-  const c = {uid: uid(), seg: seg.id, in: seg.from, out: r2(seg.from + Math.min(sec, seg.dur || sec)), speed: 1, beat};
+  const c = {uid: uid(), seg: seg.id, src: seg.clip, in: seg.from, out: r2(seg.from + Math.min(sec, seg.dur || sec)), speed: 1, beat};
   const clips = [...tl.clips];
   clips.splice(at < 0 ? clips.length : at, 0, c);
   return {...tl, clips};
@@ -180,7 +199,7 @@ export function editSub(tl, k, {t, s, e}) {
 }
 
 // ---- Bước 11: kiểm luật trước khi render ----
-export function reviewChecks(tl, {segIndex, voice, script, logo = '', maxSec = 300}) {
+export function reviewChecks(tl, {segIndex, voice, script, logo = '', project = {}}) {
   const items = [];
   const add = (ok, label, detail = '') => items.push({ok, label, detail});
   const vt = videoTotal(tl);
@@ -198,7 +217,20 @@ export function reviewChecks(tl, {segIndex, voice, script, logo = '', maxSec = 3
   add(!multi.length && tl.subs.length > 0, 'Sub từng chữ', multi.length ? `${multi.length} sub có nhiều chữ` : `${tl.subs.length} chữ`);
   add(!!tl.music?.file, 'Có nhạc nền (beat mạnh)', tl.music?.file ? tl.music.file.split(/[\\/]/).pop() : 'chưa chọn nhạc');
   add(!!logo, 'Có logo ở hook', logo ? '' : 'chưa có file logo');
-  add(at <= maxSec, 'Dưới 5 phút', `${Math.floor(at / 60)}:${String(Math.round(at % 60)).padStart(2, '0')}`);
+  const lv = lengthVerdict(project, Math.max(at, vt));
+  add(lv.ok, `Đúng độ dài anh đặt (${lengthOf(project).label})`, lv.text);
+  // Lặp hình: hai clip lấy chồng lên cùng một khúc của cùng một clip gốc (tách clip thì không chồng nên không tính).
+  const bySeg = new Map();
+  for (const c of pl) {
+    const k = segIndex.get(c.seg)?.clip || c.seg;
+    bySeg.set(k, [...(bySeg.get(k) || []), c]);
+  }
+  let twice = 0;
+  for (const list of bySeg.values()) {
+    const xs = [...list].sort((a, b) => a.in - b.in);
+    for (let k = 1; k < xs.length; k++) if (xs[k].in < xs[k - 1].out - 0.2) twice++;
+  }
+  add(!twice, 'Không lặp đoạn hình', twice ? `${twice} chỗ dùng lại cùng một khúc hình` : '');
   return items;
 }
 
@@ -214,7 +246,7 @@ export function assOf(subs, {w = 1920, h = 1080, font = 'Arial'} = {}) {
     '[Script Info]', 'ScriptType: v4.00+', `PlayResX: ${w}`, `PlayResY: ${h}`, 'WrapStyle: 2', '',
     '[V4+ Styles]',
     'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
-    `Style: Chu,${font},96,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,6,2,2,40,40,120,1`,
+    `Style: Chu,${font},${Math.round((96 * h) / 1080)},&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,${Math.max(1, Math.round((6 * h) / 1080))},2,2,40,40,${Math.round((120 * h) / 1080)},1`,
     '',
     '[Events]',
     'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
@@ -287,4 +319,81 @@ export function renderPlan(tl, {fileOf, voiceFiles = [], logo = '', out = 'video
   if (aout) args.push('-map', `[${aout}]`, '-c:a', 'aac', '-b:a', '192k');
   args.push('-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-t', String(r2(total)), out);
   return {ok: true, args, filter: f.join(';\n'), ass: assOf(tl.subs, {w, h}), total};
+}
+
+// ---- Render theo từng đoạn (bản 1.0) ----
+// Bản cũ mở MỌI clip cùng lúc trong một lệnh ffmpeg: video dài 10-15 phút có 150-200 clip 4K là đầy RAM.
+// Bản mới: (1) mỗi clip render riêng ra một file nhỏ cùng khung hình, (2) nối các file bằng concat (không nén lại),
+// (3) một lượt cuối đốt sub, logo và trộn giọng + nhạc. Clip không đổi thì giữ file cũ, render lại nhanh hơn.
+
+const partKey = (x) => crypto.createHash('sha1').update(JSON.stringify(x)).digest('hex').slice(0, 12);
+
+export function renderJobs(tl, {fileOf, voiceFiles = [], logo = '', out = 'video.mp4', w = 1920, h = 1080, fps = 30, fontsdir = '', crf = 20}) {
+  const total = Math.max(videoTotal(tl), audioTotal(tl));
+  const parts = [];
+  for (const c of tl.clips) {
+    const src = fileOf(c.seg);
+    if (!src) continue;
+    const len = r2(clipLen(c));
+    if (len < 0.05) continue;
+    const sp = c.speed || 1;
+    const file = `doan-${partKey({src, a: c.in, b: c.out, sp, w, h, fps, crf})}.mp4`;
+    const vf =
+      `[0:v]setpts=(PTS-STARTPTS)/${sp},fps=${fps},split=2[a][b];` +
+      `[a]scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h},boxblur=20:2[g];` +
+      `[b]scale=${w}:${h}:force_original_aspect_ratio=decrease[f];` +
+      `[g][f]overlay=(W-w)/2:(H-h)/2,setsar=1,format=yuv420p,tpad=stop_mode=clone:stop_duration=${r2(len + 1)},trim=duration=${len},setpts=PTS-STARTPTS[v]`;
+    parts.push({
+      file,
+      len,
+      args: ['-hide_banner', '-loglevel', 'error', '-y', '-ss', String(r2(c.in)), '-t', String(r2(c.out - c.in + 0.5)), '-i', src, '-filter_complex', vf, '-map', '[v]', '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', String(crf), '-r', String(fps), '-video_track_timescale', '90000', file],
+    });
+  }
+  if (!parts.length) return {ok: false, error: 'Timeline chưa có clip nào dùng được.'};
+  const list = parts.map((p) => `file '${p.file}'`).join('\n') + '\n';
+  const concat = {file: 'hinh-noi.mp4', args: ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', 'danh-sach.txt', '-c', 'copy', 'hinh-noi.mp4']};
+
+  const args = ['-hide_banner', '-y', '-progress', 'pipe:1', '-nostats', '-i', 'hinh-noi.mp4'];
+  const f = [];
+  let n = 1;
+  f.push(`[0:v]tpad=stop_mode=clone:stop_duration=${r2(total + 1)},trim=duration=${r2(total)},setpts=PTS-STARTPTS[vcat]`);
+  let vout = 'vcat';
+  if (tl.subs.length) {
+    f.push(`[vcat]ass=sub.ass${fontsdir ? `:fontsdir=${fontsdir}` : ''}[vsub]`);
+    vout = 'vsub';
+  }
+  if (logo) {
+    args.push('-loop', '1', '-t', String(r2(total)), '-i', logo);
+    const li = n++;
+    f.push(`[${li}:v]scale=${Math.round(w * 0.115)}:-1,format=rgba,colorchannelmixer=aa=0.9[lg];[${vout}][lg]overlay=W-w-${Math.round(w / 48)}:${Math.round(w / 48)}:shortest=1[vlogo]`);
+    vout = 'vlogo';
+  }
+  const alabels = [];
+  tl.beats.forEach((b, k) => {
+    const vf = voiceFiles[k];
+    if (!vf) return;
+    args.push('-i', vf);
+    const i = n++;
+    const ms = Math.round(b.start * 1000);
+    f.push(`[${i}:a]aresample=48000,adelay=${ms}|${ms}[va${k}]`);
+    alabels.push(`[va${k}]`);
+  });
+  let aout = '';
+  if (alabels.length) {
+    f.push(`${alabels.join('')}amix=inputs=${alabels.length}:normalize=0:dropout_transition=0,apad,atrim=0:${r2(total)}[voice]`);
+    aout = 'voice';
+  }
+  if (tl.music?.file) {
+    args.push('-stream_loop', '-1', '-i', tl.music.file);
+    const i = n++;
+    f.push(`[${i}:a]aresample=48000,volume=${tl.music.vol ?? 0.35},atrim=0:${r2(total)},afade=t=out:st=${r2(Math.max(0, total - 2))}:d=2[mus]`);
+    if (aout) {
+      f.push('[voice]asplit=2[vk][vm]', '[mus][vk]sidechaincompress=threshold=0.03:ratio=6:attack=20:release=300[duck]', '[vm][duck]amix=inputs=2:normalize=0[amix]');
+      aout = 'amix';
+    } else aout = 'mus';
+  }
+  args.push('-filter_complex_script', 'loc-ghep.txt', '-map', `[${vout}]`);
+  if (aout) args.push('-map', `[${aout}]`, '-c:a', 'aac', '-b:a', '192k');
+  args.push('-c:v', 'libx264', '-preset', 'veryfast', '-crf', String(crf), '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-t', String(r2(total)), out);
+  return {ok: true, parts, list, concat, final: {args, filter: f.join(';\n')}, ass: assOf(tl.subs, {w, h}), total};
 }

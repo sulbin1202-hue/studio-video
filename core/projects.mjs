@@ -5,6 +5,7 @@ import {readJson, writeJson, ensureDir} from './store.mjs';
 import {slugify} from './channels.mjs';
 import {parseVideoId} from './mau.mjs';
 import {migrateProject} from './nguon.mjs';
+import {normalizeLength, settingsOf, lengthOf} from './settings.mjs';
 
 // Các bước anh thấy trên màn dự án (đúng luồng anh muốn).
 // Như một app dựng video, đúng thứ tự anh Bin đặt: chọn source → đọc source → đánh dấu thứ tự → kịch bản khung →
@@ -28,7 +29,8 @@ export const STEPS = [
 
 const projDir = (dataDir, channelId, id) => path.join(dataDir, 'kenh', channelId, 'du-an', id);
 
-export function createProject(dataDir, channelId, {idea, targetMin = 3, wantSurvey = false, mauUrl = ''}, {now = Date.now()} = {}) {
+// length: {min, max} phút anh đặt (khóa). targetMin (một số) là cách gọi của bản cũ.
+export function createProject(dataDir, channelId, {idea, length = null, targetMin, wantSurvey = false, mauUrl = ''}, {now = Date.now()} = {}) {
   const mid = mauUrl ? parseVideoId(mauUrl) : '';
   if (mauUrl && !mid) return {ok: false, errors: ['Link video mẫu không đúng. Anh dán link YouTube (video hoặc Shorts).']};
   const text = (String(idea || '').trim() || (mid ? `Làm lại từ video mẫu ${mid}` : '')).slice(0, 3000);
@@ -43,7 +45,7 @@ export function createProject(dataDir, channelId, {idea, targetMin = 3, wantSurv
     channelId,
     title: text.split(/\n/)[0].slice(0, 100),
     idea: text,
-    targetMin: Number(targetMin) >= 1 && Number(targetMin) <= 15 ? Number(targetMin) : 3,
+    settings: {length: normalizeLength(length || (targetMin !== undefined ? {min: targetMin, max: targetMin} : {}))},
     wantSurvey: mid ? false : !!wantSurvey,
     mau: mid ? {url: `https://www.youtube.com/watch?v=${mid}`, id: mid} : null,
     step: 2,
@@ -68,6 +70,7 @@ export function createProject(dataDir, channelId, {idea, targetMin = 3, wantSurv
     approvedAt: 0,
     archived: false,
     posted: {},
+    spend: [],
     log: [{t: now, dept: 'Anh Bin', text: 'Tạo dự án: ' + text.slice(0, 200)}],
     createdAt: now,
     updatedAt: now,
@@ -79,7 +82,7 @@ export function createProject(dataDir, channelId, {idea, targetMin = 3, wantSurv
 
 export function getProject(dataDir, channelId, id) {
   if (!/^[a-z0-9-]{1,60}$/.test(String(id))) return null;
-  return migrateProject(readJson(path.join(projDir(dataDir, channelId, id), 'du-an.json'), null));
+  return upgrade(migrateProject(readJson(path.join(projDir(dataDir, channelId, id), 'du-an.json'), null)));
 }
 
 export function saveProject(dataDir, p, {now = Date.now()} = {}) {
@@ -100,8 +103,16 @@ export function listProjects(dataDir, channelId) {
     .map((id) => readJson(path.join(root, id, 'du-an.json'), null))
     .filter(Boolean)
     .map(migrateProject)
-    .map(({id, title, step, busy, error, archived, updatedAt, approvedAt, mau}) => ({id, title, step, busy, error, archived, updatedAt, approvedAt, fromMau: !!mau}))
+    .map(upgrade)
+    .map((p) => ({id: p.id, title: p.title, step: p.step, busy: p.busy, error: p.error, archived: p.archived, updatedAt: p.updatedAt, approvedAt: p.approvedAt, fromMau: !!p.mau, length: lengthOf(p).label, rendered: !!p.render, posted: Object.keys(p.posted || {}).length > 0}))
     .sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
+// Dự án bản cũ (chỉ có targetMin): đổi sang settings.length một lần, giữ đúng số anh đã đặt.
+export function upgrade(p) {
+  if (!p || p.settings?.length) return p;
+  const {targetMin, ...rest} = p;
+  return {...rest, settings: {...(p.settings || {}), ...settingsOf(p)}, spend: p.spend || []};
 }
 
 export function projectPath(dataDir, p, file = '') {

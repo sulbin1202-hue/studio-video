@@ -5,7 +5,7 @@
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
   const fmt = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec) % 60).padStart(2, '0')}`;
-  const ADVICE = {vua: 'Vừa thời lượng', 'tua-nhanh': 'Nên tua nhanh đoạn lặp', 'tang-thoi-luong': 'Nên tăng thời lượng'};
+  const ADVICE = {vua: 'Footage đủ cho độ dài này', 'tua-nhanh': 'Có đoạn lặp nên tua nhanh', 'thieu-hinh': 'Thiếu hình, nên quay thêm', 'tang-thoi-luong': 'Nên tăng thời lượng'};
   const COST = {ai: 'AI', credit: 'credit', may: 'máy'};
   const E = () => window.BSEditor;
 
@@ -97,8 +97,12 @@
       })
       .join('');
     const s = v.steps[cur.sel - 1];
-    box.innerHTML = `${banner}<div class="ed"><nav class="rail">${rail}<p class="muted small rail-n">AI = tốn hạn mức Claude, credit = tốn credit giọng. App luôn hỏi trước khi chạy.</p></nav>
-      <div class="pane"><h2 class="pane-h">${s.n}. ${esc(s.label)}</h2>${panel(v, cur.sel)}</div></div>
+    const B = v.budget;
+    const lenBar = `<div class="lenbar ${B.status}"><b>Độ dài anh đặt: ${esc(v.length.label)}</b>
+      <span class="lenedit"><input type="number" id="lenA" min="0.5" max="60" step="0.5" value="${v.length.min}"> – <input type="number" id="lenB" min="0.5" max="60" step="0.5" value="${v.length.max}"> phút <button class="ghost small" id="lenSave" ${dis()}>Lưu</button></span>
+      <span class="muted small">${esc(B.text)}</span>${v.analysis ? `<span class="pill ${v.analysis.length.ok ? '' : 'warn'}">${esc(v.analysis.length.text)}</span>` : ''}</div>`;
+    box.innerHTML = `${banner}${lenBar}<div class="ed"><nav class="rail">${rail}<p class="muted small rail-n">AI = tốn hạn mức Claude, credit = tốn credit giọng. App luôn hỏi trước khi chạy.</p></nav>
+      <div class="pane"><h2 class="pane-h">${s.n}. ${esc(s.label)}</h2>${guideHtml(v, cur.sel)}${panel(v, cur.sel)}</div></div>
       <details class="box"><summary>Nhật ký dự án</summary><ul class="log">${p.log
         .slice()
         .reverse()
@@ -110,7 +114,91 @@
       render();
     }));
     $('#pClear')?.addEventListener('click', () => call(window.bs.projectRerun(...C())));
+    $('#lenSave')?.addEventListener('click', () => call(window.bs.projectLength(...C(), Number($('#lenA').value), Number($('#lenB').value))));
+    const g = guideOf(v, cur.sel);
+    if (g.hit) $$(g.hit).forEach((b) => b.classList.add('pulse'));
     wire(v, cur.sel);
+  }
+
+  // ================= Hướng dẫn "Việc cần làm" cho từng bước =================
+  // Mỗi bước luôn nói rõ anh cần làm gì tiếp, nút nào cần bấm (nút đó nhấp nháy viền đỏ).
+  // hit: nút có sẵn trong bước để làm nổi bật; go: số bước kế tiếp (hiện nút Tiếp ngay trong ô).
+  function guideOf(v, n) {
+    const p = v.project;
+    const done = (text, go) => ({kind: 'done', text, go});
+    const todo = (text, hit) => ({kind: 'todo', text, hit});
+    if (p.busy) return {kind: 'wait', text: 'App đang làm việc (xem thanh vàng phía trên). Anh chờ xong rồi làm tiếp, không cần bấm lại.'};
+    switch (n) {
+      case 1:
+        return done('Ý tưởng đã lưu. Bước tiếp: chọn footage cho video này.', 2);
+      case 2: {
+        const c = v.nguon.clips.length;
+        if (!c) return todo('Thêm footage: bấm “＋ Thư mục vừa quay” để lấy cả thư mục, hoặc chọn từng clip, hoặc lấy từ kho cũ.', '#addFolder');
+        if (p.step <= 2) return todo(`Đã có ${c} clip. Rê chuột vào ảnh để xem thử, bấm “Bỏ” clip không dùng, rồi bấm “Chốt source”. Chốt xong app tự đo và trích ảnh (miễn phí).`, '#nguonOk');
+        return done('Source đã chốt. Anh vẫn thêm hoặc bỏ clip được (bấm “Chốt source” lại sau khi đổi). Bước tiếp: đọc source.', 3);
+      }
+      case 3: {
+        const st = prepState(p);
+        if (st.missing) return todo(`Còn ${st.missing} clip chưa trích ảnh. Bấm “Đo và trích ảnh” (máy làm, miễn phí).`, '#docPrep');
+        if (p.step <= 3)
+          return todo(
+            `Đã trích ảnh xong ${st.ok} clip${st.fail ? ` (${st.fail} clip không trích được, xem bảng)` : ''}. Giờ anh chọn 1 trong 2: “Đọc source bằng AI” để Phòng Hình ảnh xem ảnh, chia đoạn, mô tả và gắn giai đoạn (app hiện ước tính hạn mức trước khi chạy), hoặc “Bỏ qua, tự đánh dấu” để app chia đoạn 8 giây và anh tự xếp ở bước 4 (không tốn AI).`,
+            '#docRun, #docSkip',
+          );
+        return done('Đã đọc source xong. Bước tiếp: kiểm tra và xếp thứ tự các đoạn.', 4);
+      }
+      case 4:
+        if (p.step <= 4) return todo('Kéo thả các đoạn cho đúng trình tự thật, gắn giai đoạn, tick “Kết quả” cho đoạn lộ thành phẩm, tick “Bỏ” đoạn không dùng. Xong bấm “Chốt thứ tự”.', '#ordOk');
+        return done('Thứ tự đã chốt (sửa rồi bấm “Chốt thứ tự” lại nếu cần). Bước tiếp: lên kịch bản khung.', 5);
+      case 5:
+        if (!p.options.length) return todo('Bấm “Họp đưa hướng”: các phòng đọc footage đã xếp và đưa 2 đến 3 hướng kịch bản (app hiện ước tính trước khi chạy).', '#hopRun');
+        if (!(p.chosen >= 0)) return todo('Đọc các hướng bên dưới rồi bấm “Chọn hướng này” ở hướng anh thích.', '[data-choose]');
+        return done(`Đã chọn hướng ${p.chosen + 1}. Bước tiếp: sửa ý tưởng và viết lời.`, 6);
+      case 6:
+        if (!(p.chosen >= 0)) return todo('Chưa chọn hướng. Quay lại bước 5 chọn một hướng.', '');
+        if (!p.script) return todo('Sửa tên, hook, dàn ý trong khung nếu muốn (không tốn AI), rồi bấm “Viết lời và chọn hình”.', '#scriptRun');
+        if (!p.approvedAt) return todo('Đọc kịch bản trên giấy, sửa lời trực tiếp hoặc nhờ AI sửa. Ưng rồi bấm “Duyệt kịch bản” ở cuối trang.', '#approveBtn');
+        return done('Kịch bản đã duyệt. Bước tiếp: cắt đoạn.', 7);
+      case 7:
+        if (!p.tl) return todo('Xem từng đoạn, chỉnh điểm vào/ra nếu cần (không bắt buộc), rồi bấm “Ghép thành timeline” ở cuối trang.', '#cutOk');
+        return done('Timeline đã ghép. Nếu đổi điểm cắt thì bấm “Ghép lại timeline”. Bước tiếp: xem timeline.', 8);
+      case 8:
+        if (!p.tl) return todo('Chưa có timeline. Quay lại bước 7 bấm “Ghép thành timeline”.', '');
+        if (p.step <= 8) return todo('Bấm ▶ để xem thử. Kéo clip đổi chỗ, kéo mép để cắt, đổi nhạc nếu muốn. Ưng rồi bấm “Chốt timeline” ở cuối trang.', '#tlOk');
+        return done('Timeline đã chốt. Bước tiếp: viết sub.', 9);
+      case 9:
+        if (!p.subAt) return todo('Xem và sửa chữ sub nếu sai, rồi bấm “Chốt sub”.', '#subOk');
+        return done('Sub đã chốt. Bước tiếp: lồng tiếng.', 10);
+      case 10: {
+        if (!v.voiceReady) return todo('Chưa có khóa ElevenLabs trong file .env của bộ dựng (ELEVENLABS_API_KEY, ELEVENLABS_VOICE_ID). Thêm khóa rồi mở lại bước này.', '');
+        const beats = p.tl?.beats || [];
+        const vb = p.voice?.beats || [];
+        const miss = beats.filter((b) => !(vb[b.i]?.file && vb[b.i].say === b.say)).length;
+        if (miss) return todo(`Còn ${miss} câu chưa có giọng. Bấm “Lồng tiếng các câu chưa có” (app hiện số credit trước khi chạy).`, '#vRun');
+        return done('Đã lồng tiếng đủ các câu. Nghe thử từng câu, câu nào chưa ưng bấm “Đọc lại câu này”. Bước tiếp: duyệt tổng.', 11);
+      }
+      case 11: {
+        const bad = v.checks.filter((c) => !c.ok).length;
+        if (!p.reviewAt) return todo(`${bad ? `Có ${bad} mục cần xem (dấu !). ` : 'Mọi mục kiểm tra đều ổn. '}Xem thử cả video ở trên, rồi bấm “Duyệt sub + giọng + ý tưởng + kịch bản”.`, '#revOk');
+        return done('Đã duyệt tổng. Bước tiếp: render.', 12);
+      }
+      case 12:
+        if (!p.render) return todo('Bấm “Bắt đầu render”. Máy ghép video bằng ffmpeg, không tốn AI, chỉ mất thời gian máy.', '#rRun');
+        return done('Render xong. Xem video ở dưới. Bước tiếp: xuất và đăng.', 13);
+      default:
+        return p.render ? {kind: 'done', text: 'Video đã xong. Mở thư mục để lấy file, rồi đăng theo Hub bên dưới và tick “Đã đăng”.'} : todo('Chưa render. Quay lại bước 12.', '');
+    }
+  }
+  function guideHtml(v, n) {
+    const g = guideOf(v, n);
+    const icon = g.kind === 'done' ? '✓' : g.kind === 'wait' ? '⏳' : '👉';
+    const go = g.go ? `<button class="primary pulse" data-go="${g.go}">Tiếp: bước ${g.go} →</button>` : '';
+    return `<div class="guide ${g.kind}"><span class="g-ic">${icon}</span><div class="g-t"><b>${g.kind === 'done' ? 'Xong bước này' : g.kind === 'wait' ? 'Đang chạy' : 'Việc cần làm'}</b><div>${esc(g.text)}</div></div>${go}</div>`;
+  }
+  // Trạng thái trích ảnh của clip máy: ok = có ảnh, fail = trích không ra ảnh, missing = chưa trích.
+  function prepState(p) {
+    const raw = p.nguon.clips.filter((c) => c.kind === 'file');
+    return {ok: raw.filter((c) => c.sheets).length, fail: raw.filter((c) => !c.sheets && c.sheetsFail).length, missing: raw.filter((c) => !c.sheets && !c.sheetsFail).length};
   }
 
   // Giải phóng video cũ trước khi vẽ lại: Chromium giữ bộ giải mã của thẻ <video> bị gỡ khá lâu,
@@ -171,11 +259,11 @@
     const e = await window.bs.projectEstimate(...C(), step, request);
     if (!e.ok) return alert(e.error);
     const k = (n) => (n >= 1000 ? `${(n / 1000).toFixed(1)} nghìn` : n);
-    const html = `<p>Bước này gọi Claude <b>${e.calls} lượt</b> (${e.aiSource === 'api' ? 'API key, tính tiền' : 'trừ vào hạn mức gói Pro'}).</p>
+    const html = `<p>Bước này gọi Claude <b>${e.calls} lượt</b> (${e.aiSource === 'api' ? 'API key, tính tiền' : 'trừ vào hạn mức gói Pro'}). Độ dài video anh đặt: <b>${esc(e.length || '')}</b>.</p>
       <ul>${e.items.map((x) => `<li><b>${esc(x.label)}</b> · model ${esc(x.model)}${x.images ? ` · ${x.images} tấm ảnh` : ''}<br><span class="muted small">≈ ${k(x.input)} token vào, ${k(x.output)} token ra${x.past ? ` · ${x.past.n} lần trước${x.past.sec ? `, trung bình ${x.past.sec} giây` : ''}${x.past.costUsd ? `, ≈ ${x.past.costUsd} USD quy đổi` : ''}` : ''}</span></li>`).join('')}</ul>
       <p class="muted small">Tổng ≈ ${k(e.total)} token. Đã dùng: ${e.quota.last5h} lượt trong 5 giờ qua, ${e.quota.week} lượt 7 ngày.</p>`;
     if (!(await E().confirmBox({title: 'Xác nhận chạy AI', html, ok: 'Chạy (tốn hạn mức)'}))) return;
-    const r = await window.bs.projectRun(...C(), step, request, true);
+    const r = await window.bs.projectRun(...C(), step, request, true, e.ticket);
     if (!r.ok && r.error) alert(r.error);
     P.reload();
   }
@@ -185,8 +273,7 @@
     const p = v.project;
     switch (n) {
       case 1:
-        return `<p>${esc(p.idea).replace(/\n/g, '<br>')}</p><p class="muted small">Thời lượng mục tiêu: ${p.targetMin} phút${p.wantSurvey ? ' · có Phòng Khảo sát' : ''}</p>${mauHtml(p)}
-          <div class="next"><button class="primary" data-go="2">Tiếp: chọn source →</button></div>`;
+        return `<p>${esc(p.idea).replace(/\n/g, '<br>')}</p><p class="muted small">Độ dài anh đặt: ${v.length.label}${p.wantSurvey ? ' · có Phòng Khảo sát' : ''}</p>${mauHtml(p)}`;
       case 2:
         return nguonPanel(v);
       case 3:
@@ -237,18 +324,20 @@
   // ---- 3. Đọc source ----
   function docPanel(v) {
     const p = v.project;
-    const files = v.nguon.clips.filter((c) => c.kind === 'file');
     const raw = p.nguon.clips.filter((c) => c.kind === 'file');
-    const ready = raw.every((c) => c.sheets);
+    const st = prepState(p);
+    const ready = !st.missing;
+    const cell = (c) => (c.sheets ? `✓ ${c.sheets} tấm` : c.sheetsFail ? `<span class="bad-t" title="${esc(c.sheetsWhy || '')}">không trích được ảnh (clip hỏng hoặc định dạng lạ)</span>` : '<span class="warn">chưa trích</span>');
     return `<p class="muted">Máy trích ảnh từ clip (miễn phí), rồi Phòng Hình ảnh nhìn ảnh để chia đoạn, mô tả và gắn giai đoạn (mở hộp, tháo, lắp, bật máy, kết quả). Clip kho cũ đã có mô tả sẵn.</p>
       <table class="khung"><tr><th>Clip</th><th>Độ dài</th><th>Ảnh</th><th>Đoạn</th></tr>${raw
-        .map((c) => `<tr><td>${esc(c.name)}</td><td>${c.dur ? fmt(c.dur) : '-'}</td><td>${c.sheets ? `${c.sheets} tấm` : '<span class="warn">chưa trích</span>'}</td><td>${c.doan?.length || '-'}</td></tr>`)
+        .map((c) => `<tr><td>${esc(c.name)}</td><td>${c.dur ? fmt(c.dur) : '-'}</td><td>${cell(c)}</td><td>${c.doan?.length || '-'}</td></tr>`)
         .join('') || '<tr><td colspan="4" class="muted">Không có clip mới (chỉ dùng kho cũ).</td></tr>'}</table>
       ${p.read?.story ? `<div class="box sub"><b>Trình tự Phòng Hình ảnh đọc được</b><p>${esc(p.read.story)}</p></div>` : ''}
+      ${p.read ? `<div class="box sub budget ${v.budget.status}"><b>Ngân sách thời lượng</b><p>${esc(v.budget.text)}</p>${v.budget.choices.length ? `<ul>${v.budget.choices.map((c) => `<li>${esc(c.label)}</li>`).join('')}</ul><p class="muted small">Anh chọn cách xử lý: thêm clip ở bước 2, hoặc sửa độ dài ở thanh trên cùng. App không tự đổi.</p>` : ''}</div>` : ''}
+      ${raw.length && ready ? `<p class="ok-line">Đã đo và trích ảnh xong ${st.ok} clip${st.fail ? `, ${st.fail} clip không trích được` : ''}.</p>` : ''}
       <div class="row">${raw.length && !ready ? `<button class="primary" id="docPrep" ${dis()}>Đo và trích ảnh (máy làm, miễn phí)</button>` : ''}
         <button class="${ready ? 'primary' : 'ghost'}" id="docRun" ${ready && !busy() ? '' : 'disabled'}>${p.read && !p.read.skipped ? 'Đọc lại bằng AI' : 'Đọc source bằng AI'} (xem ước tính)</button>
-        <button class="ghost" id="docSkip" ${dis()}>Bỏ qua, tự đánh dấu</button></div>
-      ${p.step > 3 ? '<div class="next"><button class="primary" data-go="4">Tiếp: đánh dấu thứ tự →</button></div>' : ''}`;
+        <button class="ghost" id="docSkip" ${dis()}>Bỏ qua, tự đánh dấu</button></div>`;
   }
 
   // ---- 4. Thứ tự ----
@@ -277,7 +366,8 @@
     const opts = p.options
       .map(
         (o, i) => `<div class="opt ${i === p.chosen ? 'on' : ''}">
-          <div class="opt-h"><b>${i + 1}. ${esc(o.title)}</b><span class="pill">${o.minutes} phút</span></div>
+          <div class="opt-h"><b>${i + 1}. ${esc(o.title)}</b><span class="pill">${esc(v.length.label)}</span></div>
+          ${o.minutesAi ? `<p class="small muted">AI đề xuất ${o.minutesAi} phút, app giữ đúng ${esc(v.length.label)} anh đặt.</p>` : ''}
           <p><span class="muted">Góc kể:</span> ${esc(o.angle)}</p>
           <p><span class="muted">Hook:</span> “${esc(o.hook)}”</p>
           <ol class="small">${(o.outline || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ol>
@@ -302,14 +392,14 @@
         <label>Hook 5-10 giây đầu<textarea data-of="hook" rows="2">${esc(o.hook)}</textarea></label>
         <div class="grid2"><label>Góc kể<textarea data-of="angle" rows="2">${esc(o.angle)}</textarea></label><label>Thông điệp<textarea data-of="message" rows="2">${esc(o.message)}</textarea></label></div>
         <label>Dàn ý (mỗi dòng một ý)<textarea data-of="outline" rows="5">${esc((o.outline || []).join('\n'))}</textarea></label>
-        <label class="inline">Số phút<input data-of="minutes" type="number" min="0.5" max="15" step="0.5" value="${o.minutes}"></label>
+        <span class="muted small">Độ dài: ${v.length.label} (theo cài đặt của anh)</span>
         <div class="row"><button class="${p.script ? 'ghost' : 'primary'}" id="scriptRun" ${dis()}>${p.script ? 'Viết lại lời theo ý tưởng này' : 'Viết lời và chọn hình'} (xem ước tính)</button></div></div>`;
     if (!p.script) return form;
     const a = v.analysis;
     const sc = p.script;
     const warn = p.scriptWarnings.length ? `<ul class="warns">${p.scriptWarnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>` : '<p class="ok-line">Không thấy lỗi luật nào.</p>';
     return `${form}
-      <div class="stats"><div><b>${fmt(a.totalSec)}</b><span>ước tính (mục tiêu ${p.targetMin} phút)</span></div><div><b>${sc.scenes.length}</b><span>cảnh</span></div><div><b>≈ ${a.credits.toLocaleString('vi-VN')}</b><span>credit giọng</span></div></div>
+      <div class="stats"><div class="${a.length.ok ? '' : 'warn'}"><b>${fmt(a.totalSec)}</b><span>ước tính (anh đặt ${v.length.label})</span></div>${sc.chapters?.length ? `<div><b>${sc.chapters.length}</b><span>chương</span></div>` : ''}<div><b>${sc.scenes.length}</b><span>cảnh</span></div><div><b>≈ ${a.credits.toLocaleString('vi-VN')}</b><span>credit giọng</span></div></div>
       ${warn}
       <h3>Kịch bản trên giấy</h3>
       <div class="paper">${sc.scenes
@@ -395,16 +485,16 @@
     const beats = p.tl?.beats || [];
     const vb = p.voice?.beats || [];
     return `${v.voiceReady ? '' : '<p class="warns-line">Chưa thấy khóa ElevenLabs trong file .env của bộ dựng (ELEVENLABS_API_KEY, ELEVENLABS_VOICE_ID).</p>'}
-      <p class="muted">Model giọng: ${esc(v.voiceModel)}. Mỗi câu một file, câu nào lời không đổi thì giữ, không tốn thêm credit.</p>
-      <div class="row"><button class="primary" id="vRun" ${v.voiceReady && !busy() ? '' : 'disabled'}>Lồng tiếng các câu chưa có (xem ước tính)</button></div>
+      <p class="muted">Model giọng: ${esc(v.voiceModel)}. Mỗi cảnh đọc một mạch liền cho tự nhiên, rồi app tách theo câu. Số, độ, phần trăm và từ kỹ thuật được đọc kiểu miền Nam theo từ điển cách đọc (file assets/doc-tu.json của bộ dựng); sub vẫn giữ chữ anh viết. Cảnh nào lời không đổi thì giữ, không tốn thêm credit.</p>
+      <div class="row"><button class="primary" id="vRun" ${v.voiceReady && !busy() ? '' : 'disabled'}>Lồng tiếng các cảnh chưa có (xem ước tính)</button></div>
       <div class="vlist">${beats
         .map((b) => {
           const x = vb[b.i];
           const ok = x?.file && x.say === b.say;
-          return `<div class="vrow ${ok ? 'ok' : ''}"><span class="muted small">${b.i + 1}</span><div class="grow">${esc(b.say)}</div>${ok ? `<audio controls preload="none" src="${esc(v.voiceUrls[b.i])}"></audio><span class="muted small">${x.dur.toFixed(1)}s</span>` : '<span class="warn small">chưa có giọng</span>'}<button class="ghost small" data-vone="${b.i}" ${v.voiceReady && !busy() ? '' : 'disabled'}>Đọc lại câu này</button></div>`;
+          return `<div class="vrow ${ok ? 'ok' : ''}"><span class="muted small">${b.i + 1}</span><div class="grow">${esc(b.say)}${x?.read && x.read !== b.say ? `<div class="muted small">Đọc: ${esc(x.read)}</div>` : ''}</div>${ok ? `<audio controls preload="none" src="${esc(v.voiceUrls[b.i])}"></audio><span class="muted small">${x.dur.toFixed(1)}s</span>` : '<span class="warn small">chưa có giọng</span>'}<button class="ghost small" data-vone="${b.i}" ${v.voiceReady && !busy() ? '' : 'disabled'}>Đọc lại cả cảnh này</button></div>`;
         })
         .join('')}</div>
-      ${p.step > 10 ? '<div class="next"><button class="primary" data-go="11">Tiếp: duyệt tổng →</button></div>' : ''}`;
+`;
   }
 
   // ---- 11. Duyệt tổng ----
@@ -423,7 +513,7 @@
     return `<p class="muted">Máy anh ghép video 1920x1080 bằng ffmpeg: cắt đúng điểm, clip dọc có nền mờ, sub từng chữ, logo góc, giọng đặt đúng câu, nhạc nhỏ lại khi có giọng. Không tốn AI, chỉ tốn thời gian máy.</p>
       <div class="row"><button class="primary big" id="rRun" ${dis()}>${p.render ? 'Render lại' : 'Bắt đầu render'}</button>${busy() ? '<button class="ghost" id="rStop">Dừng</button>' : ''}</div>
       ${v.renderUrl ? `<video class="final" controls src="${esc(v.renderUrl)}"></video><div class="row"><button class="ghost" id="rOpen">Mở thư mục video</button><span class="muted small">${fmt(p.render.sec)} · ${new Date(p.render.at).toLocaleString('vi-VN')}</span></div>` : ''}
-      ${p.render ? '<div class="next"><button class="primary" data-go="13">Tiếp: xuất và đăng →</button></div>' : ''}`;
+`;
   }
 
   // ---- 13. Xuất và đăng ----
@@ -507,10 +597,10 @@
       const go = async (only) => {
         const e = await window.bs.voiceEstimate(...C(), only);
         if (!e.ok) return alert(e.error);
-        if (!e.lines) return alert('Câu nào cũng đã có giọng, không cần đọc thêm.');
-        const html = `<p>ElevenLabs đọc <b>${e.lines} câu</b> (${e.chars.toLocaleString('vi-VN')} ký tự), model ${esc(e.model)}.</p><p>Tốn khoảng <b>${e.credits.toLocaleString('vi-VN')} credit</b>. ${e.kept ? `Giữ ${e.kept} câu đã có, không tốn thêm.` : ''}</p>`;
+        if (!e.lines) return alert('Cảnh nào cũng đã có giọng, không cần đọc thêm.');
+        const html = `<p>ElevenLabs đọc <b>${e.scenes} cảnh</b> (${e.lines} câu, ${e.chars.toLocaleString('vi-VN')} ký tự), mỗi cảnh một mạch liền, model ${esc(e.model)}.</p><p>Tốn khoảng <b>${e.credits.toLocaleString('vi-VN')} credit</b>. ${e.kept ? `Giữ ${e.kept} cảnh đã có, không tốn thêm.` : ''}</p>`;
         if (!(await E().confirmBox({title: 'Xác nhận lồng tiếng', html, ok: 'Lồng tiếng (tốn credit)'}))) return;
-        const r = await window.bs.voiceRun(...C(), only, true);
+        const r = await window.bs.voiceRun(...C(), only, true, e.ticket);
         if (!r.ok && r.error) alert(r.error);
         P.reload();
       };
@@ -675,6 +765,7 @@
 
   // ---- 7 ----
   function wireCut(v) {
+    let active = null; // chỉ một video được nạp tại một lúc, mở ô khác thì nhả ô cũ (giữ RAM thấp)
     $$('[data-cut]').forEach((box) => {
       const [si, bi, fi] = ids(box.dataset.cut);
       const vd = $('video', box);
@@ -682,7 +773,14 @@
       const z = $('[data-out]', box);
       // Chỉ nạp video khi anh bấm vào ô đó (không nạp mọi clip cùng lúc).
       const load = () => {
-        if (!vd.getAttribute('src')) vd.src = vd.dataset.src;
+        if (vd.getAttribute('src')) return;
+        if (active && active !== vd) {
+          active.pause();
+          active.removeAttribute('src');
+          active.load();
+        }
+        active = vd;
+        vd.src = vd.dataset.src;
       };
       vd.addEventListener('pointerdown', load);
       vd.addEventListener('focus', load);

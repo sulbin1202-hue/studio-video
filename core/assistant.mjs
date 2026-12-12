@@ -30,6 +30,7 @@ export function projectSystemPrompt({channel, globalRules = ''}) {
   return [
     'Bạn làm việc trong app Bin Studio, giúp anh Bin làm video YouTube. Trả kết quả đúng khuôn JSON được yêu cầu, viết tiếng Việt.',
     'Tuân thủ nội quy dưới đây. Không bịa số liệu, không bịa mã đoạn footage.',
+    'Độ dài video do anh đặt cho từng dự án (ghi trong đề bài) luôn thắng mọi câu nói về độ dài trong nội quy.',
     '',
     '## Hồ sơ kênh',
     channelBrief(channel),

@@ -7,7 +7,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 
 import {loadSegments, rankSegments, tokens, segmentsForPrompt, coverageSummary, thumbPath} from '../core/kho.mjs';
-import {indexSegments, normalizeScript, analyze, buildTimeline, toEngineJob} from '../core/script.mjs';
+import {indexSegments, normalizeScript, analyze, buildTimeline} from '../core/script.mjs';
 import {createProject, getProject, saveProject, listProjects} from '../core/projects.mjs';
 import {runSurvey, runMeeting, chooseOption, runScript, reviseScript, editScript, approveScript} from '../core/pipeline.mjs';
 import {blankChannel} from '../core/channels.mjs';
@@ -94,7 +94,7 @@ test('kịch bản: phân tích thời lượng, credit, cảnh thiếu hình', 
   assert.ok(a.totalSec > 0 && a.totalSec < 30);
   assert.ok(a.credits >= a.chars);
   assert.ok(a.warnings.some((w) => /chưa có hình/.test(w)));
-  assert.ok(a.warnings.some((w) => /lệch nhiều/.test(w)));
+  assert.ok(a.warnings.some((w) => /ngắn hơn khoảng anh đặt/.test(w)));
 });
 
 test('xem nháp: dòng thời gian liền mạch, phụ đề từng chữ', () => {
@@ -109,24 +109,12 @@ test('xem nháp: dòng thời gian liền mạch, phụ đề từng chữ', () 
   assert.equal(tl.shots[1].from, 4);
 });
 
-test('gói dựng: đúng định dạng job.json của bộ dựng cũ', () => {
-  const idx = indexSegments(loadSegments(fakeEngine()));
-  const {script} = normalizeScript(goodScript(), idx);
-  const job = toEngineJob({slug: 've-sinh', script, channel: {id: 'memoryzone'}, targetMin: 3});
-  assert.equal(job.targetSec, 180);
-  assert.equal(job.scenes[1].beats[0].footage, 'lap#02~4');
-  assert.equal(job.scenes[1].beats[0].speed, 2);
-  assert.equal(job.scenes[0].source, 'kho');
-  assert.deepEqual(job.shorts, []);
-  assert.equal(job.music, 'auto');
-});
-
 test('dự án: tạo, lưu, liệt kê, chặn id lạ', () => {
   const d = tmp();
   assert.equal(createProject(d, 'kenh', {idea: '  '}).ok, false);
   const r = createProject(d, 'kenh', {idea: 'Vệ sinh laptop\nchi tiết', targetMin: 99}, {now: 1});
   assert.equal(r.ok, true);
-  assert.equal(r.project.targetMin, 3);
+  assert.deepEqual(r.project.settings.length, {min: 60, max: 60}, 'số quá lớn thì kéo về mức cao nhất, không đổi sang 3 phút');
   assert.equal(r.project.title, 'Vệ sinh laptop');
   const r2 = createProject(d, 'kenh', {idea: 'Vệ sinh laptop'}, {now: 2});
   assert.notEqual(r2.project.id, r.project.id);
@@ -164,7 +152,7 @@ test('các bước AI: khảo sát → họp → chọn → kịch bản → s�
     {ok: true, structured: goodScript()},
     {ok: true, structured: {...goodScript(), title: 'Bản sửa'}},
   ]);
-  let p = createProject(d, 'memoryzone', {idea: 'Vệ sinh laptop', wantSurvey: true}).project;
+  let p = createProject(d, 'memoryzone', {idea: 'Vệ sinh laptop', wantSurvey: true, length: {min: 3, max: 3}}).project;
   p = await runSurvey(ctx, p);
   assert.equal(ctx.calls[0].tools.join(','), 'WebSearch,WebFetch');
   assert.equal(p.survey.summary, 'tóm tắt');
@@ -193,7 +181,6 @@ test('các bước AI: khảo sát → họp → chọn → kịch bản → s�
   assert.equal(r.ok, true);
   assert.equal(r.project.step, 7);
   assert.equal(r.project.approvedAt, 9);
-  assert.equal(r.job.slug, p.id);
 });
 
 test('các bước AI: hết hạn mức hay lỗi thì báo bằng tiếng Việt, không mất dữ liệu', async () => {
