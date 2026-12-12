@@ -261,7 +261,7 @@ test('cắt đoạn và ghép timeline: khớp lời, kéo thả, cắt mép, t�
   assert.equal(ED.editSub(tl, 0, {t: 'MỘT!'}).subs[0].t, 'MỘT!');
 });
 
-test('giọng: ước tính credit, đọc từng câu, giữ câu không đổi, khớp timeline và sub theo giọng', async () => {
+test('giọng: ước tính credit, đọc mỗi cảnh một mạch, giữ cảnh không đổi, khớp timeline và sub theo giọng', async () => {
   const {idx, script} = scriptFix();
   const eng = tmp();
   fs.writeFileSync(path.join(eng, '.env'), '# x\nELEVENLABS_API_KEY=k123\nELEVENLABS_VOICE_ID=v1,v2\nELEVENLABS_MODEL=eleven_flash_v2_5\n');
@@ -272,6 +272,8 @@ test('giọng: ước tính credit, đọc từng câu, giữ câu không đổi
   const plan = voicePlan(script, null, cfg);
   const est = voiceEstimate(plan, cfg);
   assert.equal(est.lines, 3);
+  assert.equal(est.scenes, 2, '2 cảnh = 2 lượt gọi');
+  assert.equal(plan[0].text, 'một hai ba bốn năm sáu. bảy tám.', 'cả cảnh đọc liền một mạch');
   assert.equal(est.credits, Math.round(est.chars * 0.5));
   assert.deepEqual(wordsFromAlignment({characters: [...'ab cd'], character_start_times_seconds: [0, 0.1, 0.2, 0.3, 0.4]}), [{w: 'ab', t: 0}, {w: 'cd', t: 0.3}]);
   const sent = [];
@@ -284,18 +286,20 @@ test('giọng: ước tính credit, đọc từng câu, giữ câu không đổi
   const out = tmp();
   let r = await runVoice({script, voice: null, cfg, outDir: out, fetchImpl});
   assert.equal(r.ok, true);
-  assert.equal(sent.length, 3);
+  assert.equal(sent.length, 2);
+  assert.equal(r.beats[1].dur > 0 && r.beats[0].dur > 0, true);
+  assert.ok(r.beats[1].words[0].t < 0.2, 'câu thứ hai tính giờ từ đầu file của nó');
   assert.match(sent[0].url, /text-to-speech\/v1\/with-timestamps/);
   assert.equal(sent[0].key, 'k123');
   assert.ok(fs.existsSync(r.beats[0].file));
   const voice = {beats: r.beats};
   // chạy lại: không câu nào đổi thì không gọi
   r = await runVoice({script, voice, cfg, outDir: out, fetchImpl});
-  assert.equal(sent.length, 3);
-  // đọc lại đúng 1 câu
+  assert.equal(sent.length, 2);
+  // đọc lại câu 2 → đọc lại cả cảnh chứa nó
   r = await runVoice({script, voice, cfg, outDir: out, fetchImpl, only: [1]});
-  assert.equal(sent.length, 4);
-  assert.equal(sent[3].body.text, 'bảy tám');
+  assert.equal(sent.length, 3);
+  assert.equal(sent[2].body.text, 'một hai ba bốn năm sáu. bảy tám.');
   const fail = await runVoice({script, voice: null, cfg: {...cfg, key: ''}, outDir: out, fetchImpl});
   assert.match(fail.error, /ELEVENLABS_API_KEY/);
   let tl = ED.buildTimeline(script, idx, {music: 'm.mp3'});

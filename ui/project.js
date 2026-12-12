@@ -485,13 +485,13 @@
     const beats = p.tl?.beats || [];
     const vb = p.voice?.beats || [];
     return `${v.voiceReady ? '' : '<p class="warns-line">Chưa thấy khóa ElevenLabs trong file .env của bộ dựng (ELEVENLABS_API_KEY, ELEVENLABS_VOICE_ID).</p>'}
-      <p class="muted">Model giọng: ${esc(v.voiceModel)}. Mỗi câu một file, câu nào lời không đổi thì giữ, không tốn thêm credit.</p>
-      <div class="row"><button class="primary" id="vRun" ${v.voiceReady && !busy() ? '' : 'disabled'}>Lồng tiếng các câu chưa có (xem ước tính)</button></div>
+      <p class="muted">Model giọng: ${esc(v.voiceModel)}. Mỗi cảnh đọc một mạch liền cho tự nhiên, rồi app tách theo câu. Số, độ, phần trăm và từ kỹ thuật được đọc kiểu miền Nam theo từ điển cách đọc (file assets/doc-tu.json của bộ dựng); sub vẫn giữ chữ anh viết. Cảnh nào lời không đổi thì giữ, không tốn thêm credit.</p>
+      <div class="row"><button class="primary" id="vRun" ${v.voiceReady && !busy() ? '' : 'disabled'}>Lồng tiếng các cảnh chưa có (xem ước tính)</button></div>
       <div class="vlist">${beats
         .map((b) => {
           const x = vb[b.i];
           const ok = x?.file && x.say === b.say;
-          return `<div class="vrow ${ok ? 'ok' : ''}"><span class="muted small">${b.i + 1}</span><div class="grow">${esc(b.say)}</div>${ok ? `<audio controls preload="none" src="${esc(v.voiceUrls[b.i])}"></audio><span class="muted small">${x.dur.toFixed(1)}s</span>` : '<span class="warn small">chưa có giọng</span>'}<button class="ghost small" data-vone="${b.i}" ${v.voiceReady && !busy() ? '' : 'disabled'}>Đọc lại câu này</button></div>`;
+          return `<div class="vrow ${ok ? 'ok' : ''}"><span class="muted small">${b.i + 1}</span><div class="grow">${esc(b.say)}${x?.read && x.read !== b.say ? `<div class="muted small">Đọc: ${esc(x.read)}</div>` : ''}</div>${ok ? `<audio controls preload="none" src="${esc(v.voiceUrls[b.i])}"></audio><span class="muted small">${x.dur.toFixed(1)}s</span>` : '<span class="warn small">chưa có giọng</span>'}<button class="ghost small" data-vone="${b.i}" ${v.voiceReady && !busy() ? '' : 'disabled'}>Đọc lại cả cảnh này</button></div>`;
         })
         .join('')}</div>
 `;
@@ -597,8 +597,8 @@
       const go = async (only) => {
         const e = await window.bs.voiceEstimate(...C(), only);
         if (!e.ok) return alert(e.error);
-        if (!e.lines) return alert('Câu nào cũng đã có giọng, không cần đọc thêm.');
-        const html = `<p>ElevenLabs đọc <b>${e.lines} câu</b> (${e.chars.toLocaleString('vi-VN')} ký tự), model ${esc(e.model)}.</p><p>Tốn khoảng <b>${e.credits.toLocaleString('vi-VN')} credit</b>. ${e.kept ? `Giữ ${e.kept} câu đã có, không tốn thêm.` : ''}</p>`;
+        if (!e.lines) return alert('Cảnh nào cũng đã có giọng, không cần đọc thêm.');
+        const html = `<p>ElevenLabs đọc <b>${e.scenes} cảnh</b> (${e.lines} câu, ${e.chars.toLocaleString('vi-VN')} ký tự), mỗi cảnh một mạch liền, model ${esc(e.model)}.</p><p>Tốn khoảng <b>${e.credits.toLocaleString('vi-VN')} credit</b>. ${e.kept ? `Giữ ${e.kept} cảnh đã có, không tốn thêm.` : ''}</p>`;
         if (!(await E().confirmBox({title: 'Xác nhận lồng tiếng', html, ok: 'Lồng tiếng (tốn credit)'}))) return;
         const r = await window.bs.voiceRun(...C(), only, true, e.ticket);
         if (!r.ok && r.error) alert(r.error);
@@ -765,6 +765,7 @@
 
   // ---- 7 ----
   function wireCut(v) {
+    let active = null; // chỉ một video được nạp tại một lúc, mở ô khác thì nhả ô cũ (giữ RAM thấp)
     $$('[data-cut]').forEach((box) => {
       const [si, bi, fi] = ids(box.dataset.cut);
       const vd = $('video', box);
@@ -772,7 +773,14 @@
       const z = $('[data-out]', box);
       // Chỉ nạp video khi anh bấm vào ô đó (không nạp mọi clip cùng lúc).
       const load = () => {
-        if (!vd.getAttribute('src')) vd.src = vd.dataset.src;
+        if (vd.getAttribute('src')) return;
+        if (active && active !== vd) {
+          active.pause();
+          active.removeAttribute('src');
+          active.load();
+        }
+        active = vd;
+        vd.src = vd.dataset.src;
       };
       vd.addEventListener('pointerdown', load);
       vd.addEventListener('focus', load);

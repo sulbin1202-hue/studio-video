@@ -83,7 +83,7 @@ export function fitClips(clips, beats) {
     if (got >= wantLen - 0.01) return {...c, out: r2(out)};
     // Chạy chậm lại cho đủ (giữ nguyên khúc hình).
     const slow = Math.max(0.5, (out - c.in) / wantLen);
-    return {...c, out: r2(out), speed: r2(Math.min(sp, slow))};
+    return {...c, out: r2(out), speed: Math.round(Math.min(sp, slow) * 10000) / 10000}; // không làm tròn 2 số lẻ: 100 câu cộng dồn lệch cả giây
   });
 }
 

@@ -1,5 +1,6 @@
 // Đề bài và khuôn trả lời (JSON Schema) cho từng lượt AI của một dự án.
 // Mỗi video chỉ gọi AI ít lượt: Khảo sát (tùy chọn), Họp, Kịch bản, và Sửa khi anh yêu cầu.
+import {SYLLABLES_PER_SEC} from './script.mjs';
 
 export const SURVEY_SCHEMA = {
   type: 'object',
@@ -200,7 +201,7 @@ export function mauPrompt({brief, model, digest, length, coverage, segCount}) {
 // Kịch bản viết theo từng chương. Mỗi chương có số giây riêng, chỉ thấy footage của phần mình (theo thứ tự anh chốt).
 export function chapterPrompt({brief, option, length, chapter, segments, thumbSegments = '', survey, khung}) {
   const c = chapter;
-  const words = Math.round(c.sec * 4);
+  const words = Math.round(c.sec * SYLLABLES_PER_SEC);
   const beats = Math.max(2, Math.round(c.sec / 5));
   const role = c.n === 1 ? 'cả video' : `CHƯƠNG ${c.i + 1}/${c.n}`;
   return [

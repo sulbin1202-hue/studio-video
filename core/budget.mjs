@@ -4,7 +4,7 @@
 import {lengthOf, fmtTime} from './settings.mjs';
 import {SYLLABLES_PER_SEC} from './script.mjs';
 
-export const SEC_PER_BEAT = 5; // một câu đọc trung bình khoảng 5 giây (khoảng 20 chữ)
+export const SEC_PER_BEAT = 6; // một câu đọc trung bình khoảng 6 giây (khoảng 18 chữ, đọc 3 chữ/giây)
 export const CHAPTER_SEC = 150; // mỗi chương khoảng 2,5 phút
 
 const usableOf = (segments) => segments.filter((s) => s.q !== 'C' && !s.skip);

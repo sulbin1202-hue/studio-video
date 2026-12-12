@@ -28,14 +28,16 @@ const ff = (args) => {
 
 import {fakeClaude} from './gia-lap.mjs';
 
-// ---- ElevenLabs giả: trả mp3 lặng và mốc từng ký tự theo tốc độ đọc 4 chữ/giây ----
+// ---- ElevenLabs giả: trả mp3 lặng dài đúng lời và mốc từng ký tự theo tốc độ đọc 3 chữ/giây ----
 function fakeEleven(silentMp3, reqs) {
-  const b64 = fs.readFileSync(silentMp3).toString('base64');
   return async (url, init) => {
     const {text} = JSON.parse(init.body);
     reqs.push(text);
     const words = text.split(/\s+/).length;
-    const dur = words / 4;
+    const dur = words / 3;
+    const f = silentMp3.replace(/\.mp3$/, `-${reqs.length}.mp3`);
+    ff(['-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=mono', '-t', String(dur + 0.3), '-c:a', 'libmp3lame', '-q:a', '9', f]);
+    const b64 = fs.readFileSync(f).toString('base64');
     const chars = [...text];
     const st = chars.map((_, i) => (i * dur) / chars.length);
     return {ok: true, json: async () => ({audio_base64: b64, alignment: {characters: chars, character_start_times_seconds: st, character_end_times_seconds: st.map((x) => x + dur / chars.length)}})};
@@ -170,7 +172,8 @@ test('cả luồng: source 30 phút, anh đặt 10-15 phút → video ra 10-15 p
   await studio.waitIdle(P);
   v = studio.get(P);
   assert.equal(v.project.error, '');
-  assert.equal(reqs.length, eV.lines);
+  assert.equal(reqs.length, eV.scenes, 'mỗi cảnh một lượt đọc liền');
+  assert.ok(eV.lines > eV.scenes);
 
   // 11. Duyệt tổng: độ dài đúng, không lặp hình, không lộ kết quả sớm.
   const checks = Object.fromEntries(v.checks.map((c) => [c.label.replace(/ \(.*\)$/, ''), c]));
@@ -201,7 +204,7 @@ test('cả luồng: source 30 phút, anh đặt 10-15 phút → video ra 10-15 p
   if (process.env.BS_IN) console.log(JSON.stringify({doan: doan.length, kichBan: v.analysis.totalSec, timeline: ED.audioTotal(v.project.tl), video: info.dur, clips: v.project.tl.clips.length, cau: v.project.tl.beats.length, file: v.project.render.file, checks: v.checks.map((c) => [c.label, c.ok, c.detail])}, null, 1));
 
   // Tổng số lượt đã chạy qua cổng = đúng số lượt anh đã xác nhận.
-  assert.equal(studio.gate.spent(), 4 + 1 + 5 + eV.lines);
+  assert.equal(studio.gate.spent(), 4 + 1 + 5 + eV.scenes);
   assert.equal(calls.length, 4 + 1 + 5);
   assert.ok(v.project.spend.length >= 10, 'sổ chi phí của dự án ghi từng lượt');
   assert.ok(!JSON.stringify(v.project).includes('clip-khong-chon'), 'clip không chọn không xuất hiện ở đâu cả');

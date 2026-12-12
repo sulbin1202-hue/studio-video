@@ -19,7 +19,8 @@ import {khoClips, addKhoClips, addFiles, removeSource, setFileInfo, confirmNguon
 import {STAGES, framesDir, prepareSource, mergePrepared, pendingReads, runReads, skipRead, defaultOrder, setMarks, confirmOrder} from './doc.mjs';
 import {runFfmpeg, listFrames, thumbAt, probe, previewArgs} from './media.mjs';
 import * as ED from './edit.mjs';
-import {voiceConfig, voicePlan, voiceEstimate, runVoice, cleanSay} from './voice.mjs';
+import {voiceConfig, voicePlan, voiceEstimate, runVoice} from './voice.mjs';
+import {loadDict} from './doc-tu.mjs';
 import {estimateCalls, estimateText} from './estimate.mjs';
 import {indexSegments, analyze, buildTimeline} from './script.mjs';
 import {buildPostText, PLATFORMS, accountUrl} from './platforms.mjs';
@@ -34,7 +35,7 @@ const RUN_LABEL = {
   hop: 'Các phòng đang họp đưa phương án...',
   'kich-ban': 'Phòng Biên kịch đang viết kịch bản từng chương, chọn hình trong footage của dự án...',
   sua: 'Phòng Biên kịch đang sửa kịch bản...',
-  giong: 'Đang lồng tiếng từng câu...',
+  giong: 'Đang lồng tiếng từng cảnh...',
 };
 
 const fileUrl = (f) => (f && fs.existsSync(f) ? pathToFileURL(f).href : '');
@@ -335,11 +336,11 @@ export function createStudio(deps) {
       if (!p.script) return {ok: false, error: 'Chưa có kịch bản.'};
       const v = voiceConfig(ctx.engineDir, ctx.channel);
       if (!v.key || !v.voiceId) return {ok: false, error: 'Chưa có ELEVENLABS_API_KEY / ELEVENLABS_VOICE_ID trong file .env của bộ dựng.'};
-      let plan = voicePlan(p.script, p.voice, v);
-      if (only?.length) plan = plan.map((x) => (only.includes(x.i) ? {...x, keep: false, chars: x.text.length} : {...x, keep: true, chars: 0}));
+      let plan = voicePlan(p.script, p.voice, v, {dict: loadDict(ctx.engineDir)});
+      if (only?.length) plan = plan.map((x) => (x.beats.some((b) => only.includes(b.i)) ? {...x, keep: false, chars: x.text.length} : {...x, keep: true, chars: 0}));
       const todo = plan.filter((x) => !x.keep && x.text);
-      if (!todo.length) return {ok: false, error: 'Câu nào cũng đã có giọng.'};
-      return {ok: true, credit: true, plan, vcfg: v, calls: todo.map((x) => ({credit: true, text: cleanSay(x.say), voiceId: v.voiceId, model: v.model}))};
+      if (!todo.length) return {ok: false, error: 'Cảnh nào cũng đã có giọng.'};
+      return {ok: true, credit: true, plan, vcfg: v, calls: todo.map((x) => ({credit: true, text: x.text, voiceId: v.voiceId, model: v.model}))};
     }
     return planStep(ctx, p, step, {request});
   }
@@ -347,7 +348,7 @@ export function createStudio(deps) {
   function estimateOf(ctx, plan, p) {
     if (plan.credit) {
       const e = voiceEstimate(plan.plan, plan.vcfg);
-      return {kind: 'credit', ...e, model: plan.vcfg.model, text: `${e.lines} câu, khoảng ${e.credits.toLocaleString('vi-VN')} credit ElevenLabs`};
+      return {kind: 'credit', ...e, model: plan.vcfg.model, text: `${e.scenes} cảnh (${e.lines} câu), mỗi cảnh đọc một mạch, khoảng ${e.credits.toLocaleString('vi-VN')} credit ElevenLabs`};
     }
     const systemText = fs.existsSync(ctx.sysFile) ? fs.readFileSync(ctx.sysFile, 'utf8') : '';
     const log = deps.quotaFile ? loadLog(deps.quotaFile(ctx.cfg)) : null;
@@ -397,7 +398,12 @@ export function createStudio(deps) {
   async function runVoiceStep(ctx, p, only, pay) {
     const v = voiceConfig(ctx.engineDir, ctx.channel);
     const fetchImpl = (url, init) => pay({credit: true, text: JSON.parse(init.body).text, voiceId: v.voiceId, model: v.model, url, init});
-    const r = await runVoice({script: p.script, voice: p.voice, cfg: v, outDir: path.join(ctx.projDir, 'giong'), only, fetchImpl, onLine: (i, n) => setProgress(p, `Đọc câu ${i + 1}/${n}`, Math.round((i / n) * 100))});
+    const ff = deps.ffmpeg(ctx.engineDir);
+    const cut = async (src, a, z, out) => {
+      const r = await runFfmpeg({bin: ff, args: ['-hide_banner', '-loglevel', 'error', '-y', '-i', src, '-ss', String(a), '-to', String(z), '-c:a', 'libmp3lame', '-q:a', '2', out], timeoutMs: 120000}).done;
+      if (!r.ok) throw new Error('Máy không tách được giọng theo câu: ' + String(r.stderr).slice(-300));
+    };
+    const r = await runVoice({script: p.script, voice: p.voice, cfg: v, outDir: path.join(ctx.projDir, 'giong'), only, fetchImpl, dict: loadDict(ctx.engineDir), cut, onLine: (i, n) => setProgress(p, `Đọc cảnh ${i + 1}/${n}`, Math.round((i / n) * 100))});
     const voice = {beats: r.beats || p.voice?.beats || [], at: now()};
     let next = {...p, voice};
     if (!r.ok) return {...next, error: r.error};

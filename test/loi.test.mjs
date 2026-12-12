@@ -1,5 +1,8 @@
 // Lõi 1.0: khóa độ dài, cổng chi phí, ngân sách thời lượng, chương, đọc theo phần, khớp hình không lặp cảnh.
 import {test} from 'node:test';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import assert from 'node:assert/strict';
 
 import {normalizeLength, settingsOf, lengthOf, lengthVerdict, setLength} from '../core/settings.mjs';
@@ -87,7 +90,7 @@ test('ngân sách thời lượng: đủ hình, thiếu hình thì báo con số
   const ok = durationBudget(proj(), segs);
   assert.equal(ok.status, 'du');
   assert.equal(ok.chapters, 5);
-  assert.equal(ok.words, 3000);
+  assert.equal(ok.words, 2250); // 750 giây × 3 chữ/giây
   const few = durationBudget(proj(), segs.slice(0, 50));
   assert.equal(few.status, 'thieu');
   assert.match(few.text, /chỉ có 5:00/);
@@ -192,4 +195,18 @@ test('render theo đoạn: mỗi clip một lệnh ffmpeg nhỏ, nối bằng co
   // Clip không đổi thì tên file đoạn không đổi (render lại dùng lại file cũ).
   const j2 = ED.renderJobs(tl, {fileOf: (id) => `/v/${id}.mp4`, w: 1920, h: 1080});
   assert.equal(j2.parts[0].file, j.parts[0].file);
+});
+
+test('cách đọc miền Nam: sub giữ chữ gốc, giọng đọc số, độ, phần trăm, từ kỹ thuật', async () => {
+  const {readingOf, readNumber, loadDict} = await import('../core/doc-tu.mjs');
+  assert.equal(readingOf('Core i5 chạy 71°C, tải 88%'), 'co i năm chạy bảy mốt độ, tải tám tám phần trăm');
+  assert.equal(readNumber(105), 'một trăm lẻ năm');
+  assert.equal(readNumber(1005), 'một ngàn không trăm lẻ năm');
+  assert.equal(readNumber(2500000), 'hai triệu năm trăm ngàn');
+  assert.deepEqual([21, 24, 25, 15, 14, 10].map((n) => readNumber(n)), ['hai mốt', 'hai tư', 'hai lăm', 'mười lăm', 'mười bốn', 'mười']);
+  assert.equal(readingOf('RAM 16GB, 3.2 GHz'), 'ram mười sáu ghi ga, ba phẩy hai ghi ga hẹc');
+  const eng = fs.mkdtempSync(path.join(os.tmpdir(), 'bs-dt-'));
+  fs.mkdirSync(path.join(eng, 'assets'));
+  fs.writeFileSync(path.join(eng, 'assets', 'doc-tu.json'), JSON.stringify([{tu: 'MemoryZone', doc: 'me mo ri dôn'}]));
+  assert.equal(readingOf('MemoryZone', loadDict(eng)), 'me mo ri dôn');
 });

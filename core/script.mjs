@@ -2,7 +2,7 @@
 // và credit ElevenLabs, dựng dòng thời gian cho "Xem nháp".
 import {lengthVerdict} from './settings.mjs';
 
-export const SYLLABLES_PER_SEC = 4; // tốc độ đọc tiếng Việt tự nhiên
+export const SYLLABLES_PER_SEC = 3; // đo thật trên máy anh: giọng Tiểu Miêu v3 đọc khoảng 2,8–3 chữ/giây (kể cả nghỉ)
 export const CREDIT_PER_CHAR = 1; // eleven_v3: 1 credit mỗi ký tự
 export const MONTHLY_CREDITS = 40000; // ElevenLabs Starter
 const MIN_BEAT_SEC = 1.5;

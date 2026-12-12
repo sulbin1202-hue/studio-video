@@ -5,6 +5,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import {beatsOf} from './edit.mjs';
 import {ensureDir} from './store.mjs';
+import {DEFAULT_DICT, readingOf} from './doc-tu.mjs';
 
 export function parseEnv(text) {
   const out = {};
@@ -28,34 +29,50 @@ export function voiceConfig(engineDir, channel = {}) {
 
 // Lời đọc: bỏ ghi chú trong ngoặc vuông, gom khoảng trắng.
 export const cleanSay = (s) => String(s || '').replace(/\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ').trim();
-const hashOf = (cfg, say) => crypto.createHash('sha1').update(`${cfg.voiceId}|${cfg.model}|${say}`).digest('hex').slice(0, 16);
+const hashOf = (cfg, text) => crypto.createHash('sha1').update(`${cfg.voiceId}|${cfg.model}|${text}`).digest('hex').slice(0, 16);
+const endPunct = (t) => (/[.!?…,;:]$/.test(t) ? t : t + '.');
 
-// Câu nào cần đọc mới (lời đổi hoặc chưa có file).
-export function voicePlan(script, voice, cfg, {exists = fs.existsSync} = {}) {
+// Mỗi CẢNH đọc một mạch liền (nội quy: không đọc rời từng câu rồi ghép vì nghe đứt nhịp).
+// Lời đọc đi qua từ điển cách đọc (sub vẫn giữ chữ gốc). Cảnh nào lời không đổi thì giữ, không tốn credit.
+export function voicePlan(script, voice, cfg, {exists = fs.existsSync, dict = DEFAULT_DICT} = {}) {
   const old = voice?.beats || [];
-  return beatsOf(script).map((b, i) => {
-    const say = cleanSay(b.say);
-    const h = hashOf(cfg, say);
-    const o = old[i];
-    const keep = o && o.hash === h && o.file && exists(o.file);
-    return {i, say: b.say, text: say, hash: h, keep: !!keep, chars: keep ? 0 : say.length};
+  const scenes = new Map();
+  beatsOf(script).forEach((b, i) => {
+    if (!scenes.has(b.si)) scenes.set(b.si, []);
+    scenes.get(b.si).push({i, say: b.say, read: readingOf(cleanSay(b.say), dict)});
+  });
+  return [...scenes].map(([s, beats]) => {
+    let text = '';
+    for (const b of beats) {
+      if (!b.read) continue;
+      b.from = text ? text.length + 1 : 0;
+      text = text ? `${text} ${endPunct(b.read)}` : endPunct(b.read);
+      b.to = text.length;
+    }
+    const hash = hashOf(cfg, text);
+    const keep = !text || beats.every((b) => {
+      const o = old[b.i];
+      return o && o.hash === hash && o.say === b.say && (!b.read || (o.file && exists(o.file)));
+    });
+    return {s, beats, text, hash, keep, chars: keep ? 0 : text.length};
   });
 }
 
 export function voiceEstimate(plan, cfg) {
+  const todo = plan.filter((x) => !x.keep && x.text);
   const chars = plan.reduce((a, x) => a + x.chars, 0);
-  return {lines: plan.filter((x) => !x.keep && x.text).length, kept: plan.filter((x) => x.keep).length, chars, credits: Math.round(chars * cfg.perChar)};
+  return {scenes: todo.length, lines: todo.reduce((a, x) => a + x.beats.length, 0), kept: plan.filter((x) => x.keep).length, chars, credits: Math.round(chars * cfg.perChar)};
 }
 
 // Ký tự → từng chữ với giây bắt đầu (để làm sub từng chữ khớp giọng).
-export function wordsFromAlignment(al) {
+export function wordsFromAlignment(al, from = 0, to = Infinity) {
   const ch = al?.characters || [];
   const st = al?.character_start_times_seconds || [];
   const words = [];
   let cur = '';
   let t0 = null;
-  for (let k = 0; k <= ch.length; k++) {
-    const c = ch[k];
+  for (let k = from; k <= Math.min(ch.length, to); k++) {
+    const c = k < Math.min(ch.length, to) ? ch[k] : undefined;
     if (c === undefined || /\s/.test(c)) {
       if (cur) words.push({w: cur, t: Math.round((t0 ?? 0) * 100) / 100});
       cur = '';
@@ -68,21 +85,31 @@ export function wordsFromAlignment(al) {
   return words;
 }
 
-// Chạy lồng tiếng. fetchImpl giả lập được trong test. onLine báo tiến độ.
-export async function runVoice({script, voice, cfg, outDir, fetchImpl = globalThis.fetch, onLine = () => {}, only = null}) {
+// Chữ trên sub là chữ gốc; giờ của từng chữ lấy từ giọng thật (chia theo thứ tự nếu số chữ đọc khác số chữ viết).
+export function subWords(say, spoken) {
+  const orig = cleanSay(say).split(/\s+/).filter(Boolean);
+  if (!spoken.length) return [];
+  if (orig.length === spoken.length) return orig.map((w, k) => ({w, t: spoken[k].t}));
+  return orig.map((w, k) => ({w, t: spoken[Math.min(spoken.length - 1, Math.floor((k * spoken.length) / orig.length))].t}));
+}
+
+// Chạy lồng tiếng. fetchImpl giả lập được trong test. cut(file, from, to, out) tách file cảnh thành từng câu (ffmpeg).
+export async function runVoice({script, voice, cfg, outDir, fetchImpl = globalThis.fetch, onLine = () => {}, only = null, dict = DEFAULT_DICT, cut = null}) {
   if (!cfg.key || !cfg.voiceId) return {ok: false, error: 'Chưa có ELEVENLABS_API_KEY hoặc ELEVENLABS_VOICE_ID trong file .env của bộ dựng.'};
   ensureDir(outDir);
-  const plan = voicePlan(script, voice, cfg);
+  const plan = voicePlan(script, voice, cfg, {dict});
+  const nBeats = plan.reduce((a, x) => a + x.beats.length, 0);
   const beats = [...(voice?.beats || [])];
   let spent = 0;
+  let done = 0;
   for (const x of plan) {
-    const force = !!only && only.includes(x.i);
-    if (only ? !force : x.keep) continue; // chỉ đọc câu đổi lời, hoặc đúng câu anh bấm "đọc lại"
+    const force = !!only && x.beats.some((b) => only.includes(b.i));
+    if (only ? !force : x.keep) continue;
     if (!x.text) {
-      beats[x.i] = {say: x.say, hash: x.hash, file: '', dur: 1.5, words: []};
+      for (const b of x.beats) beats[b.i] = {say: b.say, hash: x.hash, file: '', dur: 1.5, words: []};
       continue;
     }
-    onLine(x.i, plan.length);
+    onLine(done++, plan.filter((y) => y.text).length);
     const res = await fetchImpl(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(cfg.voiceId)}/with-timestamps?output_format=mp3_44100_128`, {
       method: 'POST',
       headers: {'xi-api-key': cfg.key, 'Content-Type': 'application/json'},
@@ -90,16 +117,35 @@ export async function runVoice({script, voice, cfg, outDir, fetchImpl = globalTh
     });
     if (!res.ok) {
       const t = (await res.text()).slice(0, 300);
-      return {ok: false, error: `ElevenLabs báo lỗi ở câu ${x.i + 1} (${res.status}): ${t}`, beats, spent};
+      return {ok: false, error: `ElevenLabs báo lỗi ở cảnh ${x.s + 1} (${res.status}): ${t}`, beats, spent};
     }
     const data = await res.json();
-    const file = path.join(outDir, `cau-${String(x.i + 1).padStart(3, '0')}-${x.hash.slice(0, 6)}.mp3`);
-    fs.writeFileSync(file, Buffer.from(data.audio_base64, 'base64'));
-    const al = data.alignment || data.normalized_alignment || {};
-    const ends = al.character_end_times_seconds || [];
-    const dur = Math.round(((ends.length ? ends[ends.length - 1] : x.text.length / 14) + 0.3) * 100) / 100;
-    beats[x.i] = {say: x.say, hash: x.hash, file, dur, words: wordsFromAlignment(al)};
+    const sceneFile = path.join(outDir, `canh-${String(x.s + 1).padStart(2, '0')}-${x.hash.slice(0, 6)}.mp3`);
+    fs.writeFileSync(sceneFile, Buffer.from(data.audio_base64, 'base64'));
     spent += Math.round(x.text.length * cfg.perChar);
+    const al = data.alignment || data.normalized_alignment || {};
+    const st = al.character_start_times_seconds || [];
+    const en = al.character_end_times_seconds || [];
+    const total = (en.length ? en[en.length - 1] : x.text.length / 14) + 0.3;
+    const spoken = x.beats.filter((b) => b.read);
+    // Ranh giới giữa hai câu: giữa chữ cuối câu trước và chữ đầu câu sau (chỗ nghỉ tự nhiên).
+    const cuts = spoken.map((b, k) => {
+      if (k === 0) return 0;
+      const prevEnd = en[b.from - 2] ?? st[b.from - 1] ?? 0;
+      const nextStart = st[b.from] ?? prevEnd;
+      return Math.round(((prevEnd + nextStart) / 2) * 100) / 100;
+    });
+    for (const b of x.beats) if (!b.read) beats[b.i] = {say: b.say, hash: x.hash, file: '', dur: 0.5, words: []};
+    for (let k = 0; k < spoken.length; k++) {
+      const b = spoken[k];
+      const a = cuts[k];
+      const z = k + 1 < spoken.length ? cuts[k + 1] : Math.round(total * 100) / 100;
+      const file = path.join(outDir, `cau-${String(b.i + 1).padStart(3, '0')}-${x.hash.slice(0, 6)}.mp3`);
+      if (cut) await cut(sceneFile, a, z, file);
+      else fs.copyFileSync(sceneFile, file);
+      const words = wordsFromAlignment(al, b.from, b.to).map((w) => ({...w, t: Math.max(0, Math.round((w.t - a) * 100) / 100)}));
+      beats[b.i] = {say: b.say, hash: x.hash, file, scene: x.s, sceneFile, dur: Math.max(0.3, Math.round((z - a) * 100) / 100), words: subWords(b.say, words), read: b.read};
+    }
   }
-  return {ok: true, beats: beats.slice(0, plan.length), spent};
+  return {ok: true, beats: beats.slice(0, nBeats), spent};
 }

@@ -127,7 +127,7 @@
         if (this.playing) this.video.play().catch(() => {});
         else this.video.pause();
         sp.classList.toggle('hidden', (c.speed || 1) === 1);
-        sp.textContent = `x${c.speed}`;
+        sp.textContent = `x${+(+c.speed).toFixed(2)}`;
       } else {
         this.video.pause();
         sp.classList.add('hidden');
@@ -196,7 +196,7 @@
           const seg = v.segs[c.seg];
           const res = seg?.result ? ' res' : '';
           return `<div class="tl-clip${c.uid === this.sel ? ' on' : ''}${res}" data-uid="${esc(c.uid)}" data-i="${i}" data-css="left:${c.start * this.pps}px;width:${Math.max(6, c.len * this.pps)}px;${seg?.thumb ? `background-image:url('${esc(seg.thumb)}')` : ''}" title="${esc(seg ? seg.mota : c.seg)}">
-            <i class="tl-h l"></i><b>${c.speed !== 1 ? 'x' + c.speed + ' ' : ''}${esc(seg ? seg.mota : c.seg)}</b><i class="tl-h r"></i></div>`;
+            <i class="tl-h l"></i><b>${c.speed !== 1 ? 'x' + +(+c.speed).toFixed(2) + ' ' : ''}${esc(seg ? seg.mota : c.seg)}</b><i class="tl-h r"></i></div>`;
         })
         .join('');
       const beats = (tl.beats || [])

@@ -37,3 +37,8 @@ Mốc M1 (lõi, chưa có giao diện mới):
 - Render theo đoạn: mỗi clip một lệnh ffmpeg nhỏ, nối bằng concat, lượt cuối ghép sub, logo, giọng, nhạc
   (bản cũ mở cùng lúc mọi clip, video dài 4K là đầy RAM).
 - `test/luong.test.mjs`: chạy đủ 12 bước trên video 30 phút thật (ffmpeg), anh đặt 10–15 phút thì file ra 10–15 phút.
+
+### Bản 1.0.0 (beta)
+- Lồng tiếng mỗi cảnh một mạch liền rồi tách theo câu; giọng đọc qua từ điển cách đọc miền Nam (`core/doc-tu.mjs` + `assets/doc-tu.json` của bộ dựng), sub giữ chữ gốc.
+- Tốc độ đọc tính 3 chữ/giây (đo trên giọng Tiểu Miêu v3), nên số chữ kịch bản khớp độ dài thật.
+- Chạy thử cả luồng trên app thật: `NODE_PATH=$(npm root -g) xvfb-run -a node e2e/ui-ca-luong.mjs`.
