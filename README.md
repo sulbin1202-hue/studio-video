@@ -22,3 +22,18 @@ kho cũ; không bao giờ tự lấy kho hay dự án cũ) → Đọc source (m�
 từng chữ → Lồng tiếng ElevenLabs từng câu → Duyệt tổng (kiểm luật) → Render trên máy bằng ffmpeg (ffmpeg-static đi kèm)
 → Xuất và đăng. Bước tốn hạn mức Claude hoặc credit giọng chỉ chạy khi anh bấm xác nhận trên hộp ước tính
 (`project:run`, `voice:run` từ chối khi thiếu `confirmed: true`).
+
+## Bản 1.0 (đang làm): lõi mới
+
+Mốc M1 (lõi, chưa có giao diện mới):
+- `core/studio.mjs`: mọi việc của một dự án (12 bước). `main.mjs` chỉ nối giao diện với lõi.
+- `core/settings.mjs`: độ dài từ–đến anh đặt là khóa. AI chỉ đề xuất, không ghi đè (lỗi bản 0.5: chọn phương án
+  thì số phút của AI thay số của anh, đề bài còn ghi cứng "dưới 5 phút").
+- `core/gate.mjs`: Cổng chi phí. Mọi lượt Claude và ElevenLabs phải có vé từ hộp ước tính và anh bấm xác nhận;
+  chỉ chạy đúng các lượt ghi trên vé; vé dùng một lần.
+- `core/budget.mjs`: ngân sách thời lượng (footage đủ cho độ dài anh đặt chưa) và chia video dài thành chương
+  2,5 phút, mỗi chương một lượt AI. Hết hạn mức giữa chừng thì giữ chương đã viết.
+- Đọc source theo phần 8 phút, không còn giới hạn 80 đoạn mỗi clip.
+- Render theo đoạn: mỗi clip một lệnh ffmpeg nhỏ, nối bằng concat, lượt cuối ghép sub, logo, giọng, nhạc
+  (bản cũ mở cùng lúc mọi clip, video dài 4K là đầy RAM).
+- `test/luong.test.mjs`: chạy đủ 12 bước trên video 30 phút thật (ffmpeg), anh đặt 10–15 phút thì file ra 10–15 phút.

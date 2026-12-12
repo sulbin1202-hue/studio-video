@@ -1,5 +1,6 @@
 // Kịch bản: làm sạch kết quả AI, kiểm tra luật (đoạn có thật, không dùng lặp, đủ hình), ước tính thời lượng
-// và credit ElevenLabs, dựng dòng thời gian cho "Xem nháp", và đổi ra gói dựng (job.json) cho bộ dựng cũ.
+// và credit ElevenLabs, dựng dòng thời gian cho "Xem nháp".
+import {lengthVerdict} from './settings.mjs';
 
 export const SYLLABLES_PER_SEC = 4; // tốc độ đọc tiếng Việt tự nhiên
 export const CREDIT_PER_CHAR = 1; // eleven_v3: 1 credit mỗi ký tự
@@ -62,7 +63,8 @@ export function normalizeScript(raw, segIndex) {
 }
 
 // Phân tích: thời lượng, credit, cảnh thiếu hình.
-export function analyze(script, {targetMin = 3} = {}) {
+// project: dự án (để lấy khoảng độ dài anh đặt). Bản cũ truyền targetMin vẫn chạy được.
+export function analyze(script, {project = null, targetMin = 3} = {}) {
   const warnings = [];
   let total = 0;
   let chars = 0;
@@ -77,16 +79,12 @@ export function analyze(script, {targetMin = 3} = {}) {
     }),
   );
   const credits = Math.round(chars * CREDIT_PER_CHAR * 1.1);
-  const targetSec = targetMin * 60;
-  if (total > 300) warnings.push(`Video khoảng ${fmtTime(total)}, dài hơn 5 phút.`);
-  else if (Math.abs(total - targetSec) > targetSec * 0.25) warnings.push(`Video khoảng ${fmtTime(total)}, lệch nhiều so với mục tiêu ${fmtTime(targetSec)}.`);
-  return {totalSec: Math.round(total), chars, credits, creditPct: Math.round((credits / MONTHLY_CREDITS) * 100), warnings};
+  const v = lengthVerdict(project || {targetMin}, total);
+  if (!v.ok) warnings.unshift(v.text);
+  return {totalSec: Math.round(total), chars, credits, creditPct: Math.round((credits / MONTHLY_CREDITS) * 100), warnings, length: v};
 }
 
-export function fmtTime(sec) {
-  const s = Math.round(sec);
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-}
+export {fmtTime} from './settings.mjs';
 
 // Dòng thời gian cho Xem nháp: shots (hình) và words (phụ đề từng chữ).
 export function buildTimeline(script, segIndex) {
@@ -113,44 +111,4 @@ export function buildTimeline(script, segIndex) {
     });
   });
   return {duration: t, shots, words, scenes};
-}
-
-// Đổi kịch bản đã duyệt thành gói dựng cho bộ dựng cũ (định dạng jobs/<slug>/job.json).
-export function toEngineJob({slug, script, channel, targetMin, segments = []}) {
-  const scenes = script.scenes.map((sc) => {
-    const beats = sc.beats.map((b) => ({
-      say: b.say,
-      footage: b.footage.map((f) => `${f.id}~${f.sec}`).join(', '),
-      cam: b.cam,
-      ...(b.speed > 1 ? {speed: b.speed} : {}),
-    }));
-    return {text: sc.text, source: 'kho', beats, line: beats.map((b) => b.say).join(' '), footage: beats.map((b) => b.footage).filter(Boolean).join(', '), clip: ''};
-  });
-  return {
-    slug,
-    title: script.title,
-    description: script.description,
-    tags: script.tags,
-    hashtags: script.hashtags,
-    pinned_comment: script.pinned_comment,
-    targetSec: Math.round(targetMin * 60),
-    music: 'auto',
-    subtleLogo: true,
-    channel: channel?.id || '',
-    thumb: {photo: script.thumb.photo, lines: script.thumb.lines, badge: script.thumb.badge},
-    scenes,
-    shorts: [],
-    canQuay: script.canQuay,
-    // Clip mới quay (chưa nằm trong kho): đường dẫn file và khoảng giây của từng đoạn đang dùng.
-    files: filesOf(script, segments),
-    madeBy: 'Bin Studio',
-  };
-}
-
-function filesOf(script, segments) {
-  const used = new Set(script.scenes.flatMap((sc) => sc.beats.flatMap((b) => b.footage.map((f) => f.id))));
-  if (script.thumb?.photo) used.add(script.thumb.photo);
-  const out = {};
-  for (const s of segments) if (s.abs && used.has(s.id)) out[s.id] = {file: s.file, from: s.from, to: s.to};
-  return out;
 }

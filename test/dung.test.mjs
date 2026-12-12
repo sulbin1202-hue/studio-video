@@ -116,18 +116,16 @@ test('ước tính: chưa xác nhận thì không chạy; có số token và l�
   assert.equal(planStep(ctx, p, 'sua', {request: ''}).ok, false);
 });
 
-test('main.mjs: mọi lần gọi Claude của dự án đều đi qua chốt xác nhận', () => {
+test('main.mjs chỉ nối giao diện với lõi: không tự gọi AI hay ElevenLabs cho dự án', () => {
   const src = fs.readFileSync(new URL('../main.mjs', import.meta.url), 'utf8');
-  assert.match(src, /if \(confirmed !== true\) return \{ok: false, needConfirm: true/);
-  assert.doesNotMatch(src, /surveyThenMeeting/);
-  // project:create không chạy bước nào ở nền
-  const create = src.slice(src.indexOf("ipcMain.handle('project:create'"), src.indexOf('// Sửa trực tiếp dự án'));
-  assert.doesNotMatch(create, /runStep/);
-  // các chỗ gọi runPlanned/ctx.ai chỉ nằm sau chốt xác nhận
-  const runIdx = src.indexOf("ipcMain.handle('project:run'");
-  assert.ok(src.indexOf('runPlanned(ctx') > runIdx);
-  assert.equal((src.match(/runPlanned\(ctx/g) || []).length, 1);
-  assert.match(src.slice(src.indexOf("ipcMain.handle('voice:run'"), src.indexOf("ipcMain.handle('voice:run'") + 200), /confirmed !== true/);
+  const proj = src.slice(src.indexOf('// ---------- Dự án ----------'));
+  assert.doesNotMatch(proj, /runPlanned|runReads|runVoice|ctx\.ai/);
+  assert.match(proj, /createStudio\(/);
+  // lõi: AI chỉ nằm trong Cổng chi phí
+  const core = fs.readFileSync(new URL('../core/studio.mjs', import.meta.url), 'utf8');
+  assert.equal((core.match(/deps\.ai\(/g) || []).length, 1);
+  assert.equal((core.match(/deps\.fetch\(/g) || []).length, 1);
+  assert.ok(core.indexOf('deps.ai(') < core.indexOf('const scopeCtx'), 'deps.ai chỉ được gọi trong createGate');
 });
 
 test('đọc source: tấm ảnh ghép, AI chia đoạn và gắn giai đoạn, thứ tự, kết quả', () => {
@@ -181,7 +179,7 @@ test('đọc source: tấm ảnh ghép, AI chia đoạn và gắn giai đoạn, 
 });
 
 test('ý tưởng: sửa phương án không tốn AI, bước kịch bản đi theo thứ tự đã đánh dấu', async () => {
-  let p = createProject(tmp(), 'kenh', {idea: 'Lắp PC'}).project;
+  let p = createProject(tmp(), 'kenh', {idea: 'Lắp PC', length: {min: 3, max: 3}}).project;
   const all = loadSegments(engine());
   p = addKhoClips(p, ['pc'], khoClips(all));
   p = setMarks(p, {seg: {'pc#02': {stage: 'ket-qua', result: true}}});
@@ -194,7 +192,7 @@ test('ý tưởng: sửa phương án không tốn AI, bước kịch bản đi 
   p = editOption(p, 0, {hook: 'Hook mới của anh', outline: 'ý 1\n\ný 2', minutes: 2});
   assert.equal(p.options[0].hook, 'Hook mới của anh');
   assert.deepEqual(p.options[0].outline, ['ý 1', 'ý 2']);
-  assert.equal(p.targetMin, 2);
+  assert.deepEqual(p.settings.length, {min: 3, max: 3}, 'sửa phương án không đổi độ dài anh đặt');
   assert.equal(ctx.calls.length, 1);
   const plan = planStep(ctx, p, 'kich-ban');
   assert.match(plan.calls[0].prompt, /Hook mới của anh/);

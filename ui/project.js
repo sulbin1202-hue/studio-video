@@ -268,7 +268,7 @@
     const p = v.project;
     switch (n) {
       case 1:
-        return `<p>${esc(p.idea).replace(/\n/g, '<br>')}</p><p class="muted small">Thời lượng mục tiêu: ${p.targetMin} phút${p.wantSurvey ? ' · có Phòng Khảo sát' : ''}</p>${mauHtml(p)}`;
+        return `<p>${esc(p.idea).replace(/\n/g, '<br>')}</p><p class="muted small">Độ dài anh đặt: ${v.length.label}${p.wantSurvey ? ' · có Phòng Khảo sát' : ''}</p>${mauHtml(p)}`;
       case 2:
         return nguonPanel(v);
       case 3:
@@ -385,14 +385,14 @@
         <label>Hook 5-10 giây đầu<textarea data-of="hook" rows="2">${esc(o.hook)}</textarea></label>
         <div class="grid2"><label>Góc kể<textarea data-of="angle" rows="2">${esc(o.angle)}</textarea></label><label>Thông điệp<textarea data-of="message" rows="2">${esc(o.message)}</textarea></label></div>
         <label>Dàn ý (mỗi dòng một ý)<textarea data-of="outline" rows="5">${esc((o.outline || []).join('\n'))}</textarea></label>
-        <label class="inline">Số phút<input data-of="minutes" type="number" min="0.5" max="15" step="0.5" value="${o.minutes}"></label>
+        <span class="muted small">Độ dài: ${v.length.label} (theo cài đặt của anh)</span>
         <div class="row"><button class="${p.script ? 'ghost' : 'primary'}" id="scriptRun" ${dis()}>${p.script ? 'Viết lại lời theo ý tưởng này' : 'Viết lời và chọn hình'} (xem ước tính)</button></div></div>`;
     if (!p.script) return form;
     const a = v.analysis;
     const sc = p.script;
     const warn = p.scriptWarnings.length ? `<ul class="warns">${p.scriptWarnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>` : '<p class="ok-line">Không thấy lỗi luật nào.</p>';
     return `${form}
-      <div class="stats"><div><b>${fmt(a.totalSec)}</b><span>ước tính (mục tiêu ${p.targetMin} phút)</span></div><div><b>${sc.scenes.length}</b><span>cảnh</span></div><div><b>≈ ${a.credits.toLocaleString('vi-VN')}</b><span>credit giọng</span></div></div>
+      <div class="stats"><div><b>${fmt(a.totalSec)}</b><span>ước tính (anh đặt ${v.length.label})</span></div><div><b>${sc.scenes.length}</b><span>cảnh</span></div><div><b>≈ ${a.credits.toLocaleString('vi-VN')}</b><span>credit giọng</span></div></div>
       ${warn}
       <h3>Kịch bản trên giấy</h3>
       <div class="paper">${sc.scenes
