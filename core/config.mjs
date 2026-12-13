@@ -20,9 +20,9 @@ export const DEFAULT_CONFIG = Object.freeze({
 });
 
 // Chỗ để dữ liệu: ưu tiên ổ D (dễ sao lưu, không đầy ổ C), không có thì Documents.
-export function defaultDataDir({platform = process.platform, home, exists = fs.existsSync} = {}) {
-  if (platform === 'win32' && exists('D:\\')) return 'D:\\Bin Studio';
-  return path.join(home, 'Documents', 'Bin Studio');
+export function defaultDataDir({platform = process.platform, home, exists = fs.existsSync, name = 'Bin Studio'} = {}) {
+  if (platform === 'win32' && exists('D:\\')) return 'D:\\' + name;
+  return path.join(home, 'Documents', name);
 }
 
 export function loadConfig(file, defaults = {}) {

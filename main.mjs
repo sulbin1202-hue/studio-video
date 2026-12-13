@@ -17,8 +17,13 @@ import {createStudio} from './core/studio.mjs';
 import {winConsoleCommand} from './core/winconsole.mjs';
 import {resolveGit, checkUpdate, applyUpdate} from './core/update.mjs';
 import {loadLog, saveLog, recordCall, summarize} from './core/quota.mjs';
+import {profileOf, profilePaths} from './core/profile.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+// Hồ sơ Dev (BIN_STUDIO_PROFILE=dev hoặc --dev): cấu hình, dữ liệu, cache, log, bản xuất riêng; không cập nhật.
+const PROFILE = profileOf();
+const PATHS = profilePaths(PROFILE, {appData: app.getPath('appData'), userData: app.getPath('userData')});
+if (PROFILE === 'dev') app.setPath('userData', PATHS.userData);
 const CONFIG_FILE = () => path.join(app.getPath('userData'), 'config.json');
 const KEY_FILE = () => path.join(app.getPath('userData'), 'khoa-api.bin');
 let win = null;
@@ -26,7 +31,7 @@ const running = new Set();
 
 
 function config() {
-  return loadConfig(CONFIG_FILE(), {dataDir: defaultDataDir({home: os.homedir()})});
+  return loadConfig(CONFIG_FILE(), {dataDir: defaultDataDir({home: os.homedir(), name: PATHS.dataName})});
 }
 const quotaFile = (cfg) => path.join(cfg.dataDir, 'he-thong', 'han-muc.json');
 const claudeBin = () => resolveClaudeBin({});
@@ -130,8 +135,9 @@ ipcMain.handle('action', (_e, name) => {
 // ---- Cập nhật app bằng một nút ----
 let lastUpdate = null;
 const appVersion = () => JSON.parse(fs.readFileSync(path.join(HERE, 'package.json'), 'utf8')).version;
-ipcMain.handle('update:check', async () => (lastUpdate = await checkUpdate({appDir: HERE, current: appVersion(), git: resolveGit()})));
+ipcMain.handle('update:check', async () => (PATHS.update ? (lastUpdate = await checkUpdate({appDir: HERE, current: appVersion(), git: resolveGit()})) : {ok: false, error: 'Bản Dev không cập nhật.'}));
 ipcMain.handle('update:apply', async () => {
+  if (!PATHS.update) return {ok: false, error: 'Bản Dev không cập nhật.'};
   const r = await applyUpdate({appDir: HERE, git: resolveGit()});
   if (r.ok) setTimeout(() => {
     app.relaunch();
@@ -328,7 +334,7 @@ else {
     firstRun();
     createWindow();
     // Âm thầm hỏi xem có bản mới không (không đăng nhập thì thôi, không làm phiền).
-    setTimeout(() => checkUpdate({appDir: HERE, current: appVersion(), git: resolveGit()}).then((r) => (lastUpdate = r)).catch(() => {}), 4000);
+    if (PATHS.update) setTimeout(() => checkUpdate({appDir: HERE, current: appVersion(), git: resolveGit()}).then((r) => (lastUpdate = r)).catch(() => {}), 4000);
   });
   app.on('window-all-closed', () => app.quit());
 }
