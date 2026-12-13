@@ -2,19 +2,19 @@
 
 | ID | Mức | Vấn đề | Phase sửa |
 |---|---|---|---|
-| F01 | Critical | Độ dài sai brief vẫn duyệt được | P0 |
-| F02 | Critical | Render không cần duyệt/QA | P0 |
-| F06 | Critical | Đọc source thiếu đoạn không báo (mất nội dung Must Keep) | P0 |
-| F11 | Major | ID đoạn đổi khi đọc lại; sửa sau duyệt không hủy duyệt | P0 |
+| F01 | Critical | Độ dài sai brief vẫn duyệt được | Tested P0A (chờ anh nghiệm thu) |
+| F02 | Critical | Render không cần duyệt/QA | Tested P0A (cổng trước render; QA sau render đầy đủ ở P2) |
+| F06 | Critical | Đọc source thiếu đoạn không báo | Tested P0A (độ phủ theo thời gian; Must Keep theo nội dung ở P1B) |
+| F11 | Major | Sửa sau duyệt không hủy duyệt → Tested P0A. ID đoạn đổi khi đọc lại → còn, P0B | P0A/P0B |
 | F12 | Major | Job không bền, crash mất phần AI đã trả | P0 |
-| F04 | Major | Khóa cache yếu, file dở bị dùng lại | P0 |
-| F05 | Major | Clip vượt cuối nguồn | P0 |
+| F04 | Major | Khóa cache yếu, file dở bị dùng lại | Tested P0A |
+| F05 | Major | Clip vượt cuối nguồn | Tested P0A (clip kho cũ: biên = mốc cuối đoạn đã biết, có thể chặt hơn file thật) |
 | X6 | Major | Không có revision, ghi đè dữ liệu đã duyệt | P0 |
 | F08 | Major | Giọng/timeline gắn theo vị trí câu; tốc độ đọc trong prompt lệch | P0/P1 |
 | F03 | Major | Đổi nhạc → mã hóa lại cả video | P2 |
 | F07 | Major | Bước thứ tự gắn cứng chủ đề lắp PC | P1 |
 | F09 | Major | Không có nhân viên/skill thật | P1 |
-| X1 | Major | Không QA kỹ thuật trên file render | P2 (cổng cơ bản P0) |
+| X1 | Major | Không QA kỹ thuật trên file render | P0A có kiểm đọc được + đủ dài; đen/đứng hình/âm thanh ở P2 |
 | X5 | Major | Không kiểm lời khớp hình | P1 |
 | F10 | Minor | Bỏ âm thanh gốc; nhạc ngẫu nhiên | P2 |
 | X2 | Minor | Chưa chuẩn hóa âm lượng | P2 |
@@ -23,5 +23,8 @@
 | F13 | Minor | Đăng bài thủ công | P3 |
 | F14 | Major | Test giả quá ngoan | P0 |
 | X7 | Observation | Vé mất khi tắt app | P0 |
-| X8 | Observation | Code kho cũ còn trong app | P0 (khóa lại) |
+| X8 | Major | Footage lạ/thiếu file lọt vào render | Tested P0A (kho cũ vẫn chọn được khi anh bấm thêm) |
 | B6 | Critical | 1.0 chưa từng chạy thật trên PC | P0 cuối (cần anh duyệt) |
+| N1 | Minor | Dự án cũ: duyệt kịch bản và Duyệt tổng từ 1.0 không có dấu nội dung → phải duyệt lại một lần | Thiết kế (an toàn) |
+| N2 | Minor | Tag git v1.0.0-stable chưa lên GitHub (môi trường chặn đẩy tag); main 574484b vẫn nguyên | cần anh tạo tag hoặc cho phép |
+| N3 | Minor | Đọc lại source để lấp lỗ phải đọc lại cả dự án (tốn hạn mức như lần đầu), chưa đọc riêng khoảng thiếu | P0B/P1B |

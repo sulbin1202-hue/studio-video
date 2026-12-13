@@ -15,3 +15,29 @@
 | T-F04 | 2026-12-13 | 1.0.0 | thay file nguồn cùng đường dẫn | cache miss | trùng khóa | FAIL |
 | T-F10 | 2026-12-13 | 1.0.0 | render part | giữ được âm gốc khi cần | -an luôn | FAIL |
 Chưa test (NOT TESTED): Claude thật, ElevenLabs thật, footage thật, PC của anh, crash recovery, cách ly dự án, upload.
+
+## P0A (2026-12-13) — nhánh claude/project-thread-dj4v4c
+Test viết trước (commit df8b374) chạy trên code 1.0.0: 11/14 FAIL (`audit/p0a-truoc-sua.txt`). Sau sửa (f7227fc, 856b78d): 14/14 PASS, toàn bộ 93/93 PASS (`audit/p0a-sau-sua.txt`), e2e Electron bước 1–12 PASS (video 776 s trong 10–15 phút, Claude/ElevenLabs giả).
+| Test ID | Finding | Trước | Sau |
+|---|---|---|---|
+| T-P0A-01 kịch bản 2:45 / brief 10–15 không duyệt được nếu thiếu ngoại lệ | F01 | FAIL | PASS |
+| T-P0A-02 anh đặt 2,5–3 phút thì 2:45 qua | F01 | PASS | PASS |
+| T-P0A-03 ngoại lệ có lý do được ghi + gắn dấu nội dung | F01 | FAIL | PASS |
+| T-P0A-04/05/07 render cần Duyệt tổng còn hiệu lực; sửa sub/nhạc sau duyệt → chặn; blocker không vượt | F02, F11 | FAIL | PASS |
+| T-P0A-06 đổi độ dài → duyệt kịch bản hết hiệu lực; duyệt cũ không dấu = phải duyệt lại | F11 | FAIL | PASS |
+| T-P0A-06b đổi độ dài → Chốt điểm cắt bị chặn | F11 | FAIL | PASS |
+| T-P0A-08 fitClips/trimClip không vượt cuối nguồn | F05 | FAIL | PASS |
+| T-P0A-09 clip vượt cuối nguồn → render bị chặn | F05 | FAIL | PASS |
+| T-P0A-10/11 thay file nguồn cùng đường dẫn → đoạn mới; đoạn 0 byte không dùng lại; không còn file tạm | F04 | FAIL | PASS |
+| T-P0A-12 đọc phủ 479/1800 s → báo lỗ, giữ footage chưa đọc, chặn viết kịch bản | F06 | FAIL | PASS |
+| T-P0A-13a renderJobs không bỏ âm thầm clip thiếu file | X8 | FAIL | PASS |
+| T-P0A-13b footage không thuộc dự án → render bị chặn | X8 | FAIL | PASS |
+| T-P0A-14 2 dự án cùng nguồn: cache/giọng/bản xuất tách | cách ly | PASS (đã đúng từ 1.0) | PASS |
+| T-P0A-15 hồ sơ Dev tách Stable | Dev env | PASS (module viết cùng commit test, không có bản "trước") | PASS |
+
+Test cũ phải cập nhật vì chúng khẳng định đúng hành vi lỗi (yêu cầu sản phẩm đã đổi theo duyệt P0A, có ghi chú trong file):
+- test/dung.test.mjs "đọc source…": trước đó khẳng định footage giây 7–50 biến mất (F06). Nay giữ thành 2 đoạn "chưa đọc" và phải chấp nhận lỗ trước khi họp.
+- test/mau.test.mjs "mẫu A-Z" và test/phase2.test.mjs "các bước AI": trước đó duyệt thẳng kịch bản ngắn hơn khoảng anh đặt (F01). Nay phải có lý do ngoại lệ.
+- e2e/ui-ca-luong.mjs: bỏ chờ hộp "Vẫn duyệt" khi chỉ có cảnh báo (nhạc/logo).
+Script `audit/kiem-chung-1-0.mjs` là ảnh chụp cơ chế 1.0 ở Phase 0 (gọi hàm trực tiếp, không qua cổng), nên vẫn báo F04/F05 theo cơ chế cũ; nghiệm thu P0A dùng `test/p0a.test.mjs`.
+NOT TESTED: Claude thật, ElevenLabs thật, footage thật, PC của anh, crash thật giữa render trên Windows.

@@ -4,15 +4,15 @@ Trạng thái: Not Started / Planned / In Progress / Implemented / Tested / Acce
 | ID | Yêu cầu | Module | Phase | Acceptance test | Trạng thái |
 |---|---|---|---|---|---|
 | R01 | Độ dài anh đặt là khóa, AI không đổi | settings.mjs | — | test/loi.test.mjs | Implemented (1.0) |
-| R02 | Độ dài sai brief bị chặn (Needs Revision), ngoại lệ phải duyệt | gates.mjs | P0A | T-P0A-01..03 | In Progress |
-| R03 | Coverage Report, không bỏ Must Keep khi chưa duyệt, không độn | doc.mjs (P0A: độ phủ source) → Coverage (P1B) | P0A/P1B | T-P0A-12 | In Progress |
-| R04 | Render cần duyệt + QA | gates.mjs | P0A | T-P0A-04,07 | In Progress |
+| R02 | Độ dài sai brief bị chặn (Needs Revision), ngoại lệ phải duyệt | gates.mjs | P0A | T-P0A-01..03 | Tested (P0A, chưa Accepted) |
+| R03 | Coverage Report, không bỏ Must Keep khi chưa duyệt, không độn | doc.mjs (P0A: độ phủ source) → Coverage (P1B) | P0A/P1B | T-P0A-12 | Tested phần P0A (phần còn lại Planned) |
+| R04 | Render cần duyệt + QA | gates.mjs | P0A | T-P0A-04,07 | Tested (P0A, chưa Accepted) |
 | R05 | ID bền, revision, không ghi đè dữ liệu đã duyệt | Project Engine | P0B | T-F11 | Planned |
-| R06 | Sửa → STALE + hủy duyệt đúng phần | gates.mjs (P0A: dấu nội dung) → dependency graph (P0B) | P0A/P0B | T-P0A-05,06 | In Progress |
-| R07 | Cache an toàn (vân tay nguồn, engine ver, tmp+rename) | vantay.mjs, edit.mjs, studio.mjs | P0A | T-P0A-10,11 | In Progress |
-| R08 | Clip trong biên nguồn | edit.mjs, gates.mjs | P0A | T-P0A-08,09 | In Progress |
+| R06 | Sửa → STALE + hủy duyệt đúng phần | gates.mjs (P0A: dấu nội dung) → dependency graph (P0B) | P0A/P0B | T-P0A-05,06 | Tested phần P0A (phần còn lại Planned) |
+| R07 | Cache an toàn (vân tay nguồn, engine ver, tmp+rename) | vantay.mjs, edit.mjs, studio.mjs | P0A | T-P0A-10,11 | Tested (P0A, chưa Accepted) |
+| R08 | Clip trong biên nguồn | edit.mjs, gates.mjs | P0A | T-P0A-08,09 | Tested (P0A, chưa Accepted) |
 | R09 | Job bền, phục hồi, không trả tiền lại | Job Queue | P0B | kill giữa đọc | Planned |
-| R10 | Cách ly dự án (nội dung, footage, cache, metadata, feedback) | gates.mjs (P0A) → Project Engine (P0B) | P0A/P0B | T-P0A-13,14 | In Progress |
+| R10 | Cách ly dự án (nội dung, footage, cache, metadata, feedback) | gates.mjs (P0A) → Project Engine (P0B) | P0A/P0B | T-P0A-13,14 | Tested phần P0A (phần còn lại Planned) |
 | R11 | Không mất source footage | Project Engine | P0B | không lệnh xóa/ghi file nguồn | Planned |
 | R12 | Cổng chi phí có vé, chỉ chạy lượt đã báo giá | gate.mjs | — | test gate | Implemented (1.0) |
 | R13 | Log chi phí bền, ngân sách | Job Queue/gate | P0B | X3 | Planned |
@@ -49,26 +49,26 @@ Trạng thái: Not Started / Planned / In Progress / Implemented / Tested / Acce
 | R44 | Mẫu báo cáo test + regression mỗi lỗi quan trọng | TEST_REPORT | mọi phase | — | In Progress |
 | R45 | Quy tắc phong cách video (khớp lời–hình, không spoil, nhạc, phụ đề 1 chữ, không trùng cảnh) | QA/Editor | P1/P2 | QA content | Implemented một phần (1.0) |
 | R46 | Tài liệu quản lý cập nhật mỗi phiên | docs/ | mọi phase | — | In Progress |
-| R47 | Tách 4 cổng QA (tiền sản xuất / trước render / sau render / trước đăng), không vòng render↔QA | gates.mjs | P0A (2 cổng đầu) / P2 / P3 | T-P0A-01,04 | In Progress |
-| R48 | Phân loại issue: blocker không vượt, ngoại lệ sáng tạo có lý do, cảnh báo, quan sát; không override chung | gates.mjs, ui/project.js | P0A | T-P0A-03,07 | In Progress |
-| R49 | Đổi brief = revision mới, đánh giá lại phụ thuộc | gates.mjs (P0A), Project Engine (P0B) | P0A/P0B | T-P0A-06 | In Progress |
+| R47 | Tách 4 cổng QA (tiền sản xuất / trước render / sau render / trước đăng), không vòng render↔QA | gates.mjs | P0A (2 cổng đầu) / P2 / P3 | T-P0A-01,04 | Tested phần P0A (phần còn lại Planned) |
+| R48 | Phân loại issue: blocker không vượt, ngoại lệ sáng tạo có lý do, cảnh báo, quan sát; không override chung | gates.mjs, ui/project.js | P0A | T-P0A-03,07 | Tested (P0A, chưa Accepted) |
+| R49 | Đổi brief = revision mới, đánh giá lại phụ thuộc | gates.mjs (P0A), Project Engine (P0B) | P0A/P0B | T-P0A-06 | Tested phần P0A (phần còn lại Planned) |
 | R50 | Nghiệm thu nội dung: mọi câu dữ kiện có bằng chứng, tham chiếu hợp lệ, không bịa, đủ nội dung bắt buộc | QA | P1A/P1B | content acceptance | Planned |
 | R51 | Chất lượng dựng 12 tiêu chí; cấm độn; báo Visual Coverage Gap | QA, Editor | P1B/P2 | rubric | Planned |
 | R52 | Test hiệu quả skill so với baseline không skill, nhiều mẫu, tập đánh giá tách | Training | P1B | skill A/B | Planned |
 | R53 | Gói skill: SOP, task instruction, tool contract, ví dụ tốt/xấu, schema, handoff, failure, eval dataset, version, năng lực chứng nhận | skills/ | P1B | — | Planned |
 | R54 | Trạng thái request ngoài gồm UNKNOWN_OUTCOME; đối soát, không retry mù | Job Queue | P0B | crash giữa gọi API | Planned |
 | R55 | Cost ledger: pending/ước tính/thực tế/unknown, ghi ngay khi gửi | gate.mjs + ledger | P0B | X3 | Planned |
-| R56 | Môi trường Dev tách Stable (config, DB, cache, log, fixture, export) | main.mjs, config.mjs | P0A (hồ sơ Dev) / P0B (đủ) | T-P0A-15 | In Progress |
+| R56 | Môi trường Dev tách Stable (config, DB, cache, log, fixture, export) | main.mjs, config.mjs | P0A (hồ sơ Dev) / P0B (đủ) | T-P0A-15 | Tested (P0A, chưa Accepted) |
 | R57 | Migration an toàn: backup, dry run trên bản sao, kiểm toàn vẹn, restore; không tự đánh dấu valid/approved | migrate | P0B | migration test | Planned |
 | R58 | 15 hợp đồng dữ liệu, ID bền, kiểm base revision, job trễ không ghi đè revision mới | Project Engine | P0B | contract tests | Planned |
 | R59 | Spike SQLite với Electron (đóng gói, transaction, backup, recovery, migration) + báo trade-off | spike | P0B | spike report | Planned |
 | R60 | Pilot 60–120 s trước mọi lần chạy dài trả phí, ngân sách duyệt cụ thể | — | P1A | pilot report | Planned |
 | R61 | Truy cập PC chỉ đọc, đúng phạm vi anh cho phép | quy trình | mọi phase | — | Planned |
 | R62 | 3D: test từng capability, không progress giả | Virtual Studio | P4 | 3D tests | Not Started |
-| R63 | Artifact dở không được dùng (ghi tạm, kiểm, đổi tên; kiểm file thành phẩm) | studio.mjs, voice.mjs | P0A | T-P0A-11 | In Progress |
+| R63 | Artifact dở không được dùng (ghi tạm, kiểm, đổi tên; kiểm file thành phẩm) | studio.mjs, voice.mjs | P0A | T-P0A-11 | Tested (P0A, chưa Accepted) |
 | R64 | Dự án nghiệm thu A–E dùng dữ liệu được phép | TEST_PLAN | P1A–P3 | A–E | Planned |
 | R65 | Giữ chuyên môn research, graphic design, SEO, copyright; rõ người làm + người kiểm độc lập | SKILL_REGISTRY | P1B | skill tests | Planned |
-| R66 | Footage cũ/dự án khác không lọt vào render; clip thiếu file không bị bỏ âm thầm | gates.mjs, edit.mjs | P0A | T-P0A-13 | In Progress |
+| R66 | Footage cũ/dự án khác không lọt vào render; clip thiếu file không bị bỏ âm thầm | gates.mjs, edit.mjs | P0A | T-P0A-13 | Tested (P0A, chưa Accepted) |
 
 ## Đối chiếu 9 tài liệu nguồn → ID (2026-12-13)
 - 2.0 Architecture & Development Requirements: R05–R09, R19, R20, R25, R26, R28, R29, R13.

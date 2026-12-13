@@ -18,11 +18,11 @@ Ngoài phạm vi (ghi lại, làm sau): ID đoạn đổi khi đọc lại (P0B)
 
 ## 2. File dự kiến thay đổi
 - Mới: `core/gates.mjs` (dấu nội dung, phân loại issue, cổng tiền sản xuất/trước render, ngoại lệ), `core/vantay.mjs` (dấu vân tay file nguồn).
-- Sửa: `core/pipeline.mjs` (approveScript), `core/edit.mjs` (reviewChecks có loại issue, fitClips/trimClip/insertClip kẹp biên, renderJobs: khóa + file tạm + không bỏ clip âm thầm), `core/nguon.mjs` (đoạn mang thời lượng nguồn), `core/doc.mjs` (độ phủ + đoạn chưa đọc), `core/studio.mjs` (gọi cổng ở cutConfirm/reviewApprove/render, ghi tạm rồi đổi tên, kiểm file thành phẩm, cờ duyệt hết hiệu lực trong view), `core/voice.mjs` (ghi mp3 tạm rồi đổi tên), `ui/project.js` (bỏ "Vẫn duyệt" chung, ô lý do cho ngoại lệ, báo duyệt hết hiệu lực), `main.mjs` + `core/config.mjs` (hồ sơ Dev tách Stable), `package.json` (version 1.0.1-dev chưa phát hành).
+- Sửa: `core/pipeline.mjs` (approveScript), `core/edit.mjs` (reviewChecks có loại issue, fitClips/trimClip/insertClip kẹp biên, renderJobs: khóa + file tạm + không bỏ clip âm thầm), `core/nguon.mjs` (đoạn mang thời lượng nguồn), `core/doc.mjs` (độ phủ + đoạn chưa đọc), `core/studio.mjs` (gọi cổng ở cutConfirm/reviewApprove/render, ghi tạm rồi đổi tên, kiểm file thành phẩm, cờ duyệt hết hiệu lực trong view), `core/voice.mjs` (ghi mp3 tạm rồi đổi tên), `ui/project.js` (bỏ "Vẫn duyệt" chung, ô lý do cho ngoại lệ, báo duyệt hết hiệu lực), `main.mjs` + `core/config.mjs` (hồ sơ Dev tách Stable), `package.json` giữ 1.0.0 (chưa phát hành; số version chỉ tăng khi anh nghiệm thu và cho lên main).
 - Test: `test/p0a.test.mjs` (mới), giữ nguyên test cũ.
 
 ## 3. Checkpoint an toàn
-- Git tag `v1.0.0-stable` tại 574484b (main hiện tại). Rollback code: `git checkout v1.0.0-stable` hoặc revert các commit P0A trên nhánh.
+- Git tag `v1.0.0-stable` tại 574484b (main hiện tại) đã tạo trong repo làm việc; môi trường cloud bị chặn đẩy tag lên GitHub (403), nên mốc an toàn trên GitHub là chính nhánh `main` 574484b (không ai đẩy lên main). Rollback code: không merge nhánh, hoặc `git revert` các commit P0A.
 - Không đụng dữ liệu thật: mọi test chạy trong thư mục tạm.
 - Dữ liệu dự án 1.0 vẫn đọc được: trường mới là tùy chọn; duyệt cũ chỉ bị yêu cầu duyệt lại (không xóa gì).
 
