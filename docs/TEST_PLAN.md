@@ -19,3 +19,9 @@ Duration & coverage (P0), visual grounding (P1), incremental render (P2, đo has
 Test ID · app version · skill versions · project ID · input · kỳ vọng · thực tế · bằng chứng · PASS/FAIL/NOT TESTED · mức · root cause · đề xuất sửa · kết quả test lại. Không sửa test cho khớp code khi yêu cầu chưa đổi; mỗi lỗi quan trọng có regression test.
 ## Definition of Done (của anh)
 Video thật được anh đánh giá đạt; đúng source; đúng brief; nhân viên làm đúng việc; cổng chất lượng hoạt động; sửa nhỏ không chạy lại toàn bộ; phục hồi được sau lỗi; nhiều dự án độc lập đúng; export + upload thử private thành công; lỗi đã sửa không tái xuất.
+
+## Skill effectiveness (P1B, theo review)
+So sánh baseline (không nạp skill) với có skill: cùng model, input, công cụ, task. Đo: độ chính xác dữ kiện, độ phủ nội dung, chất lượng sáng tạo, output đúng, tỉ lệ QA từ chối, tỉ lệ anh chấp nhận, chi phí, độ trễ, số lần phải sửa. Nhiều mẫu, không kết luận từ 1 mẫu. Tập đánh giá tách khỏi ví dụ trong prompt. Không nói skill đã "được đào tạo" chỉ vì có SKILL.md.
+
+## P0A
+Danh sách test viết trước: `P0A_PLAN.md` §4. Kết quả: `TEST_REPORT.md`.

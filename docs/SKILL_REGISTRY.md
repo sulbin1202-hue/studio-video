@@ -29,3 +29,12 @@ Phòng Thiết kế, SEO, Pháp chế không mất: thành quy trình con của 
 
 ## Runtime adapter
 Studio Manager chọn vai → đọc SKILL.md + references cần thiết → ghép vào system file của Claude CLI (cơ chế `scopeCtx.systemFile` đã có) → gọi với json-schema → kiểm schema + kiểm nghiệp vụ → ghi TaskLog (skill, version hash, input id, output id, QA, có được dùng). Không giả định Claude tự nạp skill.
+
+## Quyền sở hữu và kiểm độc lập (D7, anh duyệt 2026-12-13)
+| Chuyên môn cũ | Người làm (owner) | Người kiểm độc lập |
+|---|---|---|
+| Research (Phòng Chiến lược: khảo sát, đối thủ, xu hướng) | Creative Strategist | Quality Controller (kiểm nguồn, trích dẫn) |
+| Graphic design (Phòng Thiết kế: thumbnail, đồ họa) | Publishing Specialist (thumbnail), Director (đồ họa trong video) | Quality Controller |
+| SEO (tiêu đề, mô tả, tag, chương) | Publishing Specialist | Creative Strategist (khớp brief) |
+| Copyright compliance (Phòng Pháp chế: nhạc, credit, footage, disclosure AI) | Publishing Specialist | Quality Controller (cổng trước đăng) |
+Người làm không tự duyệt bài của mình.

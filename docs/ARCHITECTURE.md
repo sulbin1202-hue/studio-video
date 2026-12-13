@@ -29,3 +29,16 @@ UI (giữ, sửa dần)  ──IPC──>  Studio Manager (điều phối, studi
 
 ## C. Phụ thuộc module (thứ tự xây)
 Project Engine → (Job Queue, Gates) → Render cache an toàn → Footage Intelligence → Skill Runtime → Script/Voice/Storyboard → Incremental render → QA đủ 3 tầng → Review/Feedback → Publishing → Training/Certification → 3D.
+
+## D. Hợp đồng dữ liệu tối thiểu (định nghĩa ở P0B trước khi xây module lớn)
+Project, Asset, Source segment, Narration unit, Beat, Artifact, Revision, Dependency, Job, QA issue, Approval, Skill invocation, Studio event, Publishing state, Cost ledger. Quy tắc: ID bền (không dùng vị trí mảng, tên file hay timestamp làm danh tính), có version + validate schema; mọi thao tác kiểm **base revision**; job chạy lâu xong sau khi anh đã sửa dự án thì không ghi đè revision mới — lưu thành bản thay thế hoặc bỏ theo chính sách artifact.
+
+## E. Lưu trữ (D2, theo anh)
+SQLite cho trạng thái dự án, revision, đồ thị phụ thuộc, job, QA, duyệt, chi phí, lịch sử chạy. JSON cho template, cấu hình skill, manifest, dữ liệu trao đổi. Media/audio/proxy/cache/render trên filesystem. Không database server, không microservice. Spike trước ở P0B: Electron 45 (thử `node:sqlite` có sẵn trong Node 22 của Electron và `better-sqlite3` native), đóng gói Windows, transaction, backup (`VACUUM INTO`), phục hồi sau crash (WAL), migration.
+
+## F. Trạng thái job gọi dịch vụ ngoài (P0B)
+NOT_SENT → SENT → PROVIDER_PROCESSING → PROVIDER_DONE → DOWNLOADED → VALIDATED → COMMITTED; FAILED; **UNKNOWN_OUTCOME** (đã gửi, có thể đã bị tính tiền, chưa nhận được kết quả). Không giả định provider có idempotency. UNKNOWN_OUTCOME: đối soát nếu provider cho phép (vd. lịch sử ElevenLabs), không được thì báo anh và không retry mù.
+Cost ledger ghi từng request ngay khi gửi: pending, ước tính, thực tế, unknown. Không đợi cả bước xong. Giữ cổng chi phí có vé hiện có, nâng cấp an toàn.
+
+## G. Môi trường
+Bin Studio Dev tách Stable: cấu hình, DB dự án, cache, log, fixture, thư mục xuất. P0A thêm hồ sơ Dev (`BIN_STUDIO_PROFILE=dev`); P0B hoàn thiện backup/restore dữ liệu đi kèm git rollback.

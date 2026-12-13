@@ -4,48 +4,80 @@ Trạng thái: Not Started / Planned / In Progress / Implemented / Tested / Acce
 | ID | Yêu cầu | Module | Phase | Acceptance test | Trạng thái |
 |---|---|---|---|---|---|
 | R01 | Độ dài anh đặt là khóa, AI không đổi | settings.mjs | — | test/loi.test.mjs | Implemented (1.0) |
-| R02 | Độ dài sai brief bị chặn (Needs Revision), ngoại lệ phải duyệt | Gates | P0.4 | T-F01 | Planned |
-| R03 | Coverage Report, không bỏ Must Keep khi chưa duyệt, không độn | Footage/Coverage | P0.4/P1 | T-F06 + Dự án A | Planned |
-| R04 | Render cần duyệt + QA | Gates | P0.4 | render khi chưa duyệt bị chặn | Planned |
-| R05 | ID bền, revision, không ghi đè dữ liệu đã duyệt | Project Engine | P0.2 | T-F11 | Planned |
-| R06 | Sửa → STALE + hủy duyệt đúng phần | Dependency graph | P0.3 | F11b test | Planned |
-| R07 | Cache an toàn (vân tay nguồn, engine ver, tmp+rename) | Render | P0.5 | T-F04 | Planned |
-| R08 | Clip trong biên nguồn | edit.mjs | P0.5 | T-F05 | Planned |
-| R09 | Job bền, phục hồi, không trả tiền lại | Job Queue | P0.6 | kill giữa đọc | Planned |
-| R10 | Cách ly dự án (nội dung, footage, cache, metadata, feedback) | Project Engine | P0.2 | isolation A/B | Planned |
-| R11 | Không mất source footage | Project Engine | P0.2 | không lệnh xóa/ghi file nguồn | Planned |
+| R02 | Độ dài sai brief bị chặn (Needs Revision), ngoại lệ phải duyệt | gates.mjs | P0A | T-P0A-01..03 | In Progress |
+| R03 | Coverage Report, không bỏ Must Keep khi chưa duyệt, không độn | doc.mjs (P0A: độ phủ source) → Coverage (P1B) | P0A/P1B | T-P0A-12 | In Progress |
+| R04 | Render cần duyệt + QA | gates.mjs | P0A | T-P0A-04,07 | In Progress |
+| R05 | ID bền, revision, không ghi đè dữ liệu đã duyệt | Project Engine | P0B | T-F11 | Planned |
+| R06 | Sửa → STALE + hủy duyệt đúng phần | gates.mjs (P0A: dấu nội dung) → dependency graph (P0B) | P0A/P0B | T-P0A-05,06 | In Progress |
+| R07 | Cache an toàn (vân tay nguồn, engine ver, tmp+rename) | vantay.mjs, edit.mjs, studio.mjs | P0A | T-P0A-10,11 | In Progress |
+| R08 | Clip trong biên nguồn | edit.mjs, gates.mjs | P0A | T-P0A-08,09 | In Progress |
+| R09 | Job bền, phục hồi, không trả tiền lại | Job Queue | P0B | kill giữa đọc | Planned |
+| R10 | Cách ly dự án (nội dung, footage, cache, metadata, feedback) | gates.mjs (P0A) → Project Engine (P0B) | P0A/P0B | T-P0A-13,14 | In Progress |
+| R11 | Không mất source footage | Project Engine | P0B | không lệnh xóa/ghi file nguồn | Planned |
 | R12 | Cổng chi phí có vé, chỉ chạy lượt đã báo giá | gate.mjs | — | test gate | Implemented (1.0) |
-| R13 | Log chi phí bền, ngân sách | Job Queue/gate | P0.6 | X3 | Planned |
+| R13 | Log chi phí bền, ngân sách | Job Queue/gate | P0B | X3 | Planned |
 | R14 | Giữ Claude CLI gói Pro + ElevenLabs | claude.mjs, voice.mjs | — | — | Implemented (1.0) |
-| R15 | Creative Brief 5 chế độ | Brief | P1 | brief tests | Not Started |
-| R16 | Proxy, scene detection, lấy mẫu thích ứng, chồng lấn | Footage Intelligence | P1 | Dự án A | Not Started |
-| R17 | Source Map (observed vs inferred, khung bằng chứng) | Footage Intelligence | P1 | grounding test | Not Started |
-| R18 | Stage tổng quát (bỏ lắp PC) | doc.mjs | P1 | Dự án B | Planned |
-| R19 | 6 công đoạn có input/output/duyệt/lỗi | Studio Manager | P1 | e2e | Planned |
-| R20 | AI chỉ trả hành động có schema; chống injection | Skill Runtime | P1 | fixture injection | Not Started |
-| R21 | Kịch bản bám source, không bịa | Scriptwriter | P1 | fixture thông số bịa | Not Started |
+| R15 | Creative Brief 5 chế độ | Brief | P1B | brief tests | Not Started |
+| R16 | Proxy, scene detection, lấy mẫu thích ứng, chồng lấn | Footage Intelligence | P1B | Dự án A | Not Started |
+| R17 | Source Map (observed vs inferred, khung bằng chứng) | Footage Intelligence | P1B | grounding test | Not Started |
+| R18 | Stage tổng quát (bỏ lắp PC) | doc.mjs | P1B | Dự án B | Planned |
+| R19 | 6 công đoạn có input/output/duyệt/lỗi | Studio Manager | P1B | e2e | Planned |
+| R20 | AI chỉ trả hành động có schema; chống injection | Skill Runtime | P1B | fixture injection | Not Started |
+| R21 | Kịch bản bám source, không bịa | Scriptwriter | P1B | fixture thông số bịa | Not Started |
 | R22 | Giọng tự nhiên giọng Nam, đọc liền cảnh | voice.mjs, doc-tu | — | — | Implemented (1.0), chưa nghe thật |
-| R23 | Giọng gắn beat_id, đo tốc độ thật | voice.mjs | P1 | T-F08 | Planned |
-| R24 | Storyboard/animatic | Director | P1 | — | Not Started |
+| R23 | Giọng gắn beat_id, đo tốc độ thật | voice.mjs | P1B | T-F08 | Planned |
+| R24 | Storyboard/animatic | Director | P1B | — | Not Started |
 | R25 | Timeline khung hình, nhiều track | Project Engine/edit | P1/P2 | — | Not Started |
 | R26 | Render từng phần (6 thay đổi) | Render | P2 | incremental test | Planned |
 | R27 | Giữ âm gốc, loudnorm, nhạc có chủ đích | Audio | P2 | T-F10, X2 | Planned |
-| R28 | QA 3 tầng, Critical chặn, QC độc lập | QA | P2 (cơ bản P0.4) | QA detection fixture | Planned |
+| R28 | QA 3 tầng, Critical chặn, QC độc lập | QA | P2 (cơ bản P0A) | QA detection fixture | Planned |
 | R29 | Review & Feedback theo beat, undo | Review | P2 | — | Not Started |
 | R30 | Kỹ thuật dựng + thư viện hiệu ứng + chỉnh tay | Editor | P2 | — | Not Started |
 | R31 | Export | Render | P2 | — | Implemented (1.0, mp4) |
-| R32 | 8 vai, skill registry, runtime adapter, TaskLog | Skill Runtime | P1 (khung), P3 (đủ) | skill utilization | Planned |
-| R33 | Đào tạo 6 bước, chứng nhận, tập đánh giá tách riêng | Training Center | P3 | bài thi từng vai | Not Started |
+| R32 | 8 vai, skill registry, runtime adapter, TaskLog | Skill Runtime | P0B (schema), P1B (8 skill nền), P3 | skill utilization | Planned |
+| R33 | Đào tạo 6 bước, chứng nhận, tập đánh giá tách riêng | Training Center | P1B (nền) / P3 (nâng cao) | bài thi từng vai | Not Started |
 | R34 | Dashboard nhân viên từ dữ liệu thật | Training Center | P3 | số liệu = TaskLog | Not Started |
 | R35 | Học liên tục khi reject (8 bước), tách feedback dự án/studio | Feedback | P3 | — | Not Started |
-| R36 | Bộ nhớ 4 cấp, ghim phiên bản skill/engine | Project Engine | P0.2 (ghim) / P3 | — | Planned |
+| R36 | Bộ nhớ 4 cấp, ghim phiên bản skill/engine | Project Engine | P0B (ghim) / P3 | — | Planned |
 | R37 | Template library | Templates | P3 | — | Not Started |
 | R38 | B-roll AI qua interface, ưu tiên footage thật | B-roll | P3 | Dự án E | Not Started |
 | R39 | YouTube: OAuth mã hóa, 3 chế độ, private trước, chống trùng, resumable | Publishing | P3 | publishing test | Not Started |
 | R40 | Khóa/token không trong code/log/UI | Security | P0 (redact) / P3 | grep log | Planned |
 | R41 | UX Guided/Fast/Auto, báo việc tiếp theo | UI | P2/P3 | — | Not Started |
 | R42 | Văn phòng 3D/2D theo trạng thái thật | Virtual Studio | P4 | 3D integrity | Not Started |
-| R43 | Rubric 100 điểm, ngưỡng 85 hiệu chỉnh theo anh | QA | P0.7 trở đi | mỗi lần chạy thật | Planned |
+| R43 | Rubric 100 điểm, ngưỡng 85 hiệu chỉnh theo anh | QA | P1A trở đi | mỗi lần chạy thật | Planned |
 | R44 | Mẫu báo cáo test + regression mỗi lỗi quan trọng | TEST_REPORT | mọi phase | — | In Progress |
 | R45 | Quy tắc phong cách video (khớp lời–hình, không spoil, nhạc, phụ đề 1 chữ, không trùng cảnh) | QA/Editor | P1/P2 | QA content | Implemented một phần (1.0) |
 | R46 | Tài liệu quản lý cập nhật mỗi phiên | docs/ | mọi phase | — | In Progress |
+| R47 | Tách 4 cổng QA (tiền sản xuất / trước render / sau render / trước đăng), không vòng render↔QA | gates.mjs | P0A (2 cổng đầu) / P2 / P3 | T-P0A-01,04 | In Progress |
+| R48 | Phân loại issue: blocker không vượt, ngoại lệ sáng tạo có lý do, cảnh báo, quan sát; không override chung | gates.mjs, ui/project.js | P0A | T-P0A-03,07 | In Progress |
+| R49 | Đổi brief = revision mới, đánh giá lại phụ thuộc | gates.mjs (P0A), Project Engine (P0B) | P0A/P0B | T-P0A-06 | In Progress |
+| R50 | Nghiệm thu nội dung: mọi câu dữ kiện có bằng chứng, tham chiếu hợp lệ, không bịa, đủ nội dung bắt buộc | QA | P1A/P1B | content acceptance | Planned |
+| R51 | Chất lượng dựng 12 tiêu chí; cấm độn; báo Visual Coverage Gap | QA, Editor | P1B/P2 | rubric | Planned |
+| R52 | Test hiệu quả skill so với baseline không skill, nhiều mẫu, tập đánh giá tách | Training | P1B | skill A/B | Planned |
+| R53 | Gói skill: SOP, task instruction, tool contract, ví dụ tốt/xấu, schema, handoff, failure, eval dataset, version, năng lực chứng nhận | skills/ | P1B | — | Planned |
+| R54 | Trạng thái request ngoài gồm UNKNOWN_OUTCOME; đối soát, không retry mù | Job Queue | P0B | crash giữa gọi API | Planned |
+| R55 | Cost ledger: pending/ước tính/thực tế/unknown, ghi ngay khi gửi | gate.mjs + ledger | P0B | X3 | Planned |
+| R56 | Môi trường Dev tách Stable (config, DB, cache, log, fixture, export) | main.mjs, config.mjs | P0A (hồ sơ Dev) / P0B (đủ) | T-P0A-15 | In Progress |
+| R57 | Migration an toàn: backup, dry run trên bản sao, kiểm toàn vẹn, restore; không tự đánh dấu valid/approved | migrate | P0B | migration test | Planned |
+| R58 | 15 hợp đồng dữ liệu, ID bền, kiểm base revision, job trễ không ghi đè revision mới | Project Engine | P0B | contract tests | Planned |
+| R59 | Spike SQLite với Electron (đóng gói, transaction, backup, recovery, migration) + báo trade-off | spike | P0B | spike report | Planned |
+| R60 | Pilot 60–120 s trước mọi lần chạy dài trả phí, ngân sách duyệt cụ thể | — | P1A | pilot report | Planned |
+| R61 | Truy cập PC chỉ đọc, đúng phạm vi anh cho phép | quy trình | mọi phase | — | Planned |
+| R62 | 3D: test từng capability, không progress giả | Virtual Studio | P4 | 3D tests | Not Started |
+| R63 | Artifact dở không được dùng (ghi tạm, kiểm, đổi tên; kiểm file thành phẩm) | studio.mjs, voice.mjs | P0A | T-P0A-11 | In Progress |
+| R64 | Dự án nghiệm thu A–E dùng dữ liệu được phép | TEST_PLAN | P1A–P3 | A–E | Planned |
+| R65 | Giữ chuyên môn research, graphic design, SEO, copyright; rõ người làm + người kiểm độc lập | SKILL_REGISTRY | P1B | skill tests | Planned |
+| R66 | Footage cũ/dự án khác không lọt vào render; clip thiếu file không bị bỏ âm thầm | gates.mjs, edit.mjs | P0A | T-P0A-13 | In Progress |
+
+## Đối chiếu 9 tài liệu nguồn → ID (2026-12-13)
+- 2.0 Architecture & Development Requirements: R05–R09, R19, R20, R25, R26, R28, R29, R13.
+- Permanent Engineering Rules: R11, R40, R44, R46, CLAUDE.md, ENGINEERING-RULES.md.
+- Master Development Specification: R01–R04, R15–R31, R36–R43.
+- Independent Audit Findings: F01–F14 → R02, R04, R07, R08, R03, R18, R23, R32, R27, R05/R06, R09, R39, R44.
+- Employee Skill Training: R32, R33, R35, R53.
+- Skill Certification Program: R33, R34, R35, R52.
+- Independent QA & Acceptance: R28, R43, R44, R64, R10, R26, R62.
+- Master Execution Directive: thứ tự P0–P4, R46, trạng thái chuẩn.
+- Architecture Review & Conditional Approval: R47–R66, roadmap P0A–P4.
+Đã soát: không yêu cầu nào trong 9 tài liệu bị bỏ khi gộp; yêu cầu trùng được gộp vào cùng ID.

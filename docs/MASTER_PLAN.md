@@ -1,31 +1,31 @@
 # MASTER_PLAN — lộ trình Bin Studio 2.0 (chờ anh Bin duyệt)
-Nguyên tắc: không viết lại cả app; mỗi bước nhỏ, có test, hoàn tác được; phát hành lên main (bấm Cập nhật) chỉ khi anh OK từng phase. Phase 0 (audit) xong 2026-12-13.
+Nguyên tắc: không viết lại cả app; mỗi bước nhỏ, có test, hoàn tác được; phát hành lên main (bấm Cập nhật) chỉ khi anh OK từng phase. Phase 0 (audit) xong 2026-12-13. Anh duyệt có điều kiện 2026-12-13 10:09.
 
-## P0 — Nền tảng tin cậy (ước 6 bước, mỗi bước 1 PR)
-| Bước | Việc | Nghiệm thu |
-|---|---|---|
-| P0.1 | Test "đỏ" trước: fixture AI xấu (F01, F05, F06, F08, F11, F12, F14) + golden 1.0 | các test này FAIL trên 1.0 đúng như audit |
-| P0.2 | Project Engine: artifact store, ID bền, revision, sao lưu + chuyển dữ liệu 1.0, cách ly dự án | golden test chuyển 3 dự án: render giống bản cũ; test cách ly A/B không lây nội dung/cache/metadata |
-| P0.3 | Đồ thị phụ thuộc + trạng thái artifact; sửa → STALE + hủy duyệt đúng phần | sửa timeline sau Duyệt tổng → phải duyệt lại; sửa kịch bản chương 2 → chỉ chương 2 STALE |
-| P0.4 | Cổng: độ dài cứng (ngoại lệ phải anh duyệt có lý do), Coverage Report + lỗ source, render cần duyệt + QA kỹ thuật cơ bản | kịch bản 2:45 với brief 10–15 → Needs Revision; anh cố ý đặt 2:45 → qua; render khi chưa duyệt → bị chặn |
-| P0.5 | Cache an toàn: khóa theo vân tay nguồn + engine ver, tmp+rename, kẹp biên nguồn | thay file nguồn → cache miss; crash giữa part → không dùng file dở; F05 hết |
-| P0.6 | Job Queue bền: checkpoint từng lượt AI, log chi phí ghi đĩa ngay, tiếp tục sau crash | kill app giữa đọc source → mở lại tiếp đúng lô còn lại, không trả tiền lại lô đã xong |
-| P0.7 | Chạy thật Dự án A trên PC (cần anh duyệt ngân sách) | video đúng brief, Coverage Report, rubric anh chấm, báo cáo test |
+## Lộ trình đã điều chỉnh theo review của anh (2026-12-13 10:09)
+Mỗi phase: test tái hiện lỗi viết trước, anh nghiệm thu xong mới sang phase sau, chỉ lên main sau khi anh nghiệm thu.
 
-## P1 — Trí tuệ sản xuất
-Footage Intelligence (proxy, cảnh, lấy mẫu thích ứng, chồng lấn, Source Map quan sát/suy luận, bỏ stage lắp PC), Skill Runtime Adapter + 8 vai bản khung, Creative Brief 5 chế độ, kịch bản bám Source Map có khung bằng chứng, giọng gắn beat_id + đo tốc độ đọc thật, storyboard/animatic, quy tắc dựng.
-Nghiệm thu: visual grounding 20 câu ngẫu nhiên khớp hình ≥ 90% (anh xác nhận); TaskLog cho thấy skill được nạp và output được dùng.
+### P0A — Ổn định khẩn cấp (ĐƯỢC DUYỆT, đang làm). Chi tiết: `P0A_PLAN.md`
+F01 cổng độ dài · F02 render vượt duyệt/QA · F04 cache không an toàn · F05 biên nguồn · F06 lỗ source · F11 duyệt cũ còn hiệu lực · X8 lẫn footage cũ/dự án khác. Giữ module đang chạy, không viết lại pipeline.
+Nghiệm thu: kịch bản 2:45 không duyệt được khi brief 10–15; thiếu dữ liệu bắt buộc không qua cổng; timeline không vượt thời lượng nguồn; thay file nguồn cùng đường dẫn thì cache liên quan mất hiệu lực; artifact dở không được dùng; không dùng nhầm footage dự án khác; test cũ vẫn đạt.
 
-## P2 — Chất lượng sản xuất
-Render từng phần (phụ đề/logo theo part, audio remux), âm thanh (giữ âm gốc, loudnorm, nhạc có chủ đích), QA 3 tầng + video fixture lỗi cài sẵn, Review & Feedback theo beat, export.
-Nghiệm thu: 6 thay đổi của anh (sửa phụ đề, thay footage 1 beat, đổi nhạc, sửa 1 đoạn giọng, thêm thời lượng 1 beat, đổi thumbnail) chỉ chạy đúng phần, có hash + log + thời gian + chi phí; QA bắt ≥ 9/10 lỗi cài sẵn.
+### P0B — Hạ tầng lõi (chờ nghiệm thu P0A)
+Spike SQLite trước (Electron 45 + better-sqlite3 hoặc node:sqlite, đóng gói Windows, transaction, backup, recovery, migration) và báo trade-off thật. Sau đó: Project Engine, revision graph, dependency graph, artifact store, job queue bền (có UNKNOWN_OUTCOME), cost ledger, cách ly dự án, migration (sao lưu, dry run trên bản sao, kiểm toàn vẹn, test restore), hợp đồng dữ liệu (ARCHITECTURE §D), skill registry schema, Studio Event Bus, môi trường Dev tách hẳn Stable.
+Nghiệm thu: sửa 1 artifact chỉ invalidate đúng phụ thuộc; duyệt gắn revision; undo/rollback; tắt app giữa job không mất artifact đã commit; test cách ly; migration có backup + dry run + kiểm toàn vẹn + restore; Stable không bị Dev ảnh hưởng.
 
-## P3 — Mở rộng studio
-Nhiều dự án đầy đủ, thư viện template, Training Center + chứng nhận + dashboard từ dữ liệu thật, B-roll AI qua interface, YouTube (private trước, OAuth mã hóa, chống trùng, resumable).
-Nghiệm thu: upload private thử thành công trên kênh thử anh cho phép; dự án B và C đạt rubric.
+### P1A — Vòng sản xuất thật tối thiểu (cần anh duyệt ngân sách cụ thể)
+Footage thật → phân tích source → Creative Brief → kịch bản → ElevenLabs → căn lời → storyboard → animatic → render → QA → review → sửa một phần → export. Pilot 60–120 giây (phạm vi thử, không phải giới hạn app). Đo chất lượng, thời gian, số lượt AI, credit, cache reuse. Chưa tăng độ dài khi vòng tối thiểu chưa đạt.
 
-## P4 — Văn phòng ảo
-3D (và 2D) đọc trạng thái thật, 8 nhân viên, bảng trắng, phòng chiếu, phòng đào tạo; tắt 3D không ảnh hưởng pipeline.
+### P1B — Trí tuệ biên tập + đào tạo nền 8 nhân viên
+Source Map, lấy mẫu thích ứng, Content Inventory, Source Coverage, Content Coverage, Creative Brief, Editorial Playbooks, kịch bản bám hình, timing giọng, storyboard/animatic, skill routing, 8 skill nền. Mỗi nhân viên qua bài kiểm tra cơ bản trước khi nhận task không giám sát. Test hiệu quả skill so với baseline không skill (TEST_PLAN §Skill).
+
+### P2 — Sản xuất chuyên nghiệp
+Timeline chuyên nghiệp, tách layer, render từng phần, âm gốc, giọng/nhạc/SFX, chuẩn hóa âm lượng, phụ đề, hiệu ứng, QA độc lập, review theo câu/beat, export. Benchmark trên footage dài của anh với brief cụ thể, so với output 1.0.
+
+### P3 — Mở rộng studio
+Nhiều dự án, template có version, đào tạo nâng cao, chứng nhận, B-roll AI, YouTube Publishing Hub (private; quyền kênh cấp riêng). Mỗi tính năng có acceptance test riêng.
+
+### P4 — Văn phòng ảo
+3D dùng event schema + trạng thái backend của các phase trước; test từng capability (QA_STANDARDS §3D).
 
 ## Chứng minh chất lượng thật tốt hơn
-1. Chạy cùng footage 30 phút của anh trên 1.0 (baseline) và sau P0, P1, P2; anh chấm rubric 100 điểm mù (không biết bản nào). 2. Coverage Report + visual grounding có khung bằng chứng. 3. Log render từng phần chứng minh sửa nhỏ không chạy lại hết. 4. Critical = 0. Chỉ "Accepted" khi anh nghiệm thu.
+1. Pilot 60–120 s ở P1A, rồi benchmark footage dài ở P2 so với 1.0; anh chấm rubric 100 điểm mù (không biết bản nào). 2. Nghiệm thu nội dung theo QA_STANDARDS §Nội dung: mọi câu dữ kiện có bằng chứng, mọi tham chiếu source hợp lệ, không bịa, không thiếu Must Keep, không vượt biên nguồn; báo số mẫu đã kiểm, giới hạn và đoạn chưa chắc chắn (không dùng 20 câu ngẫu nhiên làm chuẩn duy nhất). 3. Log render từng phần chứng minh sửa nhỏ không chạy lại hết. 4. Critical = 0. Chỉ "Accepted" khi anh nghiệm thu.
