@@ -207,9 +207,12 @@ await rail(11);
 await shot('duyet-tong');
 const bad = v.checks.filter((c) => !c.ok);
 check(!bad.some((c) => /độ dài|khớp/i.test(c.label)), 'kiểm tra độ dài, hình khớp lời: ' + v.checks.map((c) => `${c.ok ? '✓' : '!'} ${c.label} ${c.detail}`).join(' | '));
+check(!bad.some((c) => c.kind === 'blocker'), 'không có lỗi chặn ở Duyệt tổng');
 await w.click('#revOk');
-if (bad.length) {
+// P0A: chỉ ngoại lệ sáng tạo mới hỏi lý do; cảnh báo (chưa có nhạc/logo) không còn hộp "Vẫn duyệt".
+if (bad.some((c) => c.kind === 'exception')) {
   await w.waitForSelector('#confirm:not(.hidden)');
+  for (const t of await w.$$('#confirm .cf-body [data-why]')) await t.fill('e2e: ngoại lệ thử');
   await w.click('#confirm .cf-ok');
 }
 await w.waitForTimeout(500);

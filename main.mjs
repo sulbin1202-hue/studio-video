@@ -260,6 +260,7 @@ on('nguon:info', (a) => studio.setInfo(a));
 on('nguon:confirm', (a) => studio.confirmSource(a));
 on('doc:prepare', (a) => studio.prepare(a));
 on('doc:skip', (a) => studio.skipRead(a));
+on('gap:accept', (a) => studio.gapAccept(a));
 on('order:set', (a) => studio.orderSet(a));
 on('order:auto', (a) => studio.orderAuto(a));
 on('order:confirm', (a) => studio.orderConfirm(a));

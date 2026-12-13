@@ -49,6 +49,21 @@
     return v;
   };
   const C = () => [cur.channelId, cur.id];
+  const KIND_LABEL = {blocker: 'phải sửa', exception: 'ngoại lệ, cần lý do', warning: 'nhắc'};
+  // Hỏi lý do cho từng ngoại lệ. Trả {code: lý do} hoặc null nếu anh hủy / bỏ trống.
+  async function reasonBox(title, items) {
+    const html = `<p>Các mục dưới đây là ngoại lệ sáng tạo. Anh chỉ duyệt được khi ghi lý do cho từng mục (lý do được lưu vào nhật ký dự án).</p>${items
+      .map((x) => `<p><b>${esc(x.label)}</b>${x.detail ? `<br><span class="muted small">${esc(x.detail)}</span>` : ''}</p><textarea rows="2" data-why="${esc(x.code)}"></textarea>`)
+      .join('')}`;
+    if (!(await E().confirmBox({title, html, ok: 'Duyệt kèm lý do'}))) return null;
+    const out = {};
+    for (const t of document.querySelectorAll('#confirm .cf-body [data-why]')) out[t.dataset.why] = t.value.trim();
+    if (items.some((x) => !out[x.code])) {
+      alert('Anh cần ghi lý do cho mọi mục.');
+      return null;
+    }
+    return out;
+  }
 
   // Bước nào anh mở được: đã tới, và các bước sau kịch bản cần kịch bản đã duyệt.
   function reachable(p, n) {
@@ -158,6 +173,7 @@
         if (!(p.chosen >= 0)) return todo('Chưa chọn hướng. Quay lại bước 5 chọn một hướng.', '');
         if (!p.script) return todo('Sửa tên, hook, dàn ý trong khung nếu muốn (không tốn AI), rồi bấm “Viết lời và chọn hình”.', '#scriptRun');
         if (!p.approvedAt) return todo('Đọc kịch bản trên giấy, sửa lời trực tiếp hoặc nhờ AI sửa. Ưng rồi bấm “Duyệt kịch bản” ở cuối trang.', '#approveBtn');
+        if (v.approval?.script !== 'valid') return todo('Kịch bản hoặc độ dài đã đổi sau khi duyệt (hoặc duyệt từ bản cũ). Anh đọc lại rồi bấm “Duyệt kịch bản” lần nữa.', '#approveBtn');
         return done('Kịch bản đã duyệt. Bước tiếp: cắt đoạn.', 7);
       case 7:
         if (!p.tl) return todo('Xem từng đoạn, chỉnh điểm vào/ra nếu cần (không bắt buộc), rồi bấm “Ghép thành timeline” ở cuối trang.', '#cutOk');
@@ -180,6 +196,7 @@
       case 11: {
         const bad = v.checks.filter((c) => !c.ok).length;
         if (!p.reviewAt) return todo(`${bad ? `Có ${bad} mục cần xem (dấu !). ` : 'Mọi mục kiểm tra đều ổn. '}Xem thử cả video ở trên, rồi bấm “Duyệt sub + giọng + ý tưởng + kịch bản”.`, '#revOk');
+        if (v.approval?.review !== 'valid') return todo('Dự án đã sửa sau Duyệt tổng (sub, timeline, giọng, nhạc hoặc độ dài). Xem lại rồi bấm Duyệt lần nữa.', '#revOk');
         return done('Đã duyệt tổng. Bước tiếp: render.', 12);
       }
       case 12:
@@ -333,6 +350,9 @@
         .map((c) => `<tr><td>${esc(c.name)}</td><td>${c.dur ? fmt(c.dur) : '-'}</td><td>${cell(c)}</td><td>${c.doan?.length || '-'}</td></tr>`)
         .join('') || '<tr><td colspan="4" class="muted">Không có clip mới (chỉ dùng kho cũ).</td></tr>'}</table>
       ${p.read?.story ? `<div class="box sub"><b>Trình tự Phòng Hình ảnh đọc được</b><p>${esc(p.read.story)}</p></div>` : ''}
+      ${v.coverage?.gaps?.length ? `<div class="box sub budget ${v.gapAccepted ? 'vua' : 'thieu-hinh'}"><b>Độ phủ source: còn ${v.coverage.gaps.length} khoảng chưa đọc (${fmt(v.coverage.gapSec)} / ${fmt(v.coverage.total)})</b>
+        <ul>${v.coverage.gaps.slice(0, 12).map((g) => `<li>${esc(g.name)}: giây ${Math.round(g.from)}–${Math.round(g.to)}</li>`).join('')}</ul>
+        ${v.gapAccepted ? `<p class="ok-line">Anh đã chấp nhận: ${esc(p.read.gapAck.reason)}</p>` : `<p class="muted small">Footage ở các khoảng này vẫn giữ (đánh dấu “chưa đọc được”). Trước khi viết kịch bản, anh bấm “Đọc lại bằng AI”, hoặc ghi lý do chấp nhận bỏ qua.</p><textarea id="gapWhy" rows="2" placeholder="Lý do chấp nhận (vd: đoạn này chỉ là chờ cài driver)"></textarea><button class="ghost" id="gapOk" ${dis()}>Chấp nhận khoảng trống</button>`}</div>` : ''}
       ${p.read ? `<div class="box sub budget ${v.budget.status}"><b>Ngân sách thời lượng</b><p>${esc(v.budget.text)}</p>${v.budget.choices.length ? `<ul>${v.budget.choices.map((c) => `<li>${esc(c.label)}</li>`).join('')}</ul><p class="muted small">Anh chọn cách xử lý: thêm clip ở bước 2, hoặc sửa độ dài ở thanh trên cùng. App không tự đổi.</p>` : ''}</div>` : ''}
       ${raw.length && ready ? `<p class="ok-line">Đã đo và trích ảnh xong ${st.ok} clip${st.fail ? `, ${st.fail} clip không trích được` : ''}.</p>` : ''}
       <div class="row">${raw.length && !ready ? `<button class="primary" id="docPrep" ${dis()}>Đo và trích ảnh (máy làm, miễn phí)</button>` : ''}
@@ -411,7 +431,7 @@
         <div class="thumbplan">${v.segs[sc.thumb.photo]?.thumb ? `<img alt="" src="${esc(v.segs[sc.thumb.photo].thumb)}">` : '<div class="noimg">chưa chọn ảnh</div>'}<div>${sc.thumb.lines.map((l) => `<div class="tl">${esc(l)}</div>`).join('')}</div></div>
         <details><summary>Mô tả và tag</summary><p class="small">${esc(sc.description).replace(/\n/g, '<br>')}</p><p class="small muted">${sc.tags.map(esc).join(', ')} ${sc.hashtags.map(esc).join(' ')}</p></details></div>
       <div class="box sub"><b>Nhờ AI sửa lời</b><textarea id="reviseText" rows="2" placeholder="Ví dụ: hook vui hơn, cảnh 4 ngắn lại..."></textarea><div class="row"><button class="ghost" id="reviseBtn" ${dis()}>Gửi yêu cầu sửa (xem ước tính)</button></div></div>
-      <div class="next">${p.approvedAt ? '<span class="ok-line">Đã duyệt trên giấy.</span>' : ''}<button class="primary big" id="approveBtn" ${p.approvedAt || busy() ? 'disabled' : ''}>Duyệt kịch bản →</button></div>`;
+      <div class="next">${p.approvedAt && v.approval?.script === 'valid' ? '<span class="ok-line">Đã duyệt trên giấy.</span>' : p.approvedAt ? '<span class="warn">Duyệt cũ hết hiệu lực: kịch bản hoặc độ dài đã đổi.</span>' : ''}<button class="primary big" id="approveBtn" ${(p.approvedAt && v.approval?.script === 'valid') || busy() ? 'disabled' : ''}>Duyệt kịch bản →</button></div>`;
   }
 
   // ---- 7. Cắt đoạn ----
@@ -502,9 +522,9 @@
     const p = v.project;
     const o = p.options[p.chosen] || {};
     return `<div id="pv"></div>
-      <ul class="checks">${v.checks.map((c) => `<li class="${c.ok ? 'ok' : 'bad'}"><span class="ic">${c.ok ? '✓' : '!'}</span><span class="lb">${esc(c.label)}</span><span class="dt">${esc(c.detail)}</span></li>`).join('')}</ul>
+      <ul class="checks">${v.checks.map((c) => `<li class="${c.ok ? 'ok' : 'bad'}"><span class="ic">${c.ok ? '✓' : '!'}</span><span class="lb">${esc(c.label)}${!c.ok ? ` <span class="muted small">(${KIND_LABEL[c.kind] || ''})</span>` : ''}</span><span class="dt">${esc(c.detail)}</span></li>`).join('')}</ul>
       <div class="box sub"><b>Ý tưởng</b><p>${esc(o.title)}: ${esc(o.hook)}</p><p class="muted small">${esc(o.message || '')}</p></div>
-      <div class="next">${p.reviewAt ? '<span class="ok-line">Đã duyệt tổng.</span>' : ''}<button class="primary big" id="revOk" ${dis()}>Duyệt sub + giọng + ý tưởng + kịch bản →</button></div>`;
+      <div class="next">${p.reviewAt && v.approval?.review === 'valid' ? '<span class="ok-line">Đã duyệt tổng.</span>' : p.reviewAt ? '<span class="warn">Duyệt tổng cũ hết hiệu lực: dự án đã sửa sau khi duyệt.</span>' : ''}<button class="primary big" id="revOk" ${dis()}>Duyệt sub + giọng + ý tưởng + kịch bản →</button></div>`;
   }
 
   // ---- 12. Render ----
@@ -569,6 +589,11 @@
       $('#docPrep')?.addEventListener('click', () => window.bs.docPrepare(...C()));
       $('#docRun')?.addEventListener('click', () => runAi('doc'));
       $('#docSkip')?.addEventListener('click', () => call(window.bs.docSkip(...C())));
+      $('#gapOk')?.addEventListener('click', () => {
+        const why = $('#gapWhy')?.value.trim();
+        if (!why) return alert('Anh ghi lý do chấp nhận trước.');
+        call(window.bs.gapAccept(...C(), why));
+      });
     }
     if (n === 4) wireOrder(v);
     if (n === 5) {
@@ -609,10 +634,19 @@
     }
     if (n === 11) {
       mountPreview(v);
+      // Không còn nút "Vẫn duyệt" chung: lỗi chặn phải sửa; ngoại lệ sáng tạo cần anh ghi lý do; cảnh báo chỉ nhắc.
       $('#revOk')?.addEventListener('click', async () => {
-        const bad = v.checks.filter((c) => !c.ok);
-        if (bad.length && !(await E().confirmBox({title: 'Còn mục chưa đạt', html: `<ul>${bad.map((c) => `<li>${esc(c.label)}: ${esc(c.detail)}</li>`).join('')}</ul><p>Anh vẫn duyệt?</p>`, ok: 'Vẫn duyệt'}))) return;
-        await call(window.bs.reviewApprove(...C()));
+        let r = await window.bs.reviewApprove(...C(), {});
+        if (r && !r.ok && r.needException?.length && !r.blockers?.length) {
+          const why = await reasonBox('Duyệt tổng có ngoại lệ', r.needException);
+          if (!why) return P.reload();
+          r = await window.bs.reviewApprove(...C(), why);
+        }
+        if (r && !r.ok) {
+          alert(r.error);
+          return P.reload();
+        }
+        if (r?.project) cur.view = r;
         cur.sel = 12;
         render();
       });
@@ -756,7 +790,12 @@
       saveScript(sc);
     }));
     $('#approveBtn')?.addEventListener('click', async () => {
-      const r = await window.bs.projectApprove(...C());
+      let r = await window.bs.projectApprove(...C(), {});
+      if (!r.ok && r.needException?.length) {
+        const why = await reasonBox('Kịch bản có ngoại lệ', r.needException);
+        if (!why) return;
+        r = await window.bs.projectApprove(...C(), why);
+      }
       if (!r.ok) return alert(r.error);
       cur.sel = 7;
       P.reload();
