@@ -260,7 +260,12 @@ test('mẫu: đi hết luồng A-Z (lấy lời → tách khung → chọn → k
   assert.ok(!p.scriptWarnings.some((w) => /trùng lời video mẫu/.test(w)));
 
   saveProject(data, p);
-  const r = approveScript(ctx, getProject(data, 'kenh-thu', p.id), {now: 5});
+  // P0A (F01): kịch bản ngắn hơn khoảng 3–5 phút anh đặt không duyệt thẳng được nữa; cần anh ghi lý do ngoại lệ.
+  const saved = getProject(data, 'kenh-thu', p.id);
+  const no = approveScript(ctx, saved, {now: 5});
+  assert.equal(no.ok, false);
+  assert.ok(no.needException.some((x) => x.code === 'length'));
+  const r = approveScript(ctx, saved, {now: 5, exceptions: {length: 'Làm lại video mẫu ngắn'}});
   assert.equal(r.ok, true);
   assert.equal(r.project.step, 7);
   assert.equal(r.project.script.scenes.length, 4);

@@ -77,8 +77,9 @@ export function fitClips(clips, beats) {
     if (k <= 1) return {...c, out: r2(c.in + (c.out - c.in) * k)};
     const wantLen = clipLen(c) * k;
     const others = clips.filter((o) => o !== c && srcOf(o) === srcOf(c) && o.in >= c.in).map((o) => o.in);
-    const cap = others.length ? Math.min(...others) : Infinity;
-    const out = Math.min(c.in + wantLen * sp, Math.max(c.out, cap));
+    // Không bao giờ kéo quá cuối file nguồn (c.max = thời lượng nguồn, nếu biết).
+    const cap = Math.min(others.length ? Math.min(...others) : Infinity, c.max > 0 ? c.max : Infinity);
+    const out = Math.min(c.in + wantLen * sp, Math.max(Math.min(c.out, c.max > 0 ? c.max : Infinity), cap));
     const got = (out - c.in) / sp;
     if (got >= wantLen - 0.01) return {...c, out: r2(out)};
     // Chạy chậm lại cho đủ (giữ nguyên khúc hình).
@@ -95,7 +96,8 @@ export function buildTimeline(script, segIndex, {voice = null, music = '', now =
       const seg = segIndex.get(f.id);
       if (!seg) return;
       const c = cutOf(f, seg);
-      clips.push({uid: uid(), seg: f.id, src: seg.clip, in: c.in, out: c.out, speed: b.speed, beat: i});
+      const max = seg.srcDur > 0 ? seg.srcDur : 0;
+      clips.push({uid: uid(), seg: f.id, src: seg.clip, in: max ? Math.min(c.in, r2(max - MIN_CLIP)) : c.in, out: max ? Math.min(c.out, max) : c.out, speed: b.speed, beat: i, ...(max ? {max} : {})});
     }),
   );
   const tl = {beats, clips: fitClips(clips, beats), subs: [], music: {file: music, vol: 0.35}, builtAt: now};
@@ -116,9 +118,10 @@ export function trimClip(tl, id, {in: a, out: b}) {
     ...tl,
     clips: tl.clips.map((c) => {
       if (c.uid !== id) return c;
-      const x = Number.isFinite(a) ? Math.max(0, a) : c.in;
-      const y = Number.isFinite(b) ? b : c.out;
-      return {...c, in: r2(Math.min(x, y - MIN_CLIP)), out: r2(Math.max(y, x + MIN_CLIP))};
+      const hi = c.max > 0 ? c.max : Infinity;
+      const x = Math.min(Number.isFinite(a) ? Math.max(0, a) : c.in, hi - MIN_CLIP);
+      const y = Math.min(Number.isFinite(b) ? b : c.out, hi);
+      return {...c, in: r2(Math.max(0, Math.min(x, y - MIN_CLIP))), out: r2(Math.min(hi, Math.max(y, x + MIN_CLIP)))};
     }),
   };
 }
@@ -142,7 +145,7 @@ export const setMusic = (tl, music) => ({...tl, music: {file: String(music?.file
 
 // Thêm một đoạn vào cuối câu (hoặc vị trí chỉ định).
 export function insertClip(tl, seg, {beat = 0, at = -1, sec = 3} = {}) {
-  const c = {uid: uid(), seg: seg.id, src: seg.clip, in: seg.from, out: r2(seg.from + Math.min(sec, seg.dur || sec)), speed: 1, beat};
+  const c = {uid: uid(), seg: seg.id, src: seg.clip, in: seg.from, out: r2(seg.from + Math.min(sec, seg.dur || sec)), speed: 1, beat, ...(seg.srcDur > 0 ? {max: seg.srcDur} : {})};
   const clips = [...tl.clips];
   clips.splice(at < 0 ? clips.length : at, 0, c);
   return {...tl, clips};
@@ -201,24 +204,25 @@ export function editSub(tl, k, {t, s, e}) {
 // ---- Bước 11: kiểm luật trước khi render ----
 export function reviewChecks(tl, {segIndex, voice, script, logo = '', project = {}}) {
   const items = [];
-  const add = (ok, label, detail = '') => items.push({ok, label, detail});
+  // kind: blocker (không vượt được) | exception (anh duyệt được kèm lý do) | warning (chỉ nhắc). Xem core/gates.mjs.
+  const add = (ok, label, detail = '', code = '', kind = 'blocker') => items.push({ok, label, detail, code, kind});
   const vt = videoTotal(tl);
   const at = audioTotal(tl);
   const n = beatsOf(script).length;
   const voiced = (voice?.beats || []).filter((v, i) => v?.file && v.say === beatsOf(script)[i]?.say).length;
-  add(voiced === n && n > 0, 'Giọng đọc đủ mọi câu', `${voiced}/${n} câu có giọng`);
-  add(Math.abs(vt - at) < 0.6, 'Hình khớp độ dài lời', `hình ${vt}s, lời ${at}s`);
+  add(voiced === n && n > 0, 'Giọng đọc đủ mọi câu', `${voiced}/${n} câu có giọng`, 'voice-missing', 'blocker');
+  add(Math.abs(vt - at) < 0.6, 'Hình khớp độ dài lời', `hình ${vt}s, lời ${at}s`, 'av-mismatch', 'blocker');
   const empty = tl.beats.filter((b) => !tl.clips.some((c) => c.beat === b.i));
-  add(!empty.length, 'Câu nào cũng có hình (hình khớp lời)', empty.length ? 'Thiếu hình ở câu ' + empty.map((b) => b.i + 1).join(', ') : '');
+  add(!empty.length, 'Câu nào cũng có hình (hình khớp lời)', empty.length ? 'Thiếu hình ở câu ' + empty.map((b) => b.i + 1).join(', ') : '', 'beat-no-footage', 'blocker');
   const pl = placed(tl);
   const early = pl.filter((c) => segIndex.get(c.seg)?.result && c.start < at * 0.5);
-  add(!early.length, 'Không lộ kết quả trước (không spoil)', early.length ? `${early.length} đoạn kết quả nằm ở nửa đầu video` : '');
+  add(!early.length, 'Không lộ kết quả trước (không spoil)', early.length ? `${early.length} đoạn kết quả nằm ở nửa đầu video` : '', 'spoiler', 'exception');
   const multi = tl.subs.filter((s) => /\s/.test(s.t.trim()));
-  add(!multi.length && tl.subs.length > 0, 'Sub từng chữ', multi.length ? `${multi.length} sub có nhiều chữ` : `${tl.subs.length} chữ`);
-  add(!!tl.music?.file, 'Có nhạc nền (beat mạnh)', tl.music?.file ? tl.music.file.split(/[\\/]/).pop() : 'chưa chọn nhạc');
-  add(!!logo, 'Có logo ở hook', logo ? '' : 'chưa có file logo');
+  add(!multi.length && tl.subs.length > 0, 'Sub từng chữ', multi.length ? `${multi.length} sub có nhiều chữ` : `${tl.subs.length} chữ`, 'sub-style', 'exception');
+  add(!!tl.music?.file, 'Có nhạc nền (beat mạnh)', tl.music?.file ? tl.music.file.split(/[\\/]/).pop() : 'chưa chọn nhạc', 'no-music', 'warning');
+  add(!!logo, 'Có logo ở hook', logo ? '' : 'chưa có file logo', 'no-logo', 'warning');
   const lv = lengthVerdict(project, Math.max(at, vt));
-  add(lv.ok, `Đúng độ dài anh đặt (${lengthOf(project).label})`, lv.text);
+  add(lv.ok, `Đúng độ dài anh đặt (${lengthOf(project).label})`, lv.text, 'length', 'exception');
   // Lặp hình: hai clip lấy chồng lên cùng một khúc của cùng một clip gốc (tách clip thì không chồng nên không tính).
   const bySeg = new Map();
   for (const c of pl) {
@@ -230,7 +234,7 @@ export function reviewChecks(tl, {segIndex, voice, script, logo = '', project = 
     const xs = [...list].sort((a, b) => a.in - b.in);
     for (let k = 1; k < xs.length; k++) if (xs[k].in < xs[k - 1].out - 0.2) twice++;
   }
-  add(!twice, 'Không lặp đoạn hình', twice ? `${twice} chỗ dùng lại cùng một khúc hình` : '');
+  add(!twice, 'Không lặp đoạn hình', twice ? `${twice} chỗ dùng lại cùng một khúc hình` : '', 'repeat', 'exception');
   return items;
 }
 
@@ -326,18 +330,24 @@ export function renderPlan(tl, {fileOf, voiceFiles = [], logo = '', out = 'video
 // Bản mới: (1) mỗi clip render riêng ra một file nhỏ cùng khung hình, (2) nối các file bằng concat (không nén lại),
 // (3) một lượt cuối đốt sub, logo và trộn giọng + nhạc. Clip không đổi thì giữ file cũ, render lại nhanh hơn.
 
-const partKey = (x) => crypto.createHash('sha1').update(JSON.stringify(x)).digest('hex').slice(0, 12);
+// Khóa đoạn render: điểm cắt + khung + DẤU VÂN TAY file nguồn (đổi nội dung cùng đường dẫn là khóa khác) + phiên bản engine.
+export const RENDER_ENGINE = 2;
+const partKey = (x) => crypto.createHash('sha1').update(JSON.stringify({...x, eng: RENDER_ENGINE})).digest('hex').slice(0, 12);
+// File tạm khi đang ghi: chỉ đổi sang tên thật khi ffmpeg xong VÀ file kiểm đạt (máy tắt giữa chừng thì không dùng lại file dở).
+export const tmpName = (f) => f.replace(/\.mp4$/, '.dang.mp4');
 
-export function renderJobs(tl, {fileOf, voiceFiles = [], logo = '', out = 'video.mp4', w = 1920, h = 1080, fps = 30, fontsdir = '', crf = 20}) {
+export function renderJobs(tl, {fileOf, fpOf = () => '', voiceFiles = [], logo = '', out = 'video.mp4', w = 1920, h = 1080, fps = 30, fontsdir = '', crf = 20}) {
   const total = Math.max(videoTotal(tl), audioTotal(tl));
   const parts = [];
+  // Clip không tìm được file thì báo lỗi, KHÔNG âm thầm bỏ (bỏ là video ngắn đi và lệch lời mà không ai biết).
+  const lost = tl.clips.filter((c) => !fileOf(c.seg)).map((c) => c.seg);
+  if (lost.length) return {ok: false, error: `Không tìm thấy file footage của ${lost.length} clip: ${[...new Set(lost)].slice(0, 5).join(', ')}.`};
   for (const c of tl.clips) {
     const src = fileOf(c.seg);
-    if (!src) continue;
     const len = r2(clipLen(c));
     if (len < 0.05) continue;
     const sp = c.speed || 1;
-    const file = `doan-${partKey({src, a: c.in, b: c.out, sp, w, h, fps, crf})}.mp4`;
+    const file = `doan-${partKey({src, fp: fpOf(src), a: c.in, b: c.out, sp, w, h, fps, crf})}.mp4`;
     const vf =
       `[0:v]setpts=(PTS-STARTPTS)/${sp},fps=${fps},split=2[a][b];` +
       `[a]scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h},boxblur=20:2[g];` +
@@ -346,12 +356,12 @@ export function renderJobs(tl, {fileOf, voiceFiles = [], logo = '', out = 'video
     parts.push({
       file,
       len,
-      args: ['-hide_banner', '-loglevel', 'error', '-y', '-ss', String(r2(c.in)), '-t', String(r2(c.out - c.in + 0.5)), '-i', src, '-filter_complex', vf, '-map', '[v]', '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', String(crf), '-r', String(fps), '-video_track_timescale', '90000', file],
+      args: ['-hide_banner', '-loglevel', 'error', '-y', '-ss', String(r2(c.in)), '-t', String(r2(c.out - c.in + 0.5)), '-i', src, '-filter_complex', vf, '-map', '[v]', '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', String(crf), '-r', String(fps), '-video_track_timescale', '90000', tmpName(file)],
     });
   }
   if (!parts.length) return {ok: false, error: 'Timeline chưa có clip nào dùng được.'};
   const list = parts.map((p) => `file '${p.file}'`).join('\n') + '\n';
-  const concat = {file: 'hinh-noi.mp4', args: ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', 'danh-sach.txt', '-c', 'copy', 'hinh-noi.mp4']};
+  const concat = {file: 'hinh-noi.mp4', tmp: 'hinh-noi.dang.mp4', args: ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', 'danh-sach.txt', '-c', 'copy', 'hinh-noi.dang.mp4']};
 
   const args = ['-hide_banner', '-y', '-progress', 'pipe:1', '-nostats', '-i', 'hinh-noi.mp4'];
   const f = [];

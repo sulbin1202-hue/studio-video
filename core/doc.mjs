@@ -97,6 +97,28 @@ export const READ_SCHEMA = {
 // từng phần và không bỏ sót. Không giới hạn số đoạn (bản cũ chỉ giữ 80 đoạn mỗi clip nên clip 30 phút bị cụt).
 export const READ_BATCH = 10;
 const MAX_DOAN = 2000;
+// Khoảng không có đoạn nào sau khi đọc, dài từ GAP_SEC trở lên, là "lỗ source": giữ lại thành đoạn "chưa đọc" (không để
+// footage biến mất) và báo cáo độ phủ. Viết kịch bản bị chặn tới khi anh đọc lại hoặc ghi lý do chấp nhận (core/gates.mjs).
+export const GAP_SEC = 8;
+const GAP_CHUNK = 30;
+function gapsOf(doan, dur) {
+  const gaps = [];
+  let t = 0;
+  for (const d of doan) {
+    if (d.from - t >= GAP_SEC) gaps.push({from: Math.round(t * 10) / 10, to: Math.round(d.from * 10) / 10});
+    t = Math.max(t, d.to);
+  }
+  if (dur > 0 && dur - t >= GAP_SEC) gaps.push({from: Math.round(t * 10) / 10, to: Math.round(dur * 10) / 10});
+  return gaps;
+}
+function unreadDoan(g) {
+  const out = [];
+  for (let a = g.from; a < g.to - 0.5; a += GAP_CHUNK) {
+    const b = Math.min(g.to, a + GAP_CHUNK);
+    out.push({from: Math.round(a * 10) / 10, to: Math.round(b * 10) / 10, mota: `(chưa đọc được) giây ${Math.round(a)}–${Math.round(b)}`, stage: 'khac', q: 'B', result: false, unread: true});
+  }
+  return out;
+}
 
 function readUnits(ctx, p, projDir) {
   const files = nguonOf(p).clips.filter((c) => c.kind === 'file' && c.dur > 0);
@@ -192,8 +214,16 @@ export function applyRead(p, results, {now = Date.now()} = {}) {
   const n = nguonOf(p);
   const doanBy = new Map();
   for (const st of list) for (const c of st?.clips || []) doanBy.set(c.key, [...(doanBy.get(c.key) || []), ...(c.doan || [])]);
+  const gaps = [];
+  let total = 0;
   const clips = n.clips.map((c) => {
-    if (c.kind !== 'file' || !doanBy.has(c.key)) return c;
+    if (c.kind === 'file' && c.dur > 0) total += c.dur;
+    if (c.kind === 'file' && !doanBy.has(c.key)) {
+      // Clip có trong dự án mà lượt đọc không trả đoạn nào: cả clip là lỗ (trừ khi đã đọc từ trước).
+      if (c.dur > 0 && !c.doan?.length) gaps.push({key: c.key, name: c.name || c.key, from: 0, to: c.dur});
+      return c;
+    }
+    if (c.kind !== 'file') return c;
     const raw = doanBy
       .get(c.key)
       .map((d) => ({from: Math.max(0, Number(d.from) || 0), to: Math.min(c.dur || 1e9, Number(d.to) || 0), mota: String(d.mota || '').slice(0, 300), stage: STAGE_IDS.includes(d.stage) ? d.stage : 'khac', q: ['A', 'B', 'C'].includes(d.q) ? d.q : 'B', result: !!d.result}))
@@ -206,15 +236,32 @@ export function applyRead(p, results, {now = Date.now()} = {}) {
       if (prev && d.from < prev.to) d.from = prev.to;
       if (d.to - d.from >= 0.5) doan.push(d);
     }
-    const out = doan.slice(0, MAX_DOAN).map((d, i) => ({...d, n: i + 1}));
+    const kept = doan.slice(0, MAX_DOAN);
+    const g = gapsOf(kept, c.dur || 0);
+    for (const x of g) gaps.push({key: c.key, name: c.name || c.key, ...x});
+    // Số thứ tự: đoạn đọc được giữ số 1..k như trước, đoạn "chưa đọc" đánh số tiếp sau (không làm đổi số của đoạn đã đọc).
+    const read = kept.map((d, i) => ({...d, n: i + 1}));
+    const out = [...read, ...g.flatMap(unreadDoan).map((d, i) => ({...d, n: read.length + i + 1}))].sort((a, b) => a.from - b.from);
     return out.length ? {...c, doan: out} : c;
   });
+  const gapSec = Math.round(gaps.reduce((a, x) => a + (x.to - x.from), 0) * 10) / 10;
+  const coverage = {total: Math.round(total * 10) / 10, covered: Math.round(Math.max(0, total - gapSec) * 10) / 10, gapSec, gaps: gaps.slice(0, 200)};
   const seg = {...(p.marks?.seg || {})};
   for (const st of list) for (const k of st?.kho || []) if (k.id) seg[k.id] = {...(seg[k.id] || {}), stage: STAGE_IDS.includes(k.stage) ? k.stage : 'khac', result: !!k.result};
   const story = list.map((st) => String(st?.story || '').trim()).filter(Boolean).join(' ').slice(0, 3000);
-  const next = {...p, nguon: {...n, clips}, marks: {order: [], seg}, read: {at: now, story}, readDraft: null};
-  const count = clips.reduce((a, c) => a + (c.doan?.length || 0), 0);
-  return {...addLog(next, 'Phòng Hình ảnh', `Đọc source${list.length > 1 ? ` (${list.length} phần)` : ''}: chia ${count} đoạn, gắn giai đoạn.`), step: Math.max(p.step, 4), busy: '', error: ''};
+  const next = {...p, nguon: {...n, clips}, marks: {order: [], seg}, read: {at: now, story, coverage}, readDraft: null};
+  const count = clips.reduce((a, c) => a + (c.doan?.filter((d) => !d.unread).length || 0), 0);
+  const gapNote = gaps.length ? ` CÒN ${gaps.length} khoảng chưa đọc (${Math.round(gapSec)} giây / ${Math.round(total)} giây): anh đọc lại hoặc ghi lý do chấp nhận trước khi viết kịch bản.` : ` Phủ đủ ${Math.round(total)} giây source.`;
+  return {...addLog(next, 'Phòng Hình ảnh', `Đọc source${list.length > 1 ? ` (${list.length} phần)` : ''}: chia ${count} đoạn, gắn giai đoạn.${gapNote}`), step: Math.max(p.step, 4), busy: '', error: ''};
+}
+
+// Anh chấp nhận các khoảng chưa đọc (ngoại lệ biên tập, phải có lý do). Lý do gắn với đúng danh sách khoảng hiện tại.
+export function acceptGaps(p, reason, {now = Date.now(), hashOf}) {
+  const r = String(reason || '').trim().slice(0, 500);
+  const cov = p.read?.coverage;
+  if (!cov?.gaps?.length) return {...p, error: 'Không có khoảng trống nào cần chấp nhận.'};
+  if (!r) return {...p, error: 'Anh ghi lý do chấp nhận bỏ qua các khoảng chưa đọc.'};
+  return {...addLog(p, 'Anh Bin', `Chấp nhận ${cov.gaps.length} khoảng chưa đọc (${Math.round(cov.gapSec)} giây). Lý do: ${r}`), read: {...p.read, gapAck: {reason: r, hash: hashOf(cov), at: now}}, error: ''};
 }
 
 // Bỏ qua bước đọc (chỉ dùng clip kho đã có mô tả, hoặc anh muốn tự đánh dấu).

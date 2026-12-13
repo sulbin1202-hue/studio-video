@@ -16,7 +16,9 @@ import {loadSegments, rankSegments, thumbPath, videoPath} from './kho.mjs';
 import {STEPS, createProject, getProject, saveProject, listProjects, projectPath, markPosted, addLog} from './projects.mjs';
 import {chooseOption, editOption, editScript, approveScript, loadModel, pasteModel, planStep, runPlanned} from './pipeline.mjs';
 import {khoClips, addKhoClips, addFiles, removeSource, setFileInfo, confirmNguon, projectSegments, librarySegments, nguonOf, VIDEO_EXT} from './nguon.mjs';
-import {STAGES, framesDir, prepareSource, mergePrepared, pendingReads, runReads, skipRead, defaultOrder, setMarks, confirmOrder} from './doc.mjs';
+import {STAGES, framesDir, prepareSource, mergePrepared, pendingReads, runReads, skipRead, defaultOrder, setMarks, confirmOrder, acceptGaps} from './doc.mjs';
+import {approvalState, approveScope, reviewHash, preRenderIssues, coverageHash, KIND} from './gates.mjs';
+import {fingerprint} from './vantay.mjs';
 import {runFfmpeg, listFrames, thumbAt, probe, previewArgs} from './media.mjs';
 import * as ED from './edit.mjs';
 import {voiceConfig, voicePlan, voiceEstimate, runVoice} from './voice.mjs';
@@ -272,6 +274,9 @@ export function createStudio(deps) {
       nguon: nguonView(ctx, p),
       progress: progress.get(keyOf(p.channelId, p.id)) || null,
       spendTotal: spendSummary(p),
+      approval: approvalState(p, {logo}),
+      coverage: p.read?.coverage || null,
+      gapAccepted: !!(p.read?.gapAck && p.read.coverage && p.read.gapAck.hash === coverageHash(p.read.coverage)),
     };
   }
 
@@ -407,13 +412,15 @@ export function createStudio(deps) {
     const voice = {beats: r.beats || p.voice?.beats || [], at: now()};
     let next = {...p, voice};
     if (!r.ok) return {...next, error: r.error};
-    if (next.tl) next = {...next, tl: ED.fitToVoice(next.tl, next.script, voice)};
+    if (next.tl) next = {...next, tl: ED.fitToVoice(withBounds(ctx, next.tl), next.script, voice)};
     return {...addLog(next, 'Phòng Âm thanh', `Lồng tiếng xong (${r.spent} credit).`), step: Math.max(p.step, 11), error: ''};
   }
 
   // ---- Render trên máy (không tốn AI, chỉ tốn thời gian máy) ----
   async function renderProject(ctx, p) {
     if (!p.tl) return {...p, error: 'Chưa có timeline.'};
+    const bl = renderIssues(ctx, p).filter((x) => x.kind === KIND.BLOCKER);
+    if (bl.length) return {...p, error: 'Chưa render được: ' + bl.map((b) => b.label).join('; ')};
     const idx = indexSegments(ctx.library);
     const outDir = path.join(ctx.projDir, 'xuat');
     const partDir = path.join(outDir, 'doan');
@@ -431,9 +438,10 @@ export function createStudio(deps) {
         const s = idx.get(sid);
         return s ? segFile(ctx, s) : '';
       },
+      fpOf: fingerprint,
       voiceFiles: p.tl.beats.map((b, i) => p.voice?.beats?.[i]?.file || ''),
       logo: logoOf(ctx),
-      out,
+      out: ED.tmpName(out),
       fontsdir: 'fonts',
       ...rc,
     });
@@ -443,17 +451,30 @@ export function createStudio(deps) {
     // (1) từng đoạn: file đã có (cùng điểm cắt, cùng khung) thì giữ.
     const totalLen = plan.parts.reduce((a, x) => a + x.len, 0);
     let doneLen = 0;
+    const goodFile = (f) => {
+      try {
+        return fs.statSync(f).size > 0;
+      } catch {
+        return false;
+      }
+    };
     for (const [k, part] of plan.parts.entries()) {
-      if (!fs.existsSync(path.join(partDir, part.file))) {
+      const final = path.join(partDir, part.file);
+      // Chỉ dùng lại đoạn đã render xong và đã kiểm (file tạm .dang.mp4 không bao giờ được dùng lại).
+      if (!goodFile(final)) {
+        fs.rmSync(final, {force: true});
         setProgress(p, `Dựng đoạn ${k + 1}/${plan.parts.length}`, Math.round((doneLen / totalLen) * 80));
+        const tmp = path.join(partDir, ED.tmpName(part.file));
         const run = runFfmpeg({bin, args: part.args, cwd: partDir});
         renders.add(run);
         const r = await run.done;
         renders.delete(run);
-        if (!r.ok) {
-          fs.rmSync(path.join(partDir, part.file), {force: true});
-          return {...p, error: `Render lỗi ở đoạn ${k + 1}: ${r.stderr.slice(-400)}`};
+        const info = r.ok ? await probe({bin, file: tmp}) : null;
+        if (!r.ok || !goodFile(tmp) || !(info?.dur >= part.len - 0.3)) {
+          fs.rmSync(tmp, {force: true});
+          return {...p, error: `Render lỗi ở đoạn ${k + 1}: ${r.ok ? `file đoạn không đạt (dài ${info?.dur || 0}s, cần ${part.len}s)` : r.stderr.slice(-400)}`};
         }
+        fs.renameSync(tmp, final);
       }
       doneLen += part.len;
     }
@@ -461,8 +482,11 @@ export function createStudio(deps) {
     fs.writeFileSync(path.join(partDir, 'danh-sach.txt'), plan.list);
     setProgress(p, 'Nối các đoạn', 82);
     const cat = await runFfmpeg({bin, args: plan.concat.args, cwd: partDir}).done;
-    if (!cat.ok) return {...p, error: `Render lỗi khi nối đoạn: ${cat.stderr.slice(-400)}`};
-    fs.renameSync(path.join(partDir, plan.concat.file), path.join(outDir, plan.concat.file));
+    if (!cat.ok || !goodFile(path.join(partDir, plan.concat.tmp))) {
+      fs.rmSync(path.join(partDir, plan.concat.tmp), {force: true});
+      return {...p, error: `Render lỗi khi nối đoạn: ${cat.stderr.slice(-400)}`};
+    }
+    fs.renameSync(path.join(partDir, plan.concat.tmp), path.join(outDir, plan.concat.file));
     // (3) sub, logo, giọng, nhạc.
     fs.writeFileSync(path.join(outDir, 'loc-ghep.txt'), plan.final.filter);
     fs.writeFileSync(path.join(outDir, 'sub.ass'), plan.ass);
@@ -470,7 +494,18 @@ export function createStudio(deps) {
     renders.add(run);
     const r = await run.done;
     renders.delete(run);
-    if (!r.ok) return {...p, error: `Render lỗi: ${r.stderr.slice(-600)}`};
+    const outTmp = ED.tmpName(out);
+    if (!r.ok) {
+      fs.rmSync(outTmp, {force: true});
+      return {...p, error: `Render lỗi: ${r.stderr.slice(-600)}`};
+    }
+    // Kiểm file thành phẩm trước khi thay bản cũ: đọc được và đủ dài.
+    const done = await probe({bin, file: outTmp});
+    if (!goodFile(outTmp) || !(done?.dur >= plan.total - 1)) {
+      fs.rmSync(outTmp, {force: true});
+      return {...p, error: `Render ra file không đạt (dài ${done?.dur || 0}s, cần ${Math.round(plan.total)}s). Bản cũ được giữ nguyên.`};
+    }
+    fs.renameSync(outTmp, out);
     // Giữ 300 đoạn mới nhất, xóa đoạn cũ không còn dùng.
     const keep = new Set([...plan.parts.map((x) => x.file), 'danh-sach.txt']);
     for (const f of fs.readdirSync(partDir)) if (!keep.has(f)) fs.rmSync(path.join(partDir, f), {force: true});
@@ -500,6 +535,23 @@ export function createStudio(deps) {
   }
 
   const addLogP = (p, text) => addLog(p, 'Anh Bin', text, now());
+  // Cổng trước render (P0A): duyệt còn hiệu lực, footage thuộc dự án, file còn, clip trong biên nguồn.
+  const renderIssues = (ctx, p) =>
+    preRenderIssues(p, {library: ctx.library, fileOf: (s) => segFile(ctx, s), exists: fs.existsSync, srcDur: (s) => s.srcDur || 0, logo: logoOf(ctx)});
+  // Các mục Duyệt tổng: kiểm luật (có loại) + cổng trước render, trừ chính mục "chưa Duyệt tổng".
+  function reviewIssues(ctx, p) {
+    const idx = indexSegments(ctx.library);
+    const checks = p.tl && p.script ? ED.reviewChecks(p.tl, {segIndex: idx, voice: p.voice, script: p.script, logo: logoOf(ctx), project: p}) : [];
+    const fromChecks = checks.filter((c) => !c.ok).map((c) => ({code: c.code || 'check', kind: c.kind || KIND.BLOCKER, label: c.label, detail: c.detail}));
+    return [...fromChecks, ...renderIssues(ctx, p).filter((x) => x.code !== 'review-approval')];
+  }
+  // Timeline cũ chưa ghi thời lượng nguồn: gắn vào để mọi thao tác kẹp trong biên.
+  const withBounds = (ctx, tl) => {
+    if (!tl) return tl;
+    const idx = indexSegments(ctx.library);
+    return {...tl, clips: tl.clips.map((c) => (c.max > 0 || !(idx.get(c.seg)?.srcDur > 0) ? c : {...c, max: idx.get(c.seg).srcDur}))};
+  };
+
   const timelineOf = (ctx, p) => {
     const music = p.tl?.music?.file || pickMusic(ctx);
     const tl = ED.buildTimeline(p.script, indexSegments(ctx.library), {voice: p.voice, music, now: now()});
@@ -582,11 +634,11 @@ export function createStudio(deps) {
     choose: ({channelId, id, index}) => mutate(channelId, id, (p) => chooseOption(p, index)),
     editOption: ({channelId, id, index, fields}) => mutate(channelId, id, (p) => editOption(p, index, fields)),
     editScript: ({channelId, id, script}) => mutate(channelId, id, (p, ctx) => editScript(ctx, p, script)),
-    approve: ({channelId, id}) => {
+    approve: ({channelId, id, exceptions = {}}) => {
       const p = get(channelId, id);
       const ctx = p && ctxFor(channelId, p);
       if (!ctx) return {ok: false, error: 'Không thấy dự án.'};
-      const r = approveScript(ctx, p, {now: now()});
+      const r = approveScript(ctx, p, {now: now(), exceptions});
       if (!r.ok) return r;
       save(r.project);
       return {ok: true};
@@ -599,6 +651,7 @@ export function createStudio(deps) {
     cutConfirm: ({channelId, id}) =>
       mutate(channelId, id, (p, ctx) => {
         if (!p.approvedAt) return {...p, error: 'Anh duyệt kịch bản ở bước 6 trước.'};
+        if (approvalState(p).script !== 'valid') return {...p, error: 'Kịch bản hoặc độ dài đã đổi sau khi duyệt (hoặc duyệt từ bản cũ). Anh duyệt lại kịch bản ở bước 6.'};
         return {...addLogP(p, 'Chốt điểm cắt.'), tl: timelineOf(ctx, p), cutAt: now(), step: Math.max(p.step, 8), error: ''};
       }),
 
@@ -606,7 +659,7 @@ export function createStudio(deps) {
     tlOp: ({channelId, id, op, args = {}}) =>
       mutate(channelId, id, (p, ctx) => {
         if (!p.tl) return null;
-        let tl = p.tl;
+        let tl = withBounds(ctx, p.tl);
         if (op === 'move') tl = ED.moveClip(tl, args.uid, args.to);
         else if (op === 'trim') tl = ED.trimClip(tl, args.uid, {in: args.in, out: args.out});
         else if (op === 'split') tl = ED.splitAt(tl, Number(args.t));
@@ -630,10 +683,34 @@ export function createStudio(deps) {
     subConfirm: ({channelId, id}) => mutate(channelId, id, (p) => (p.tl ? {...addLogP(p, 'Chốt sub.'), subAt: now(), step: Math.max(p.step, 10)} : null)),
 
     // Bước 11: duyệt tổng.
-    reviewApprove: ({channelId, id}) => mutate(channelId, id, (p) => ({...addLogP(p, 'Duyệt tổng: sub, giọng, ý tưởng, kịch bản.'), reviewAt: now(), step: Math.max(p.step, 12)})),
+    // Lỗi chặn không vượt được; ngoại lệ sáng tạo cần lý do; duyệt gắn dấu nội dung (sửa gì sau đó là phải duyệt lại).
+    reviewApprove: ({channelId, id, exceptions = {}}) => {
+      if (busy.has(keyOf(channelId, id))) return null;
+      const p = get(channelId, id);
+      const ctx = p && ctxFor(channelId, p);
+      if (!ctx) return null;
+      const t = now();
+      const r = approveScope(p, 'review', reviewIssues(ctx, p), {hash: reviewHash(p, {logo: logoOf(ctx)}), exceptions, now: t});
+      if (!r.ok) {
+        const bad = save({...p, error: r.error, needException: r.needException || []});
+        return {...viewOf(ctxFor(channelId, bad), bad), ok: false, error: r.error, needException: r.needException || [], blockers: r.blockers || []};
+      }
+      const note = (r.project.exceptions || []).filter((x) => x.scope === 'review' && x.at === t).map((x) => ` Ngoại lệ "${x.label}": ${x.reason}.`).join('');
+      const next = save({...addLogP(r.project, 'Duyệt tổng: sub, giọng, ý tưởng, kịch bản.' + note), reviewAt: t, step: Math.max(p.step, 12), error: '', needException: []});
+      return {...viewOf(ctxFor(channelId, next), next), ok: true};
+    },
+    gapAccept: ({channelId, id, reason}) => mutate(channelId, id, (p) => acceptGaps(p, reason, {now: now(), hashOf: coverageHash})),
 
     // Bước 12: render (máy làm, hỏi lại trước khi chạy vì tốn thời gian).
-    render: ({channelId, id, confirmed}) => (confirmed === true ? runStep(channelId, id, 'Máy đang render video...', renderProject) : {ok: false, needConfirm: true}),
+    render: ({channelId, id, confirmed}) => {
+      if (confirmed !== true) return {ok: false, needConfirm: true};
+      const p = get(channelId, id);
+      const ctx = p && ctxFor(channelId, p);
+      if (!ctx) return {ok: false, error: 'Không thấy dự án.'};
+      const bl = renderIssues(ctx, p).filter((x) => x.kind === KIND.BLOCKER);
+      if (bl.length) return {ok: false, blockers: bl, error: 'Chưa render được: ' + bl.map((b) => `${b.label}${b.detail ? ` (${b.detail})` : ''}`).join('; ')};
+      return runStep(channelId, id, 'Máy đang render video...', renderProject);
+    },
     renderCancel: () => {
       for (const r of renders) r.cancel();
       return true;

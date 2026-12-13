@@ -12,7 +12,8 @@ import {createProject, getProject, saveProject} from '../core/projects.mjs';
 import {khoClips, scanFolder, addKhoClips, addFiles, removeSource, setFileInfo, confirmNguon, projectSegments, librarySegments, migrateProject} from '../core/nguon.mjs';
 import {planStep, runPlanned, runMeeting, chooseOption, editOption} from '../core/pipeline.mjs';
 import {estimateCalls, estimateText, pastOf} from '../core/estimate.mjs';
-import {planRead, applyRead, defaultOrder, setMarks, confirmOrder, framesDir} from '../core/doc.mjs';
+import {planRead, applyRead, defaultOrder, setMarks, confirmOrder, framesDir, acceptGaps} from '../core/doc.mjs';
+import {coverageHash} from '../core/gates.mjs';
 import {parseProbe, frameArgs, listFrames, thumbAt, runFfmpeg, resolveFfmpeg, previewArgs, probe} from '../core/media.mjs';
 import * as ED from '../core/edit.mjs';
 import {parseEnv, voiceConfig, voicePlan, voiceEstimate, runVoice, wordsFromAlignment} from '../core/voice.mjs';
@@ -158,22 +159,29 @@ test('đọc source: tấm ảnh ghép, AI chia đoạn và gắn giai đoạn, 
   assert.equal(p.step, 4);
   assert.equal(p.read.story, 'Mở hộp, lắp card, lên đèn.');
   const lib = librarySegments(p, all);
-  assert.equal(lib.length, 5);
-  const fileSegs = lib.filter((s) => s.abs);
+  // P0A (F06, anh duyệt 2026-12-13): khoảng 7–50 giây AI không trả đoạn nào thì KHÔNG bị bỏ mất nữa,
+  // mà thành đoạn "chưa đọc" + báo cáo độ phủ. Trước P0A test này khẳng định footage 7–50 biến mất (đúng là lỗi F06).
+  assert.equal(lib.length, 7);
+  const fileSegs = lib.filter((s) => s.abs && !s.unread);
   assert.deepEqual(fileSegs.map((s) => [s.from, s.to]), [[0, 6], [6, 7], [50, 60]], 'cắt theo độ dài clip, bỏ đoạn < 0.5s');
+  assert.deepEqual(lib.filter((s) => s.unread).map((s) => [s.from, s.to]), [[7, 37], [37, 50]], 'khoảng chưa đọc được giữ lại');
+  assert.equal(p.read.coverage.gapSec, 43);
   assert.equal(lib.find((s) => s.id === 'pc#02').result, true);
   const meta = new Map([['pc', {pos: 0}], [key, {pos: 1, created: 5}]]);
   const order = defaultOrder(lib, meta);
-  assert.deepEqual(order, [`${key}#01`, `${key}#02`, 'pc#01', 'pc#02', `${key}#03`].sort((a, b) => order.indexOf(a) - order.indexOf(b)));
+  assert.deepEqual(order, [`${key}#01`, `${key}#02`, 'pc#01', 'pc#02', `${key}#03`, `${key}#04`, `${key}#05`].sort((a, b) => order.indexOf(a) - order.indexOf(b)));
   assert.equal(order[0], `${key}#01`, 'mở hộp lên đầu');
   assert.ok(order.indexOf('pc#01') < order.indexOf('pc#02'));
   p = setMarks(p, {order: [...order].reverse(), seg: {[`${key}#02`]: {skip: true}, 'pc#01': {stage: 'xyz'}}});
   const segs = projectSegments(p, all);
-  assert.equal(segs.length, 4, 'đoạn bỏ không gửi AI');
+  assert.equal(segs.length, 6, 'đoạn bỏ không gửi AI (4 đoạn cũ + 2 đoạn chưa đọc)');
   assert.equal(segs[0].id, order.at(-1), 'theo thứ tự anh kéo');
   assert.equal(librarySegments(p, all).find((s) => s.id === 'pc#01').stage, 'khac');
   p = confirmOrder(p, segs.map((s) => s.id));
   assert.equal(p.step, 5);
+  // Còn khoảng chưa đọc: chưa được họp/viết kịch bản tới khi anh đọc lại hoặc ghi lý do chấp nhận.
+  assert.equal(planStep(ctxOf(p), p, 'hop').ok, false);
+  p = acceptGaps(p, 'đoạn giữa chỉ là chờ cài driver', {hashOf: coverageHash});
   const plan = planStep(ctxOf(p), p, 'hop');
   assert.match(plan.calls[0].prompt, /Footage anh đã chọn/);
 });

@@ -121,7 +121,9 @@ export async function runVoice({script, voice, cfg, outDir, fetchImpl = globalTh
     }
     const data = await res.json();
     const sceneFile = path.join(outDir, `canh-${String(x.s + 1).padStart(2, '0')}-${x.hash.slice(0, 6)}.mp3`);
-    fs.writeFileSync(sceneFile, Buffer.from(data.audio_base64, 'base64'));
+    // Ghi tạm rồi đổi tên: máy tắt giữa chừng thì không để lại file giọng dở mang tên thật.
+    fs.writeFileSync(sceneFile + '.dang', Buffer.from(data.audio_base64, 'base64'));
+    fs.renameSync(sceneFile + '.dang', sceneFile);
     spent += Math.round(x.text.length * cfg.perChar);
     const al = data.alignment || data.normalized_alignment || {};
     const st = al.character_start_times_seconds || [];

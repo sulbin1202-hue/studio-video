@@ -114,6 +114,10 @@ export function librarySegments(p, allSegments) {
   const n = nguonOf(p);
   const khoIds = new Set(n.clips.filter((c) => c.kind === 'kho').map((c) => c.clip));
   const out = allSegments.filter((s) => khoIds.has(s.clip)).map((s) => ({...s}));
+  // Thời lượng nguồn (để không cắt vượt cuối file): kho cũ không ghi thời lượng file, lấy mốc cuối xa nhất đã biết.
+  const khoEnd = new Map();
+  for (const s of out) khoEnd.set(s.clip, Math.max(khoEnd.get(s.clip) || 0, Number(s.to) || 0));
+  for (const s of out) if (!(s.srcDur > 0) && khoEnd.get(s.clip) > 0) s.srcDur = khoEnd.get(s.clip);
   for (const c of n.clips) {
     if (c.kind !== 'file' || !(c.dur > 0)) continue;
     const label = c.mota || c.name;
@@ -135,6 +139,8 @@ export function librarySegments(p, allSegments) {
         hero: false,
         file: c.file,
         abs: true,
+        srcDur: c.dur,
+        ...(d.unread ? {unread: true} : {}),
         doc: !!c.vertical,
         stage: d.stage || '',
         result: !!d.result,

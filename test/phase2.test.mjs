@@ -177,7 +177,9 @@ test('các bước AI: khảo sát → họp → chọn → kịch bản → s�
   p = editScript(ctx, p, sc);
   assert.equal(p.script.scenes[0].beats[0].say, 'Lời mới');
   assert.equal(ctx.calls.length, 4);
-  const r = approveScript(ctx, p, {now: 9});
+  // P0A (F01): kịch bản thử ngắn hơn khoảng anh đặt → phải có lý do ngoại lệ mới duyệt (trước P0A duyệt thẳng: lỗi F01).
+  assert.equal(approveScript(ctx, p, {now: 9}).ok, false);
+  const r = approveScript(ctx, p, {now: 9, exceptions: {length: 'kịch bản thử ngắn'}});
   assert.equal(r.ok, true);
   assert.equal(r.project.step, 7);
   assert.equal(r.project.approvedAt, 9);
