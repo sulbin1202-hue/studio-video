@@ -10,3 +10,6 @@ Severity: S1 nghiêm trọng (hỏng video, mất dữ liệu, tốn tiền ngo�
 | B4 | S2 | Việc nền không bền: tắt app giữa chừng chỉ báo "bấm lại", không có hàng đợi/checkpoint | Audit 2.0 | Lên kế hoạch (P2) |
 | B5 | S2 | Clip điện thoại VFR chưa chuyển proxy CFR, có thể lệch khung | Audit 2.0 | Lên kế hoạch (P2) |
 | B6 | S1 | Claude và ElevenLabs thật chưa chạy trên máy anh Bin với bản 1.0.0 | Báo cáo 1.0 | Chờ lần chạy thật |
+
+## Thêm 2026-12-13 (Phase 0)
+Danh sách mở đầy đủ, có mức và phase: xem `KNOWN_ISSUES.md` (F01–F14, X1–X8). B1–B6 ở trên đã gộp vào đó.
