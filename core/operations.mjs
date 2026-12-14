@@ -38,7 +38,7 @@ export async function operate({data,studio,open,bin,publish},a){
  if(!p.ownerId){
   requireValue(a.op==='info'||a.op==='clone','Dự án cũ');
   requireValue(!studio.isBusy(a.channelId,a.id),'Dự án đang chạy');
-  return {legacy:migrate(p,dir,a.op==='clone'&&a.confirm===true)};
+  return {roles,legacy:migrate(p,dir,a.op==='clone'&&a.confirm===true)};
  }
  if(a.op==='pulse')return workspace(dir,db=>({rev:readHead(db).rev,now:Date.now(),jobs:db.prepare('SELECT * FROM jobs ORDER BY started DESC LIMIT 20').all()}));
  if(a.op==='info')return {segments:studio.sourceMap(studio.ctxFor(a.channelId,p)),...workspace(dir,db=>{weekly(db,p);return dashboard(db)}),backups:visible(path.join(dir,'snapshots'))};
