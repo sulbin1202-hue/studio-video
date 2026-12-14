@@ -1,5 +1,6 @@
 // Phần dựng: cắt đoạn, ghép timeline (kiểu CapCut: một track hình liền, track giọng, track sub, track nhạc),
 // sub từng chữ, khớp hình theo giọng, kiểm luật trước khi render, và lệnh ffmpeg để render trên máy.
+import {durationKind} from './gates.mjs';
 import crypto from 'node:crypto';
 import {speechSec} from './script.mjs';
 import {lengthVerdict, lengthOf} from './settings.mjs';
@@ -210,19 +211,24 @@ export function reviewChecks(tl, {segIndex, voice, script, logo = '', project = 
   const at = audioTotal(tl);
   const n = beatsOf(script).length;
   const voiced = (voice?.beats || []).filter((v, i) => v?.file && v.say === beatsOf(script)[i]?.say).length;
-  add(voiced === n && n > 0, 'Giọng đọc đủ mọi câu', `${voiced}/${n} câu có giọng`, 'voice-missing', 'blocker');
-  add(Math.abs(vt - at) < 0.6, 'Hình khớp độ dài lời', `hình ${vt}s, lời ${at}s`, 'av-mismatch', 'blocker');
+  const req=project.settings?.requirements||{};
+  const narrated=req.voice ?? (project.settings?.format!=='cinematic');
+  const drift=tl.beats.some(b=>Math.abs(tl.clips.filter(c=>c.beat===b.i).reduce((sum,c)=>sum+clipLen(c),0)-b.dur)>=0.6);
+  add(true,'Chưa kiểm chứng ngữ nghĩa lời và hình','','semantic-unverified','observation');
+  if(req.subtitle) add(tl.subs.some(s=>s.t.trim()),'Thiếu phụ đề bắt buộc','','subtitle-required');
+  if(narrated) add(voiced === n && n > 0, 'Giọng đọc đủ mọi câu', `${voiced}/${n} câu có giọng`, 'voice-missing', 'blocker');
+  if(narrated||voiced) add(!drift && Math.abs(vt - at) < 0.6, 'So thời lượng hình và lời từng câu', `hình ${vt}s, lời ${at}s`, 'av-mismatch', 'blocker');
   const empty = tl.beats.filter((b) => !tl.clips.some((c) => c.beat === b.i));
-  add(!empty.length, 'Câu nào cũng có hình (hình khớp lời)', empty.length ? 'Thiếu hình ở câu ' + empty.map((b) => b.i + 1).join(', ') : '', 'beat-no-footage', 'blocker');
+  add(!empty.length, 'Câu nào cũng có hình (kiểm tra số lượng)', empty.length ? 'Thiếu hình ở câu ' + empty.map((b) => b.i + 1).join(', ') : '', 'beat-no-footage', 'blocker');
   const pl = placed(tl);
   const early = pl.filter((c) => segIndex.get(c.seg)?.result && c.start < at * 0.5);
   add(!early.length, 'Không lộ kết quả trước (không spoil)', early.length ? `${early.length} đoạn kết quả nằm ở nửa đầu video` : '', 'spoiler', 'exception');
   const multi = tl.subs.filter((s) => /\s/.test(s.t.trim()));
-  add(!multi.length && tl.subs.length > 0, 'Sub từng chữ', multi.length ? `${multi.length} sub có nhiều chữ` : `${tl.subs.length} chữ`, 'sub-style', 'exception');
-  add(!!tl.music?.file, 'Có nhạc nền (beat mạnh)', tl.music?.file ? tl.music.file.split(/[\\/]/).pop() : 'chưa chọn nhạc', 'no-music', 'warning');
-  add(!!logo, 'Có logo ở hook', logo ? '' : 'chưa có file logo', 'no-logo', 'warning');
-  const lv = lengthVerdict(project, Math.max(at, vt));
-  add(lv.ok, `Đúng độ dài anh đặt (${lengthOf(project).label})`, lv.text, 'length', 'exception');
+  if(tl.subs.length) add(!multi.length, 'Sub từng chữ', multi.length ? `${multi.length} sub có nhiều chữ` : `${tl.subs.length} chữ`, 'sub-style', 'exception');
+  add(!!tl.music?.file, 'Có nhạc nền (beat mạnh)', tl.music?.file ? tl.music.file.split(/[\\/]/).pop() : 'chưa chọn nhạc', 'no-music', req.music?'blocker':'warning');
+  add(!!logo, 'Có logo ở hook', logo ? '' : 'chưa có file logo', 'no-logo', req.logo?'blocker':'warning');
+  const lv = lengthVerdict(project, vt);
+  add(lv.ok, `Đúng độ dài anh đặt (${lengthOf(project).label})`, lv.text, 'length', lv.ok?'observation':durationKind(project,vt));
   // Lặp hình: hai clip lấy chồng lên cùng một khúc của cùng một clip gốc (tách clip thì không chồng nên không tính).
   const bySeg = new Map();
   for (const c of pl) {
@@ -347,12 +353,12 @@ export function renderJobs(tl, {fileOf, fpOf = () => '', voiceFiles = [], logo =
     const len = r2(clipLen(c));
     if (len < 0.05) continue;
     const sp = c.speed || 1;
-    const file = `doan-${partKey({src, fp: fpOf(src), a: c.in, b: c.out, sp, w, h, fps, crf})}.mp4`;
     const vf =
       `[0:v]setpts=(PTS-STARTPTS)/${sp},fps=${fps},split=2[a][b];` +
       `[a]scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h},boxblur=20:2[g];` +
       `[b]scale=${w}:${h}:force_original_aspect_ratio=decrease[f];` +
       `[g][f]overlay=(W-w)/2:(H-h)/2,setsar=1,format=yuv420p,tpad=stop_mode=clone:stop_duration=${r2(len + 1)},trim=duration=${len},setpts=PTS-STARTPTS[v]`;
+    const file = `doan-${partKey({src,fp:fpOf(src),a:c.in,b:c.out,sp,w,h,fps,crf,vf})}.mp4`;
     parts.push({
       file,
       len,

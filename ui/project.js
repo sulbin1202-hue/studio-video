@@ -113,8 +113,13 @@
       .join('');
     const s = v.steps[cur.sel - 1];
     const B = v.budget;
+    const policy=p.settings?.requirements||{};
     const lenBar = `<div class="lenbar ${B.status}"><b>Độ dài anh đặt: ${esc(v.length.label)}</b>
-      <span class="lenedit"><input type="number" id="lenA" min="0.5" max="60" step="0.5" value="${v.length.min}"> – <input type="number" id="lenB" min="0.5" max="60" step="0.5" value="${v.length.max}"> phút <button class="ghost small" id="lenSave" ${dis()}>Lưu</button></span>
+      <span class="lenedit"><input type="number" id="lenA" min="0.5" max="60" step="0.5" value="${v.length.min}"> – <input type="number" id="lenB" min="0.5" max="60" step="0.5" value="${v.length.max}"> phút <button class="ghost small" id="lenSave" ${dis()}>Lưu bản brief mới</button></span>
+      <details><summary>Brief v${p.settings?.briefRevision||0} · Thành phần bắt buộc</summary>
+      <select id="briefFormat"><option value="standard">Thông thường</option><option value="cinematic" ${p.settings?.format==='cinematic'?'selected':''}>Cinematic</option></select>
+      ${Object.entries({voice:'Giọng',subtitle:'Phụ đề',music:'Nhạc',logo:'Logo'}).map(([key,label])=>`<label><input type="checkbox" data-required="${key}" ${(policy[key]??(key==='voice'&&p.settings?.format!=='cinematic'))?'checked':''}>${label}</label>`).join('')}
+      <p>Thay đổi yêu cầu cần duyệt lại. Nếu lệch nhiều, sửa cảnh ở bước 6 hoặc bổ sung nguồn trước khi đổi mục tiêu.</p></details>
       <span class="muted small">${esc(B.text)}</span>${v.analysis ? `<span class="pill ${v.analysis.length.ok ? '' : 'warn'}">${esc(v.analysis.length.text)}</span>` : ''}</div>`;
     box.innerHTML = `${banner}${lenBar}<div class="ed"><nav class="rail">${rail}<p class="muted small rail-n">AI = tốn hạn mức Claude, credit = tốn credit giọng. App luôn hỏi trước khi chạy.</p></nav>
       <div class="pane"><h2 class="pane-h">${s.n}. ${esc(s.label)}</h2>${guideHtml(v, cur.sel)}${panel(v, cur.sel)}</div></div>
@@ -129,7 +134,8 @@
       render();
     }));
     $('#pClear')?.addEventListener('click', () => call(window.bs.projectRerun(...C())));
-    $('#lenSave')?.addEventListener('click', () => call(window.bs.projectLength(...C(), Number($('#lenA').value), Number($('#lenB').value))));
+    $('#lenSave')?.addEventListener('click', () => call(window.bs.projectLength(...C(), Number($('#lenA').value), Number($('#lenB').value),Object.fromEntries([...box.querySelectorAll('[data-required]')].map(x=>[x.dataset.required,x.checked])),$('#briefFormat').value)));
+    $('#briefFormat')?.addEventListener('change',e=>{box.querySelector('[data-required=voice]').checked=e.target.value!=='cinematic'});
     const g = guideOf(v, cur.sel);
     if (g.hit) $$(g.hit).forEach((b) => b.classList.add('pulse'));
     wire(v, cur.sel);
@@ -351,8 +357,8 @@
         .join('') || '<tr><td colspan="4" class="muted">Không có clip mới (chỉ dùng kho cũ).</td></tr>'}</table>
       ${p.read?.story ? `<div class="box sub"><b>Trình tự Phòng Hình ảnh đọc được</b><p>${esc(p.read.story)}</p></div>` : ''}
       ${v.coverage?.gaps?.length ? `<div class="box sub budget ${v.gapAccepted ? 'vua' : 'thieu-hinh'}"><b>Độ phủ source: còn ${v.coverage.gaps.length} khoảng chưa đọc (${fmt(v.coverage.gapSec)} / ${fmt(v.coverage.total)})</b>
-        <ul>${v.coverage.gaps.slice(0, 12).map((g) => `<li>${esc(g.name)}: giây ${Math.round(g.from)}–${Math.round(g.to)}</li>`).join('')}</ul>
-        ${v.gapAccepted ? `<p class="ok-line">Anh đã chấp nhận: ${esc(p.read.gapAck.reason)}</p>` : `<p class="muted small">Footage ở các khoảng này vẫn giữ (đánh dấu “chưa đọc được”). Trước khi viết kịch bản, anh bấm “Đọc lại bằng AI”, hoặc ghi lý do chấp nhận bỏ qua.</p><textarea id="gapWhy" rows="2" placeholder="Lý do chấp nhận (vd: đoạn này chỉ là chờ cài driver)"></textarea><button class="ghost" id="gapOk" ${dis()}>Chấp nhận khoảng trống</button>`}</div>` : ''}
+        ${v.coverage.gaps.map((g,i)=>`<p>${esc(g.name)} ${g.from}–${g.to}s ${v.gapAccepted?esc(p.read.gapAck.entries[i].reason):`<input class="gapWhy" placeholder="Lý do riêng cho khoảng này">`}</p>`).join("")}
+        ${v.gapAccepted?"Đã xác nhận":`<button id="gapOk" ${dis()}>Xác nhận từng khoảng</button>`}</div>` : ''}
       ${p.read ? `<div class="box sub budget ${v.budget.status}"><b>Ngân sách thời lượng</b><p>${esc(v.budget.text)}</p>${v.budget.choices.length ? `<ul>${v.budget.choices.map((c) => `<li>${esc(c.label)}</li>`).join('')}</ul><p class="muted small">Anh chọn cách xử lý: thêm clip ở bước 2, hoặc sửa độ dài ở thanh trên cùng. App không tự đổi.</p>` : ''}</div>` : ''}
       ${raw.length && ready ? `<p class="ok-line">Đã đo và trích ảnh xong ${st.ok} clip${st.fail ? `, ${st.fail} clip không trích được` : ''}.</p>` : ''}
       <div class="row">${raw.length && !ready ? `<button class="primary" id="docPrep" ${dis()}>Đo và trích ảnh (máy làm, miễn phí)</button>` : ''}
@@ -422,6 +428,16 @@
       <div class="stats"><div class="${a.length.ok ? '' : 'warn'}"><b>${fmt(a.totalSec)}</b><span>ước tính (anh đặt ${v.length.label})</span></div>${sc.chapters?.length ? `<div><b>${sc.chapters.length}</b><span>chương</span></div>` : ''}<div><b>${sc.scenes.length}</b><span>cảnh</span></div><div><b>≈ ${a.credits.toLocaleString('vi-VN')}</b><span>credit giọng</span></div></div>
       ${warn}
       <h3>Kịch bản trên giấy</h3>
+      <div class="row">
+        <button class="ghost small" data-go="2">Bổ sung nguồn</button>
+        <select id="jumpScene" aria-label="Sửa chương hoặc cảnh">
+          <option value="">Chọn cảnh để sửa lời</option>
+          ${sc.scenes.map((s,i)=>{
+            const chapter=sc.chapters?.findIndex(ch=>ch.title===s.text && sc.scenes.filter(x=>x.text===ch.title).length===1);
+            return `<option value="${i}">${chapter>=0?'Chương '+(chapter+1)+' · ':''}Cảnh ${i+1} · ${esc(s.text)}</option>`;
+          }).join('')}
+        </select>
+      </div>
       <div class="paper">${sc.scenes
         .map((s, si) => `<div class="scene"><div class="scene-h"><b>${si + 1}. ${esc(s.text)}</b><span class="grow"></span><button class="ghost small" data-move="${si}:-1" ${si === 0 ? 'disabled' : ''}>↑</button><button class="ghost small" data-move="${si}:1" ${si === sc.scenes.length - 1 ? 'disabled' : ''}>↓</button></div>
           ${s.beats.map((b, bi) => `<div class="pline"><textarea data-say="${si}:${bi}" rows="2">${esc(b.say)}</textarea><div class="pshots">${b.footage.map((f) => `<img alt="" title="${esc(v.segs[f.id]?.mota || f.id)}" src="${esc(v.segs[f.id]?.thumb || '')}">`).join('') || '<span class="warn small">chưa có hình</span>'}</div><span class="pill">${esc(b.cam)}</span><button class="ghost small" data-rmbeat="${si}:${bi}">Xóa</button></div>`).join('')}</div>`)
@@ -573,7 +589,14 @@
 
   function wire(v, n) {
     const p = v.project;
-    $$('[data-go]').forEach((b) => b.addEventListener('click', () => {
+    $('#jumpScene')?.addEventListener('change',e=>{
+      const i=e.target.value;
+      if(i==='')return;
+      const scene=$('.paper .scene')[Number(i)];
+      scene?.scrollIntoView({block:'center'});
+      scene?.querySelector('textarea')?.focus({preventScroll:true});
+    });
+    $('[data-go]').forEach((b) => b.addEventListener('click', () => {
       cur.sel = Number(b.dataset.go);
       render();
     }));
@@ -590,8 +613,8 @@
       $('#docRun')?.addEventListener('click', () => runAi('doc'));
       $('#docSkip')?.addEventListener('click', () => call(window.bs.docSkip(...C())));
       $('#gapOk')?.addEventListener('click', () => {
-        const why = $('#gapWhy')?.value.trim();
-        if (!why) return alert('Anh ghi lý do chấp nhận trước.');
+        const why = [...document.querySelectorAll('.gapWhy')].map((el,i)=>({...v.coverage.gaps[i],reason:el.value.trim()}));
+        if (why.some(x=>!x.reason)) return alert('Anh ghi lý do chấp nhận trước.');
         call(window.bs.gapAccept(...C(), why));
       });
     }

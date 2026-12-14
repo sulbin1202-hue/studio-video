@@ -26,7 +26,7 @@ contextBridge.exposeInMainWorld('bs', {
   projectChoose: (channelId, id, index) => ipcRenderer.invoke('project:choose', {channelId, id, index}),
   projectEstimate: (channelId, id, step, request) => ipcRenderer.invoke('project:estimate', {channelId, id, step, request}),
   projectRun: (channelId, id, step, request, confirmed, ticket) => ipcRenderer.invoke('project:run', {channelId, id, step, request, confirmed, ticket}),
-  projectLength: (channelId, id, min, max) => ipcRenderer.invoke('project:length', {channelId, id, min, max}),
+  projectLength: (channelId, id, min, max, requirements, format) => ipcRenderer.invoke('project:length', {channelId, id, min, max, requirements, format}),
   projectEdit: (channelId, id, script) => ipcRenderer.invoke('project:edit', {channelId, id, script}),
   projectApprove: (channelId, id, exceptions = {}) => ipcRenderer.invoke('project:approve', {channelId, id, exceptions}),
   projectOpenFolder: (channelId, id) => ipcRenderer.invoke('project:open-folder', {channelId, id}),

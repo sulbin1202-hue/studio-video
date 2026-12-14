@@ -1,3 +1,4 @@
+export const scopedData = (paths,cfg,root) => paths.update ? cfg : {...cfg,dataDir:root};
 // Hồ sơ chạy app: Stable (bản anh dùng hằng ngày) hoặc Dev (bản thử). Dev dùng thư mục cấu hình và dữ liệu riêng,
 // tắt nút Cập nhật, để bản thử không bao giờ chạm dữ liệu, cache, log hay bản xuất của Stable.
 import path from 'node:path';

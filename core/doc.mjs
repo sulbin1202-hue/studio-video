@@ -99,16 +99,16 @@ export const READ_BATCH = 10;
 const MAX_DOAN = 2000;
 // Khoảng không có đoạn nào sau khi đọc, dài từ GAP_SEC trở lên, là "lỗ source": giữ lại thành đoạn "chưa đọc" (không để
 // footage biến mất) và báo cáo độ phủ. Viết kịch bản bị chặn tới khi anh đọc lại hoặc ghi lý do chấp nhận (core/gates.mjs).
-export const GAP_SEC = 8;
+export const GAP_SEC = 0.000001;
 const GAP_CHUNK = 30;
 function gapsOf(doan, dur) {
   const gaps = [];
   let t = 0;
   for (const d of doan) {
-    if (d.from - t >= GAP_SEC) gaps.push({from: Math.round(t * 10) / 10, to: Math.round(d.from * 10) / 10});
+    if (d.from - t >= GAP_SEC) gaps.push({from: t, to: d.from});
     t = Math.max(t, d.to);
   }
-  if (dur > 0 && dur - t >= GAP_SEC) gaps.push({from: Math.round(t * 10) / 10, to: Math.round(dur * 10) / 10});
+  if (dur > 0 && dur - t >= GAP_SEC) gaps.push({from: t, to: dur});
   return gaps;
 }
 function unreadDoan(g) {
@@ -220,7 +220,7 @@ export function applyRead(p, results, {now = Date.now()} = {}) {
     if (c.kind === 'file' && c.dur > 0) total += c.dur;
     if (c.kind === 'file' && !doanBy.has(c.key)) {
       // Clip có trong dự án mà lượt đọc không trả đoạn nào: cả clip là lỗ (trừ khi đã đọc từ trước).
-      if (c.dur > 0 && !c.doan?.length) gaps.push({key: c.key, name: c.name || c.key, from: 0, to: c.dur});
+      for(const gap of gapsOf((c.doan||[]).filter(d=>!d.unread).sort((a,b)=>a.from-b.from),c.dur)) gaps.push({key:c.key,name:c.name||c.key,...gap});
       return c;
     }
     if (c.kind !== 'file') return c;
@@ -245,7 +245,7 @@ export function applyRead(p, results, {now = Date.now()} = {}) {
     return out.length ? {...c, doan: out} : c;
   });
   const gapSec = Math.round(gaps.reduce((a, x) => a + (x.to - x.from), 0) * 10) / 10;
-  const coverage = {total: Math.round(total * 10) / 10, covered: Math.round(Math.max(0, total - gapSec) * 10) / 10, gapSec, gaps: gaps.slice(0, 200)};
+  const coverage = {total: Math.round(total * 10) / 10, covered: Math.round(Math.max(0, total - gapSec) * 10) / 10, gapSec, gaps};
   const seg = {...(p.marks?.seg || {})};
   for (const st of list) for (const k of st?.kho || []) if (k.id) seg[k.id] = {...(seg[k.id] || {}), stage: STAGE_IDS.includes(k.stage) ? k.stage : 'khac', result: !!k.result};
   const story = list.map((st) => String(st?.story || '').trim()).filter(Boolean).join(' ').slice(0, 3000);
@@ -257,16 +257,18 @@ export function applyRead(p, results, {now = Date.now()} = {}) {
 
 // Anh chấp nhận các khoảng chưa đọc (ngoại lệ biên tập, phải có lý do). Lý do gắn với đúng danh sách khoảng hiện tại.
 export function acceptGaps(p, reason, {now = Date.now(), hashOf}) {
-  const r = String(reason || '').trim().slice(0, 500);
-  const cov = p.read?.coverage;
-  if (!cov?.gaps?.length) return {...p, error: 'Không có khoảng trống nào cần chấp nhận.'};
-  if (!r) return {...p, error: 'Anh ghi lý do chấp nhận bỏ qua các khoảng chưa đọc.'};
-  return {...addLog(p, 'Anh Bin', `Chấp nhận ${cov.gaps.length} khoảng chưa đọc (${Math.round(cov.gapSec)} giây). Lý do: ${r}`), read: {...p.read, gapAck: {reason: r, hash: hashOf(cov), at: now}}, error: ''};
+  const cov=p.read?.coverage;
+  if(!cov?.gaps?.length || !Array.isArray(reason) || reason.length!==cov.gaps.length ||
+     cov.gaps.some((g,i)=>{const a=reason[i];return a?.key!==g.key||a.from!==g.from||a.to!==g.to||typeof a.reason!=='string'||!a.reason.trim()}))
+    return {...p,error:'Ghi lý do cho từng khoảng chưa đọc.'};
+  const entries=cov.gaps.map(({key,from,to},i)=>({key,from,to,reason:reason[i].reason.trim().slice(0,500)}));
+  const gapAck={entries,hash:hashOf(cov),at:now};
+  return {...addLog(p,'Anh Bin','Xác nhận '+entries.length+' khoảng chưa đọc'),read:{...p.read,gapAck},gapHistory:[...(p.gapHistory||[]),gapAck],error:''};
 }
 
 // Bỏ qua bước đọc (chỉ dùng clip kho đã có mô tả, hoặc anh muốn tự đánh dấu).
 export function skipRead(p, {now = Date.now()} = {}) {
-  return {...addLog(p, 'Anh Bin', 'Bỏ qua đọc source bằng AI.'), read: {at: now, story: '', skipped: true}, step: Math.max(p.step, 4)};
+  return {...addLog(p, 'Anh Bin', 'Bỏ qua đọc source bằng AI.'), read: {...p.read,coverage:p.read?.coverage ?? applyRead(p,[{clips:[],kho:[],story:''}],{now}).read.coverage,at:now,skipped:true}, step: Math.max(p.step, 4)};
 }
 
 // Thứ tự mặc định: theo giai đoạn, rồi giờ quay, rồi vị trí trong clip.

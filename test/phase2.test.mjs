@@ -1,3 +1,4 @@
+import {setLength as reviseBrief} from '../core/settings.mjs';
 // Giai đoạn 2: kho, kịch bản, dự án, các bước AI (AI được giả lập, không gọi Claude thật).
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -179,7 +180,11 @@ test('các bước AI: khảo sát → họp → chọn → kịch bản → s�
   assert.equal(ctx.calls.length, 4);
   // P0A (F01): kịch bản thử ngắn hơn khoảng anh đặt → phải có lý do ngoại lệ mới duyệt (trước P0A duyệt thẳng: lỗi F01).
   assert.equal(approveScript(ctx, p, {now: 9}).ok, false);
-  const r = approveScript(ctx, p, {now: 9, exceptions: {length: 'kịch bản thử ngắn'}});
+  // D1: reject even with reason. Revise the brief and supply a longer synthetic script.
+  assert.equal(approveScript(ctx,p,{exceptions:{length:"override"}}).ok,false);
+  const revised=structuredClone(reviseBrief(p,{min:0.5,max:1.5}));
+  revised.script.scenes[0].beats[0].say="thử ".repeat(90);
+  const r=approveScript(ctx,revised,{now:9});
   assert.equal(r.ok, true);
   assert.equal(r.project.step, 7);
   assert.equal(r.project.approvedAt, 9);

@@ -1,3 +1,4 @@
+import {setLength as reviseBrief} from '../core/settings.mjs';
 // Làm lại từ video mẫu: lấy lời, tách khung, viết lời mới, chống chép lời, đi hết luồng tới gói dựng.
 // Mọi lượt AI và mạng đều giả lập.
 import {test} from 'node:test';
@@ -264,8 +265,12 @@ test('mẫu: đi hết luồng A-Z (lấy lời → tách khung → chọn → k
   const saved = getProject(data, 'kenh-thu', p.id);
   const no = approveScript(ctx, saved, {now: 5});
   assert.equal(no.ok, false);
-  assert.ok(no.needException.some((x) => x.code === 'length'));
-  const r = approveScript(ctx, saved, {now: 5, exceptions: {length: 'Làm lại video mẫu ngắn'}});
+  assert.ok(no.blockers.some((x) => x.code === 'length'));
+  // D1: reject even with reason. Revise the brief and supply a longer synthetic script.
+  assert.equal(approveScript(ctx,saved,{exceptions:{length:"override"}}).ok,false);
+  const revised=structuredClone(reviseBrief(saved,{min:0.5,max:1.5}));
+  revised.script.scenes[0].beats[0].say="thử ".repeat(90);
+  const r=approveScript(ctx,revised,{now:5});
   assert.equal(r.ok, true);
   assert.equal(r.project.step, 7);
   assert.equal(r.project.script.scenes.length, 4);

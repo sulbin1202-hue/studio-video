@@ -1,11 +1,11 @@
 // Dấu vân tay file nguồn: kích thước + thời điểm sửa + sha1 của 1 MB đầu và 1 MB cuối.
 // Thay nội dung file mà giữ nguyên đường dẫn thì dấu đổi, cache đoạn render liên quan tự mất hiệu lực.
-// Đọc 2 MB mỗi file (không đọc cả file 30 phút), nhớ theo (đường dẫn, kích thước, mtime).
+// Đọc 2 MB mỗi file (không đọc cả file 30 phút).
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 
 const CHUNK = 1024 * 1024;
-const memo = new Map();
+// No cross-job memoization.
 
 export function fingerprint(file) {
   let st;
@@ -14,8 +14,6 @@ export function fingerprint(file) {
   } catch {
     return '';
   }
-  const k = `${file}|${st.size}|${st.mtimeMs}`;
-  if (memo.has(k)) return memo.get(k);
   const h = crypto.createHash('sha1').update(`${st.size}|${st.mtimeMs}|`);
   const fd = fs.openSync(file, 'r');
   try {
@@ -31,6 +29,6 @@ export function fingerprint(file) {
     fs.closeSync(fd);
   }
   const fp = h.digest('hex').slice(0, 16);
-  memo.set(k, fp);
+
   return fp;
 }

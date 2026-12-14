@@ -181,7 +181,7 @@ test('đọc source: tấm ảnh ghép, AI chia đoạn và gắn giai đoạn, 
   assert.equal(p.step, 5);
   // Còn khoảng chưa đọc: chưa được họp/viết kịch bản tới khi anh đọc lại hoặc ghi lý do chấp nhận.
   assert.equal(planStep(ctxOf(p), p, 'hop').ok, false);
-  p = acceptGaps(p, 'đoạn giữa chỉ là chờ cài driver', {hashOf: coverageHash});
+  p = acceptGaps(p, p.read.coverage.gaps.map(g=>({...g,reason:'đoạn giữa chỉ là chờ cài driver'})), {hashOf: coverageHash});
   const plan = planStep(ctxOf(p), p, 'hop');
   assert.match(plan.calls[0].prompt, /Footage anh đã chọn/);
 });
@@ -320,7 +320,7 @@ test('giọng: ước tính credit, đọc mỗi cảnh một mạch, giữ cả
   const checks = ED.reviewChecks(tl, {segIndex: new Map([...idx].map(([k, s]) => [k, k === 'pc#02' ? {...s, result: true} : s])), voice, script, logo: 'logo.png'});
   const by = Object.fromEntries(checks.map((c) => [c.label, c.ok]));
   assert.equal(by['Giọng đọc đủ mọi câu'], true);
-  assert.equal(by['Hình khớp độ dài lời'], true);
+  assert.equal(checks.find(c=>c.code==='av-mismatch').ok, true);
   assert.equal(by['Sub từng chữ'], true);
   assert.equal(by['Không lộ kết quả trước (không spoil)'], true);
   const moved = ED.moveClip(tl, tl.clips.at(-1).uid, 0);

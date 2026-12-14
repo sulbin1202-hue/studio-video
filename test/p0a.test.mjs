@@ -32,7 +32,7 @@ const SHORT = {title: 't', scenes: [{text: 'a', beats: Array.from({length: 11}, 
 test('T-P0A-01 F01: kịch bản 2:45 khi brief 10–15 phút KHÔNG được duyệt nếu không có ngoại lệ', () => {
   const r = approveScript({}, proj(SHORT));
   assert.equal(r.ok, false, 'phải từ chối');
-  assert.ok((r.needException || []).some((x) => x.code === 'length'), 'phải báo cần ngoại lệ độ dài');
+  assert.ok((r.blockers || []).some((x) => x.code === 'length'), 'D1: lệch lớn phải chặn');
   assert.ok(!r.project?.approvedAt, 'không được đánh dấu đã duyệt');
 });
 
@@ -42,13 +42,13 @@ test('T-P0A-02 F01: anh chủ động đặt 2,5–3 phút thì 2:45 duyệt bì
 });
 
 test('T-P0A-03 F01: ngoại lệ độ dài có lý do thì duyệt, lý do được ghi và gắn với đúng nội dung', () => {
-  const r = approveScript({}, proj(SHORT), {now: 5, exceptions: {length: 'Anh muốn bản ngắn thử'}});
+  const r = approveScript({}, proj(SHORT,{min:2.8,max:4}), {now: 5, exceptions: {length: 'Anh muốn bản ngắn thử'}});
   assert.equal(r.ok, true);
   const ex = (r.project.exceptions || []).find((x) => x.code === 'length');
   assert.ok(ex && ex.reason === 'Anh muốn bản ngắn thử' && ex.hash, 'ngoại lệ phải có lý do + dấu nội dung');
   assert.ok(r.project.approval?.script?.hash, 'duyệt phải gắn dấu nội dung');
   // Lý do rỗng không tính.
-  assert.equal(approveScript({}, proj(SHORT), {exceptions: {length: '   '}}).ok, false);
+  assert.equal(approveScript({}, proj(SHORT,{min:2.8,max:4}), {exceptions: {length: '   '}}).ok, false);
 });
 
 test('T-P0A-06 F11: đổi độ dài (brief) sau khi duyệt kịch bản → duyệt hết hiệu lực', async () => {
@@ -138,7 +138,7 @@ function setup() {
 }
 
 // Dựng sẵn một dự án đã đọc source, có kịch bản 2 câu và giọng (file lặng), rồi đi tới timeline + sub bằng nút thật.
-function makeProject(env, {name = 'du an', voiceSec = 4} = {}) {
+function makeProject(env, {name = 'du an', voiceSec = 15} = {}) {
   const {studio, ch, data, src, root} = env;
   const C = {channelId: ch.id};
   const id = studio.create({...C, idea: name, length: {min: 0.5, max: 1}}).project.id;
@@ -149,7 +149,8 @@ function makeProject(env, {name = 'du an', voiceSec = 4} = {}) {
   p.nguon.confirmedAt = 1;
   p.read = {at: 1, story: '', coverage: {total: 20, covered: 20, gapSec: 0, gaps: []}};
   p.orderAt = 1;
-  const say = ['câu một mở hộp', 'câu hai lắp máy'];
+  // D1: 30 s real brief fixture, no broad duration bypass.
+  const say = [words(45),words(45)+' hai'];
   p.script = {title: 'Thử', scenes: [{text: 'c', beats: [beat(say[0], `${key}#01`, 4), beat(say[1], `${key}#02`, 4)]}]};
   const vdir = path.join(root, 'giong-' + id);
   fs.mkdirSync(vdir, {recursive: true});
@@ -171,7 +172,7 @@ function makeProject(env, {name = 'du an', voiceSec = 4} = {}) {
 
 async function renderOf(studio, C, id) {
   const r = studio.render({...C, id, confirmed: true});
-  if (!r.ok) return {blocked: true, error: r.error || ''};
+  if (!r.ok) return {blocked: true, codes:r.blockers?.map(x=>x.code), error: r.error || ''};
   const p = await r.done;
   return {blocked: !p.render || !!p.error, error: p.error || '', p};
 }
@@ -228,6 +229,7 @@ test('T-P0A-09 F05: clip vượt cuối file nguồn → render bị chặn', {t
   studio.reviewApprove({...C, id, exceptions: {length: 'video thử ngắn'}});
   const r = await renderOf(studio, C, id);
   assert.ok(r.blocked, 'clip tới giây 26 của nguồn 20s mà vẫn render');
+  assert.ok(r.codes.includes('source-bounds'));
   assert.match(r.error, /nguồn|biên|vượt/i);
 });
 
@@ -240,6 +242,7 @@ test('T-P0A-13b X8: clip trỏ footage không thuộc dự án → render bị c
   saveProject(data, p);
   studio.reviewApprove({...C, id, exceptions: {length: 'video thử ngắn'}});
   const r = await renderOf(studio, C, id);
+  assert.ok(r.codes.includes('foreign-footage'));
   assert.ok(r.blocked, 'footage không thuộc dự án mà vẫn render');
 });
 
@@ -261,6 +264,14 @@ test('T-P0A-10/11 F04: thay file nguồn cùng đường dẫn → đoạn rende
   assert.ok(fs.statSync(path.join(partDir, parts1[0])).size > 0, 'đoạn 0 byte bị dùng lại');
   const info = await probe({bin: FF, file: r2.p.render.file});
   assert.ok(info.dur > 7, 'file thành phẩm phải đủ dài');
+  const file=path.join(partDir,parts1[0]);
+  const clean=fs.readFileSync(file);
+  for(const bad of [Buffer.alloc(clean.length,42),clean.subarray(0,Math.floor(clean.length/2))]){
+    fs.writeFileSync(file,bad);
+    const rebuilt=await renderOf(studio,C,id);
+    assert.equal(rebuilt.blocked,false,rebuilt.error);
+    assert.ok(fs.readFileSync(file).equals(clean));
+  }
   // Thay nội dung file nguồn, giữ nguyên đường dẫn → khóa đoạn phải khác.
   ff(['-f', 'lavfi', '-i', 'testsrc2=size=160x90:rate=10:duration=20', '-c:v', 'libx264', '-preset', 'ultrafast', src]);
   studio.reviewApprove({...C, id, exceptions: {length: 'video thử ngắn'}});
@@ -274,14 +285,46 @@ test('T-P0A-14 cách ly: hai dự án cùng kênh, cùng file nguồn → cache,
   const env = setup();
   const {studio, data, ch} = env;
   const a = makeProject(env, {name: 'du an A'});
-  const b = makeProject(env, {name: 'du an B', voiceSec: 3});
+  const b = makeProject(env, {name: 'du an B', voiceSec: 16});
   for (const x of [a, b]) studio.reviewApprove({...x.C, id: x.id, exceptions: {length: 'video thử ngắn'}});
   const ra = await renderOf(studio, a.C, a.id);
   const rb = await renderOf(studio, b.C, b.id);
   assert.ok(!ra.blocked && !rb.blocked, ra.error + rb.error);
   assert.notEqual(path.dirname(ra.p.render.file), path.dirname(rb.p.render.file));
+  const ca=path.join(path.dirname(ra.p.render.file),'doan');
+  const cb=path.join(path.dirname(rb.p.render.file),'doan');
+  const first=d=>fs.readdirSync(d).find(x=>x.endsWith('.mp4'));
+  const bFile=path.join(cb,first(cb)), original=fs.readFileSync(bFile);
+  fs.writeFileSync(path.join(ca,first(ca)),'corrupt');
+  assert.ok(fs.readFileSync(bFile).equals(original));
   const pa = getProject(data, ch.id, a.id);
   const pb = getProject(data, ch.id, b.id);
   assert.ok(pb.tl.clips.every((c) => !String(c.seg).includes(a.id)));
   assert.ok(pa.voice.beats.every((x) => !pb.voice.beats.some((y) => y.file === x.file)), 'giọng dùng chung giữa 2 dự án');
 });
+
+test('C4 changing source during render never promotes output',async()=>{
+ const env=setup(), {studio,src}=env
+ const {C,id}=makeProject(env)
+ assert.equal(studio.reviewApprove({...C,id}).ok,true)
+ const task=studio.render({...C,id,confirmed:true})
+ assert.ok(task.ok)
+ await Promise.resolve()
+ const now=new Date(Date.now()+90000)
+ fs.utimesSync(src,now,now)
+ const result=await task.done
+ assert.match(result.error,/STALE/)
+ assert.ok(!result.render)
+})
+test('J1 late job must not overwrite newer state',async()=>{
+ const env=setup(), {studio,data,ch}=env
+ const {C,id}=makeProject(env)
+ assert.equal(studio.reviewApprove({...C,id}).ok,true)
+ const task=studio.render({...C,id,confirmed:true})
+ assert.ok(task.ok)
+ await Promise.resolve()
+ const newer=getProject(data,ch.id,id)
+ saveProject(data,{...newer,revision:'new',busy:''})
+ assert.match((await task.done).error,/STALE/)
+ assert.equal(getProject(data,ch.id,id).revision,'new')
+})

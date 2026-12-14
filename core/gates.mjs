@@ -18,7 +18,7 @@ export function scriptHash(p) {
   const s = p?.script;
   const L = lengthOf(p);
   return sha({
-    v: 1,
+    v: 2, brief: p.settings?.briefRevision, requirements: p.settings?.requirements, format: p.settings?.format,
     len: [L.min, L.max],
     title: s?.title || '',
     scenes: (s?.scenes || []).map((sc) => (sc.beats || []).map((b) => ({say: b.say, f: (b.footage || []).map((f) => f.id)}))),
@@ -36,7 +36,7 @@ export function reviewHash(p, {logo = ''} = {}) {
     beats: (tl?.beats || []).map((b) => [b.start, b.dur]),
     subs: (tl?.subs || []).map((s) => [s.t, s.s, s.e]),
     music: tl?.music ? [tl.music.file || '', tl.music.vol ?? null] : null,
-    voice: (p?.voice?.beats || []).map((v) => [v?.say || '', v?.hash || '', v?.file || '']),
+    voice: (p?.voice?.beats || []).map((v) => [v?.say || '', v?.hash || '', v?.file || '',v?.dur]),
     logo,
   });
 }
@@ -63,7 +63,7 @@ export function approveScope(p, scope, issues, {hash, exceptions = {}, now = Dat
     else if (!validException(p, x.code, hash)) need.push(x);
   }
   if (need.length) return {ok: false, needException: need, error: 'Cần anh ghi lý do cho ngoại lệ: ' + need.map((n) => n.label).join('; ')};
-  const kept = (p.exceptions || []).filter((x) => !add.some((a) => a.code === x.code && a.scope === x.scope));
+  const kept = p.exceptions || [];
   return {ok: true, project: {...p, approval: {...(p.approval || {}), [scope]: {at: now, hash}}, exceptions: [...kept, ...add].slice(-100)}};
 }
 
@@ -71,12 +71,18 @@ export function approveScope(p, scope, issues, {hash, exceptions = {}, now = Dat
 export function sourceGapIssues(p) {
   const cov = p?.read?.coverage;
   if (!cov || !cov.gaps?.length) return [];
-  if (p.read.gapAck?.hash === coverageHash(cov) && String(p.read.gapAck.reason || '').trim()) return [];
-  return [issue('source-gap', KIND.EXCEPTION, 'Source còn khoảng trống chưa đọc', `${cov.gaps.length} khoảng, tổng ${Math.round(cov.gapSec)} giây chưa đọc`)];
+  const ack=p.read.gapAck;
+  if (ack?.hash===coverageHash(cov) && cov.gaps.every((g,i)=>ack.entries?.[i]?.reason?.trim() && ack.entries[i].key===g.key && ack.entries[i].from===g.from && ack.entries[i].to===g.to)) return [];
+  return [issue('source-gap', KIND.BLOCKER, 'Source còn khoảng trống chưa đọc', `${cov.gaps.length} khoảng, tổng ${Math.round(cov.gapSec)} giây chưa đọc`)];
 }
 export const coverageHash = (cov) => sha({g: (cov?.gaps || []).map((g) => [g.key, g.from, g.to])});
 
 // ---- Cổng duyệt kịch bản (tiền sản xuất) ----
+export function durationKind(p,sec) {
+  const {minSec,maxSec}=lengthOf(p);
+  const bound=sec<minSec?minSec:maxSec;
+  return Number.isFinite(sec)&&sec>0&&Math.abs(sec-bound)<=Math.min(15,bound*0.05)?KIND.EXCEPTION:KIND.BLOCKER;
+}
 export function scriptIssues(p, {segments = null, totalSec = 0, lengthOk = true, lengthText = ''} = {}) {
   const out = [];
   if (!p?.script?.scenes?.length) out.push(issue('no-script', KIND.BLOCKER, 'Chưa có kịch bản'));
@@ -85,7 +91,7 @@ export function scriptIssues(p, {segments = null, totalSec = 0, lengthOk = true,
     const bad = [...new Set((p.script?.scenes || []).flatMap((sc) => sc.beats.flatMap((b) => (b.footage || []).map((f) => f.id))))].filter((id) => !ids.has(id));
     if (bad.length) out.push(issue('foreign-footage', KIND.BLOCKER, 'Kịch bản trỏ tới footage không thuộc dự án', bad.slice(0, 5).join(', ')));
   }
-  if (!lengthOk) out.push(issue('length', KIND.EXCEPTION, `Độ dài ngoài khoảng anh đặt (${lengthOf(p).label})`, lengthText || `khoảng ${Math.round(totalSec)} giây`));
+  if (!lengthOk) out.push(issue('length', durationKind(p,totalSec), `Độ dài ngoài khoảng anh đặt (${lengthOf(p).label})`, lengthText || `khoảng ${Math.round(totalSec)} giây`));
   out.push(...sourceGapIssues(p));
   return out;
 }
@@ -96,6 +102,7 @@ export function preRenderIssues(p, {library = [], fileOf = () => '', exists = ()
   const out = [];
   const tl = p?.tl;
   if (!tl || !tl.clips?.length) return [issue('no-timeline', KIND.BLOCKER, 'Chưa có timeline')];
+  out.push(...sourceGapIssues(p));
   const st = approvalState(p, {logo});
   if (st.script !== 'valid') out.push(issue('script-approval', KIND.BLOCKER, st.script === 'stale' ? 'Kịch bản đã đổi sau khi duyệt (hoặc duyệt từ bản cũ), anh duyệt lại kịch bản' : 'Kịch bản chưa duyệt'));
   if (st.review !== 'valid') out.push(issue('review-approval', KIND.BLOCKER, st.review === 'stale' ? 'Dự án đã sửa sau Duyệt tổng (sub, timeline, giọng, nhạc hoặc độ dài), anh duyệt lại' : 'Chưa Duyệt tổng'));
@@ -115,7 +122,7 @@ export function preRenderIssues(p, {library = [], fileOf = () => '', exists = ()
       continue;
     }
     const d = srcDur(s);
-    if (c.in < 0 || (d > 0 && c.out > d + 0.05)) over.push(`${c.seg} giây ${c.in}–${c.out} / nguồn ${d}s`);
+    if (![c.in,c.out,c.speed ?? 1].every(Number.isFinite) || (c.out-c.in)/(c.speed??1)<0.05 || (c.speed ?? 1)<=0 || c.in < 0 || (d > 0 && c.out > d + 0.05)) over.push(`${c.seg} giây ${c.in}–${c.out} / nguồn ${d}s`);
   }
   if (foreign.length) out.push(issue('foreign-footage', KIND.BLOCKER, 'Timeline có footage không thuộc dự án', [...new Set(foreign)].slice(0, 5).join(', ')));
   if (missing.length) out.push(issue('missing-media', KIND.BLOCKER, 'File footage không còn trên máy', [...new Set(missing)].slice(0, 5).join(', ')));

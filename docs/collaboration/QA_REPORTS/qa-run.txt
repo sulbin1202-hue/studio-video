@@ -1,0 +1,33 @@
+✔ QA02 skip and blanket (5.105ms)
+✔ QA03 exact union (1.1992ms)
+✔ QA03 no cap (2.8832ms)
+✔ QA07 invalid cut (0.8082ms)
+✔ QA08 per beat (1.4323ms)
+✔ D1 major override and ABA brief (1.2209ms)
+✔ QA01 fake stable path injection (0.2956ms)
+✔ QA brief cinematic & required tracks (0.6069ms)
+✔ C3 filter and config change (1.1782ms)
+✔ T-P0A-01 F01: kịch bản 2:45 khi brief 10–15 phút KHÔNG được duyệt nếu không có ngoại lệ (1.0644ms)
+✔ T-P0A-02 F01: anh chủ động đặt 2,5–3 phút thì 2:45 duyệt bình thường (0.2895ms)
+✔ T-P0A-03 F01: ngoại lệ độ dài có lý do thì duyệt, lý do được ghi và gắn với đúng nội dung (0.7204ms)
+✔ T-P0A-06 F11: đổi độ dài (brief) sau khi duyệt kịch bản → duyệt hết hiệu lực (1.0725ms)
+✔ T-P0A-08 F05: khớp hình theo lời không kéo clip vượt cuối file nguồn (0.5952ms)
+✔ T-P0A-12 F06: đọc chỉ phủ 479/1800 s → báo lỗ, giữ footage chưa đọc, chặn viết kịch bản tới khi anh xử lý (3.3938ms)
+✔ T-P0A-13a X8: renderJobs không âm thầm bỏ clip thiếu file (0.4189ms)
+✔ T-P0A-15: hồ sơ Dev dùng thư mục riêng và không cập nhật; Stable giữ nguyên (1.5227ms)
+✔ T-P0A-04/05/07 F02+F11: render cần Duyệt tổng còn hiệu lực; sửa sau duyệt phải duyệt lại; blocker không vượt được (8528.5613ms)
+✔ T-P0A-06b F11: đổi độ dài sau khi duyệt kịch bản → Chốt điểm cắt bị chặn tới khi duyệt lại (728.6773ms)
+✔ T-P0A-09 F05: clip vượt cuối file nguồn → render bị chặn (714.6885ms)
+✔ T-P0A-13b X8: clip trỏ footage không thuộc dự án → render bị chặn (691.3198ms)
+✔ T-P0A-10/11 F04: thay file nguồn cùng đường dẫn → đoạn render mới; đoạn hỏng/dở không được dùng lại (20149.1802ms)
+✔ T-P0A-14 cách ly: hai dự án cùng kênh, cùng file nguồn → cache, giọng, bản xuất tách riêng (8650.4562ms)
+✔ C4 changing source during render never promotes output (1089.7196ms)
+✔ J1 late job must not overwrite newer state (1129.3736ms)
+ℹ tests 25
+ℹ suites 0
+ℹ pass 25
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 41823.684

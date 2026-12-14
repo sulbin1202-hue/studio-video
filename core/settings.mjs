@@ -33,8 +33,7 @@ export function lengthOf(p) {
   const minSec = Math.round(min * 60);
   const maxSec = Math.round(max * 60);
   const targetSec = Math.round((minSec + maxSec) / 2);
-  // Khoảng 10-15 phút đã rộng, không cần nới. Khoảng một số (3-3) thì cho lệch 10% hoặc 15 giây.
-  const tol = maxSec - minSec >= 60 ? 0 : Math.max(15, Math.round(targetSec * 0.1));
+  const tol = 0; // D1: approval exceptions explicitly recorded at the gate.
   return {min, max, minSec, maxSec, targetSec, tol, label: min === max ? `${fmtMin(min)} phút` : `${fmtMin(min)}–${fmtMin(max)} phút`};
 }
 
@@ -42,8 +41,8 @@ const fmtMin = (m) => String(m).replace('.', ',');
 
 export function lengthVerdict(p, sec) {
   const L = lengthOf(p);
-  if (sec < L.minSec - L.tol) return {ok: false, dir: 'ngan', text: `Video khoảng ${fmtTime(sec)}, ngắn hơn khoảng anh đặt (${L.label}).`};
-  if (sec > L.maxSec + L.tol) return {ok: false, dir: 'dai', text: `Video khoảng ${fmtTime(sec)}, dài hơn khoảng anh đặt (${L.label}).`};
+  if (sec < L.minSec) return {ok: false, dir: 'ngan', text: `Video khoảng ${fmtTime(sec)}, ngắn hơn khoảng anh đặt (${L.label}).`};
+  if (sec > L.maxSec) return {ok: false, dir: 'dai', text: `Video khoảng ${fmtTime(sec)}, dài hơn khoảng anh đặt (${L.label}).`};
   return {ok: true, dir: '', text: `Video khoảng ${fmtTime(sec)}, đúng khoảng anh đặt (${L.label}).`};
 }
 
@@ -53,8 +52,14 @@ export function fmtTime(sec) {
 }
 
 // Chỉ anh được đổi cài đặt (gọi từ nút trên giao diện). Ghi nhật ký để biết ai đổi, lúc nào.
-export function setLength(p, {min, max}, {now = Date.now()} = {}) {
+export function setLength(p, {min, max, requirements, format}, {now = Date.now()} = {}) {
   const length = normalizeLength({min, max}, settingsOf(p).length);
   const log = [...(p.log || []), {t: now, dept: 'Anh Bin', text: `Đặt độ dài video ${length.min}–${length.max} phút.`}];
-  return {...p, settings: {...(p.settings || {}), length}, log};
+  const prev=settingsOf(p).length;
+  const policy={...(p.settings?.requirements||{})};
+  for(const k of ['voice','subtitle','music','logo'])if(typeof requirements?.[k]==='boolean')policy[k]=requirements[k];
+  const nextFormat=['cinematic','standard'].includes(format)?format:p.settings?.format;
+  if(prev.min===length.min&&prev.max===length.max&&JSON.stringify(policy)===JSON.stringify(p.settings?.requirements||{})&&nextFormat===p.settings?.format)return p;
+  const briefRevision=(p.settings?.briefRevision||0)+1;
+  return {...p,settings:{...p.settings,length,briefRevision,requirements:policy,format:nextFormat},briefHistory:[...(p.briefHistory||[]),{briefRevision,prev,length,requirements:policy,format:nextFormat,at:now}],log};
 }

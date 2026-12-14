@@ -17,7 +17,7 @@ import {createStudio} from './core/studio.mjs';
 import {winConsoleCommand} from './core/winconsole.mjs';
 import {resolveGit, checkUpdate, applyUpdate} from './core/update.mjs';
 import {loadLog, saveLog, recordCall, summarize} from './core/quota.mjs';
-import {profileOf, profilePaths} from './core/profile.mjs';
+import {profileOf, profilePaths, scopedData} from './core/profile.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 // Hồ sơ Dev (BIN_STUDIO_PROFILE=dev hoặc --dev): cấu hình, dữ liệu, cache, log, bản xuất riêng; không cập nhật.
@@ -31,7 +31,9 @@ const running = new Set();
 
 
 function config() {
-  return loadConfig(CONFIG_FILE(), {dataDir: defaultDataDir({home: os.homedir(), name: PATHS.dataName})});
+  const dataDir=defaultDataDir({home:os.homedir(),name:PATHS.dataName});
+  const cfg=loadConfig(CONFIG_FILE(),{dataDir});
+  return scopedData(PATHS,cfg,dataDir);
 }
 const quotaFile = (cfg) => path.join(cfg.dataDir, 'he-thong', 'han-muc.json');
 const claudeBin = () => resolveClaudeBin({});
@@ -49,7 +51,7 @@ function firstRun() {
   const cfg = config();
   fs.mkdirSync(cfg.dataDir, {recursive: true});
   if (!fs.existsSync(CONFIG_FILE())) saveConfig(CONFIG_FILE(), cfg);
-  if (!listChannels(cfg.dataDir).length) {
+  if (PATHS.update && !listChannels(cfg.dataDir).length) {
     const legacy = findLegacyStudio(os.homedir(), cfg.legacyStudioDir);
     if (legacy) {
       const r = importLegacyStudio(cfg.dataDir, legacy);
@@ -83,7 +85,7 @@ ipcMain.handle('state', () => state());
 
 ipcMain.handle('config:save', (_e, patch) => {
   const cfg = config();
-  saveConfig(CONFIG_FILE(), {...cfg, ...patch, models: {...cfg.models, ...(patch.models || {})}});
+  saveConfig(CONFIG_FILE(), {...cfg, ...patch, dataDir:cfg.dataDir, models: {...cfg.models, ...(patch.models || {})}});
   return state();
 });
 
@@ -105,6 +107,7 @@ ipcMain.handle('legacy:pick', async () => {
 });
 
 ipcMain.handle('data:pick', async () => {
+  if (!PATHS.update) return state();
   const r = await dialog.showOpenDialog(win, {title: 'Chọn nơi lưu dữ liệu Bin Studio', properties: ['openDirectory', 'createDirectory']});
   if (r.canceled || !r.filePaths[0]) return state();
   const cfg = config();

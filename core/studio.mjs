@@ -17,7 +17,7 @@ import {STEPS, createProject, getProject, saveProject, listProjects, projectPath
 import {chooseOption, editOption, editScript, approveScript, loadModel, pasteModel, planStep, runPlanned} from './pipeline.mjs';
 import {khoClips, addKhoClips, addFiles, removeSource, setFileInfo, confirmNguon, projectSegments, librarySegments, nguonOf, VIDEO_EXT} from './nguon.mjs';
 import {STAGES, framesDir, prepareSource, mergePrepared, pendingReads, runReads, skipRead, defaultOrder, setMarks, confirmOrder, acceptGaps} from './doc.mjs';
-import {approvalState, approveScope, reviewHash, preRenderIssues, coverageHash, KIND} from './gates.mjs';
+import {approvalState, approveScope, reviewHash, preRenderIssues, sourceGapIssues, coverageHash, KIND} from './gates.mjs';
 import {fingerprint} from './vantay.mjs';
 import {runFfmpeg, listFrames, thumbAt, probe, previewArgs} from './media.mjs';
 import * as ED from './edit.mjs';
@@ -138,6 +138,7 @@ export function createStudio(deps) {
     busy.add(key);
     p = save({...p, busy: label, error: ''});
     notify(channelId, id);
+    const initial=fn===renderProject?JSON.stringify(p):null;
     const done = (async () => {
       await null;
       try {
@@ -145,7 +146,10 @@ export function createStudio(deps) {
       } catch (e) {
         p = {...p, error: 'Lỗi: ' + e.message};
       }
-      const out = save({...p, busy: ''});
+      const current=fn===renderProject?get(channelId,id):null;
+      const out=fn===renderProject && JSON.stringify(current)!==initial
+        ? {...current,error:'STALE: không ghi đè dự án đã đổi.'}
+        : save({...p, busy: ''});
       busy.delete(key);
       progress.delete(key);
       notify(channelId, id);
@@ -276,7 +280,7 @@ export function createStudio(deps) {
       spendTotal: spendSummary(p),
       approval: approvalState(p, {logo}),
       coverage: p.read?.coverage || null,
-      gapAccepted: !!(p.read?.gapAck && p.read.coverage && p.read.gapAck.hash === coverageHash(p.read.coverage)),
+      gapAccepted: !!p.read?.gapAck && !sourceGapIssues(p).length,
     };
   }
 
@@ -317,7 +321,7 @@ export function createStudio(deps) {
         const pv = await runFfmpeg({bin, args: previewArgs(c.file, info.dur, tmp), timeoutMs: 120000}).done;
         if (pv.ok) fs.renameSync(tmp, path.join(dir, 'preview.mp4'));
         const cur = get(channelId, id);
-        if (!cur) break;
+        if (!cur || busy.has(key)) break;
         const n = nguonOf(cur);
         const clips = n.clips.map((x) => (x.key === c.key ? {...x, dur: info.dur || x.dur, created: info.created || x.created || 0, vertical: !!info.vertical, poster: r.ok, posterFail: !r.ok, preview: pv.ok, previewFail: !pv.ok} : x));
         save({...cur, nguon: {...n, clips}});
@@ -419,7 +423,7 @@ export function createStudio(deps) {
   // ---- Render trên máy (không tốn AI, chỉ tốn thời gian máy) ----
   async function renderProject(ctx, p) {
     if (!p.tl) return {...p, error: 'Chưa có timeline.'};
-    const bl = renderIssues(ctx, p).filter((x) => x.kind === KIND.BLOCKER);
+    const bl = [...renderIssues(ctx,p).filter(x=>x.code==='review-approval'), ...reviewIssues(ctx,p)].filter((x) => x.kind === KIND.BLOCKER);
     if (bl.length) return {...p, error: 'Chưa render được: ' + bl.map((b) => b.label).join('; ')};
     const idx = indexSegments(ctx.library);
     const outDir = path.join(ctx.projDir, 'xuat');
@@ -433,12 +437,20 @@ export function createStudio(deps) {
     }
     const out = path.join(outDir, `${p.id}.mp4`);
     const rc = {w: 1920, h: 1080, fps: 30, crf: 20, ...(ctx.cfg.render || {})};
+    const sources=new Map();
+    const track=file=>{
+      if(!sources.has(file))sources.set(file,fingerprint(file));
+      return sources.get(file);
+    };
+    const stale=()=>JSON.stringify(get(p.channelId,p.id))!==JSON.stringify(p) ||
+      [...sources].some(([file,fp])=>!fp||fingerprint(file)!==fp);
+    for(const file of [...(p.voice?.beats||[]).map(v=>v?.file),p.tl.music?.file,logoOf(ctx)].filter(Boolean))track(file);
     const plan = ED.renderJobs(p.tl, {
       fileOf: (sid) => {
         const s = idx.get(sid);
         return s ? segFile(ctx, s) : '';
       },
-      fpOf: fingerprint,
+      fpOf: track,
       voiceFiles: p.tl.beats.map((b, i) => p.voice?.beats?.[i]?.file || ''),
       logo: logoOf(ctx),
       out: ED.tmpName(out),
@@ -447,6 +459,11 @@ export function createStudio(deps) {
     });
     if (!plan.ok) return {...p, error: plan.error};
     const bin = deps.ffmpeg(ctx.engineDir);
+    const decodes = async file => {
+      const run=runFfmpeg({bin,args:['-v','error','-xerror','-i',file,'-map','0:v:0','-f','null','-'],cwd:partDir});
+      renders.add(run);
+      try { return (await run.done).ok; } finally { renders.delete(run); }
+    };
     const started = now();
     // (1) từng đoạn: file đã có (cùng điểm cắt, cùng khung) thì giữ.
     const totalLen = plan.parts.reduce((a, x) => a + x.len, 0);
@@ -461,7 +478,8 @@ export function createStudio(deps) {
     for (const [k, part] of plan.parts.entries()) {
       const final = path.join(partDir, part.file);
       // Chỉ dùng lại đoạn đã render xong và đã kiểm (file tạm .dang.mp4 không bao giờ được dùng lại).
-      if (!goodFile(final)) {
+      const cached=goodFile(final)?await probe({bin,file:final}):null;
+      if (!(cached?.dur>0 && Math.abs(cached.dur-part.len)<=0.3 && await decodes(final))) {
         fs.rmSync(final, {force: true});
         setProgress(p, `Dựng đoạn ${k + 1}/${plan.parts.length}`, Math.round((doneLen / totalLen) * 80));
         const tmp = path.join(partDir, ED.tmpName(part.file));
@@ -470,10 +488,11 @@ export function createStudio(deps) {
         const r = await run.done;
         renders.delete(run);
         const info = r.ok ? await probe({bin, file: tmp}) : null;
-        if (!r.ok || !goodFile(tmp) || !(info?.dur >= part.len - 0.3)) {
+        if (!r.ok || !goodFile(tmp) || !(info?.dur>0 && Math.abs(info.dur-part.len)<=0.3 && await decodes(tmp))) {
           fs.rmSync(tmp, {force: true});
           return {...p, error: `Render lỗi ở đoạn ${k + 1}: ${r.ok ? `file đoạn không đạt (dài ${info?.dur || 0}s, cần ${part.len}s)` : r.stderr.slice(-400)}`};
         }
+        if(stale())return {...p,error:'STALE: nguồn hoặc dự án đã đổi.'};
         fs.renameSync(tmp, final);
       }
       doneLen += part.len;
@@ -505,6 +524,7 @@ export function createStudio(deps) {
       fs.rmSync(outTmp, {force: true});
       return {...p, error: `Render ra file không đạt (dài ${done?.dur || 0}s, cần ${Math.round(plan.total)}s). Bản cũ được giữ nguyên.`};
     }
+    if(stale())return {...p,error:'STALE: nguồn hoặc dự án đã đổi.'};
     fs.renameSync(outTmp, out);
     // Giữ 300 đoạn mới nhất, xóa đoạn cũ không còn dùng.
     const keep = new Set([...plan.parts.map((x) => x.file), 'danh-sach.txt']);
@@ -543,6 +563,8 @@ export function createStudio(deps) {
     const idx = indexSegments(ctx.library);
     const checks = p.tl && p.script ? ED.reviewChecks(p.tl, {segIndex: idx, voice: p.voice, script: p.script, logo: logoOf(ctx), project: p}) : [];
     const fromChecks = checks.filter((c) => !c.ok).map((c) => ({code: c.code || 'check', kind: c.kind || KIND.BLOCKER, label: c.label, detail: c.detail}));
+    const files=[...(p.voice?.beats||[]).map(v=>v?.file),p.tl?.music?.file,logoOf(ctx)].filter(Boolean);
+    if(files.some(f=>!fs.existsSync(f)))fromChecks.push({code:'missing-track',kind:KIND.BLOCKER,label:'Thiếu tệp giọng, nhạc hoặc logo đã chọn'});
     return [...fromChecks, ...renderIssues(ctx, p).filter((x) => x.code !== 'review-approval')];
   }
   // Timeline cũ chưa ghi thời lượng nguồn: gắn vào để mọi thao tác kẹp trong biên.
@@ -588,7 +610,7 @@ export function createStudio(deps) {
       if (r.ok) notify(channelId, r.project.id);
       return r;
     },
-    setLength: ({channelId, id, min, max}) => mutate(channelId, id, (p) => setLength(p, {min, max}, {now: now()})),
+    setLength: ({channelId, id, min, max,requirements,format}) => mutate(channelId, id, (p) => setLength(p, {min, max,requirements,format}, {now: now()})),
 
     // Bước 2: chọn source (chỉ clip anh chọn).
     kho: ({channelId, id}) => {
@@ -707,7 +729,7 @@ export function createStudio(deps) {
       const p = get(channelId, id);
       const ctx = p && ctxFor(channelId, p);
       if (!ctx) return {ok: false, error: 'Không thấy dự án.'};
-      const bl = renderIssues(ctx, p).filter((x) => x.kind === KIND.BLOCKER);
+      const bl = [...renderIssues(ctx,p).filter(x=>x.code==='review-approval'), ...reviewIssues(ctx,p)].filter((x) => x.kind === KIND.BLOCKER);
       if (bl.length) return {ok: false, blockers: bl, error: 'Chưa render được: ' + bl.map((b) => `${b.label}${b.detail ? ` (${b.detail})` : ''}`).join('; ')};
       return runStep(channelId, id, 'Máy đang render video...', renderProject);
     },

@@ -33,3 +33,20 @@ test('D1 major override and ABA brief',()=>{
  assert.equal(approve(598).project.exceptions[0].reason,'owner')
  assert.notEqual(scriptHash(setLength(setLength(p,{min:3,max:4}),p.settings.length)),scriptHash(p))
 })
+
+import {profilePaths,scopedData} from '../core/profile.mjs'
+import {renderJobs} from '../core/edit.mjs'
+test('QA01 fake stable path injection',()=>{
+ const paths=profilePaths('dev',{appData:'fake',userData:'stable'})
+ assert.equal(scopedData(paths,{dataDir:'stable'},'dev').dataDir,'dev')
+ assert.equal(paths.update,false)
+})
+test('QA brief cinematic & required tracks',()=>{
+ const run=requirements=>reviewChecks({clips:[{in:0,out:30,beat:0}],beats:[{i:0,start:0,dur:30}],subs:[]},{script:p.script,segIndex:new Map(),project:{settings:{length:{min:0.5,max:1},format:'cinematic',requirements}}}).filter(x=>x.kind==='blocker'&&!x.ok).map(x=>x.code)
+ assert.deepEqual(run({}),[])
+ assert.deepEqual(run({voice:true,subtitle:true,logo:true,music:true}).sort(),['no-logo','no-music','subtitle-required','voice-missing'])
+})
+test('C3 filter and config change',()=>{
+ const name=w=>renderJobs({clips:[{in:0,out:4,beat:0,seg:'a'}],beats:[{i:0,start:0,dur:4}],subs:[]},{fileOf:()=>'/fake',w}).parts[0].file
+ assert.notEqual(name(1280),name(720))
+})
