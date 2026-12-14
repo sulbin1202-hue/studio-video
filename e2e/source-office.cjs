@@ -14,14 +14,16 @@ window.onerror=(m,f,n)=>errors.push(m+' '+n);
 window.onunhandledrejection=e=>errors.push(String(e.reason));
 window.alert=m=>errors.push(m);
 window.saved=[];
-const fixture={project:{id:'p',channelId:'ch',title:'QA',step:2,log:[],nguon:{clips:[]},rev:'a'},
+const fixture={project:{id:'p',channelId:'ch',title:'QA',employeeResults:{demo:{proposal:'Draft'}},step:2,log:[],nguon:{clips:[]},rev:'a'},
 steps:[{n:1},{n:2}],length:{},budget:{},nguon:{clips:[],khoTotal:2}};
 const files={files:[{name:'a.mp4',file:'a.mp4',size:10}]};
 window.bs={onProjectChanged(){},onChatEvent(){},projects:async()=>[fixture.project],project:async()=>fixture,
 nguonPickFolder:async()=>({...files,dir:'fake'}),nguonPickFiles:async()=>files,
 nguonKho:async()=>[{clip:'one'},{clip:'two'}],
 nguonAddKho:async(c,p,v)=>saved.push(...v),nguonAddFiles:async(c,p,v)=>saved.push(...v),
-workspace:async()=>({roles:Array.from({length:8},(_,i)=>'Role '+i),jobs:[],tasks:[],rev:'a',legacy:window.old?{missing:[]}:null})};`;
+workspace:async a=>{
+ if(a.op==='assign'){window.assigned=[a.role,a.text];return {}}
+ return ({roles:['Chiến lược','Footage','Biên kịch','Đạo diễn','Dựng phim','Âm thanh','Kiểm định','Xuất bản'],jobs:window.active||[],tasks:window.old?[]:[{id:"demo",role:1,status:"READY_FOR_REVIEW"}],rev:fixture.project.rev,legacy:window.old?{missing:[]}:null})}};`;
 fs.writeFileSync(path.join(dir,'ui/mock.js'),mock);
 const html=path.join(dir,'ui/index.html');
 fs.writeFileSync(html,fs.readFileSync(html,'utf8').replace('<script src="md.js">','<script src="mock.js"></script><script src="md.js">'));
@@ -32,8 +34,35 @@ async function check(){
    q(s).click();await new Promise(r=>setTimeout(r,25));
  };
  await click('[data-tool=office]');await click('#toolProjects button');
- const desks=()=>{if(document.querySelectorAll('dialog[open] .depth .desk').length!==8)throw Error('office '+errors)};
- desks();await click('[data-op=close]');
+ const desks=()=>{if(document.querySelectorAll('dialog[open] .crew-list button').length!==8)throw Error('office '+errors)};
+ desks();
+ const room=q('#ws-room'),rect=room.getBoundingClientRect();
+ window.snapshot=room.toDataURL();
+ room.dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:rect.left+rect.width*357/1080,clientY:rect.top+rect.height*315/500}));
+ await new Promise(r=>setTimeout(r,60));
+ if(!q('.crew-list .chosen').textContent.includes('Thảo Vy'))throw Error('hit test '+q('.crew-list .chosen').textContent);
+ await click('[data-op=hello]');
+ if(!q('#ws-talk').textContent.includes('Chào Bin'))throw Error('hello');
+ await click('[data-op=motion]');
+ await click('[data-op=toggle]');
+ if(document.querySelectorAll('.desk').length!==8)throw Error('2D');
+ await click('[data-op=toggle]');
+ await click('.crew-list button');
+ await click('[data-op=handoff]');
+ if(window.assigned||!q('#ws-text').value.includes('Draft'))throw Error('handoff');
+ await click('[data-op=assign]');
+ if(window.assigned?.[0]!==2)throw Error('assign '+errors);
+ window.active=[{role:2,status:'RUNNING',type:'test'}];fixture.project.rev='b';
+ await new Promise(r=>setTimeout(r,2400));
+ if(!q('#ws-talk')?.textContent.includes('RUNNING'))throw Error('job refresh '+errors);
+ const start=q('#ws-room').toDataURL();
+ window.jobSnapshot=start;
+ await new Promise(r=>setTimeout(r,400));
+ if(start===q('#ws-room').toDataURL())throw Error('animation');
+ window.active=[];fixture.project.rev='c';
+ await new Promise(r=>setTimeout(r,2200));
+ if(!q('#ws-talk')?.textContent.includes('Đang nghỉ'))throw Error('idle');
+ await click('[data-op=close]');
  await click('#addFolder');await click('#pfOk');
  await click('#addFiles');await click('#pfOk');
  await click('[data-tool=kho]');await click('[data-k=one]');
@@ -57,9 +86,17 @@ app.whenReady().then(async()=>{
  fs.mkdirSync(path.join(dir,'fake'));
  fs.writeFileSync(path.join(dir,'fake','test.mp4'),'fake');
  if(scanFolder(path.join(dir,'fake')).length!==1)throw Error('folder');
+ await operate({data:dir,studio},{op:'assign',channelId,id,rev,role:3,text:'Test draft'});
+ const after=await operate({data:dir,studio},{op:'info',channelId,id,rev});
+ if(!after.tasks.some(t=>t.role===3&&t.text==='Test draft'&&t.status==='PENDING'))throw Error('real queue');
  console.log('PASS SQLite office and folder scan');
  const w=new BrowserWindow({show:false,webPreferences:{backgroundThrottling:false}});
  await w.loadFile(html);
  console.log(await w.webContents.executeJavaScript('('+check.toString()+')()'));
+ if(process.argv.includes('--snapshot')){
+  fs.writeFileSync(path.join(dir,'qa.png'),Buffer.from((await w.webContents.executeJavaScript('window.snapshot')).split(',')[1],'base64'));
+  fs.writeFileSync(path.join(dir,'job.png'),Buffer.from((await w.webContents.executeJavaScript('window.jobSnapshot')).split(',')[1],'base64'));
+  console.log(dir);
+ }
  app.exit(0);
 }).catch(e=>{console.error(e);app.exit(1)});
