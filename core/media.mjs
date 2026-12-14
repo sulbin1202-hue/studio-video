@@ -63,7 +63,7 @@ export function parseProbe(stderr) {
 
 export async function probe({bin, file, spawn}) {
   const r = await runFfmpeg({bin, args: ['-hide_banner', '-i', file], spawn, timeoutMs: 30000}).done;
-  return parseProbe(r.stderr);
+  return {...parseProbe(r.stderr),audio:/Audio:/.test(r.stderr)};
 }
 
 export const SHEET_COLS = 4;

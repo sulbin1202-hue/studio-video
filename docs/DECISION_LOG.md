@@ -1,0 +1,33 @@
+# DECISION_LOG
+
+## Đã quyết (từ anh Bin)
+- 2026-12-12: Độ dài anh đặt luôn thắng; bỏ luật cũ "~3 phút, dưới 5".
+- 2026-12-07: Giọng C (từ điển Nam bộ + Eleven v3) là mặc định; thay luật cũ "không giọng AI".
+- 2026-12-07: Không tự cắt Shorts; Shorts là video mới, duyệt kịch bản trên giấy trước.
+- 2026-12-13: 20 quy tắc kỹ thuật vĩnh viễn; chưa rebuild, Phase 0 trước.
+
+## Anh Bin duyệt có điều kiện (2026-12-13 10:09)
+- D1 duyệt hướng kiến trúc với roadmap P0A → P0B → P1A → P1B → P2 → P3 → P4.
+- D2 SQLite cho trạng thái/revision/phụ thuộc/job/QA/duyệt/chi phí/lịch sử; JSON cho template/skill config/manifest; media trên filesystem. Spike kỹ thuật trước khi chốt.
+- D3 truy cập PC chỉ đọc, đúng thư mục/file anh cho phép; không gửi footage lên cloud, không chạm thông tin xác thực ngoài phạm vi.
+- D4 chưa chạy thật 12–15 phút. Pilot 60–120 s trước, báo ngân sách và xin duyệt cụ thể.
+- D5 checkpoint + git tag; chỉ merge main sau khi anh nghiệm thu; môi trường Dev riêng + backup/restore.
+- D6 YouTube private khi tới phase; quyền kênh cấp riêng sau.
+- D7 ánh xạ 8 phòng → 8 vai, giữ chuyên môn research, graphic design, SEO, copyright; rõ người làm và người kiểm độc lập (SKILL_REGISTRY).
+- D8 dùng project mẫu độc lập; anh cấp footage khi cần.
+- C1–C7 bên dưới: anh không phản đối, coi như áp dụng đề xuất; C6 (hạn mức gói Pro) sẽ đo ở P1A.
+
+## Mâu thuẫn giữa các tài liệu (cần anh xác nhận cách giải)
+| # | Mâu thuẫn | Đề xuất |
+|---|---|---|
+| C1 | Thứ tự ưu tiên: 2.0 Requirements (ổn định trước) ≠ Master Spec (chất lượng trước) ≠ Directive (P0 nền tảng) | Directive = thứ tự làm; chất lượng video = thước đo cuối |
+| C2 | 8 phòng cũ (có Thiết kế, SEO, Pháp chế) ≠ 8 vai mới (có Footage Analyst, Director, QC) | Thiết kế + SEO + Pháp chế → quy trình con của Publishing Specialist; Pháp chế cũng là checklist QC |
+| C3 | Short-form mode / Dự án C ≠ quyết định 12-07 "không cắt Shorts" | Short-form chỉ khi anh tạo dự án short; không tự cắt từ video dài |
+| C4 | Authorized Auto-publish ≠ "không đăng công khai khi chưa cho phép" | Mặc định Upload for Review (private); auto chỉ khi anh bật cho từng kênh |
+| C5 | Quy tắc "không thêm thư viện khi chưa đánh giá" ≠ 3D, scene detection, mã hóa token | Mỗi thư viện có đánh giá rủi ro riêng trước phase đó; P0 không thêm thư viện |
+| C6 | Lấy mẫu dày + nhiều vai gọi AI ≠ hạn mức gói Pro (5 giờ + tuần) | Đo hạn mức thật ở P0.7, chọn mức lấy mẫu theo số đo |
+| C7 | "Học từ tài liệu đáng tin cậy" ≠ "không sao chép tài liệu" | Tóm tắt có trích nguồn, không chép nguyên văn |
+
+## Quyết định chờ anh
+- Nghiệm thu P0A trước khi sang P0B.
+- Ngân sách pilot P1A (sẽ báo cụ thể).

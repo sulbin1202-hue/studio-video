@@ -1,0 +1,6 @@
+# SKILL_CERTIFICATION (hợp nhất từ "Skill Certification Program")
+6 bước: học kiến thức (tóm tắt có trích nguồn, không chép) → thiết kế quy trình → thực hành công cụ Bin Studio → làm trên dự án mẫu có hướng dẫn → evaluator độc lập chấm → chứng nhận (chỉ khi đạt mới được nhận task production).
+Bài thi theo vai: Strategist nhiều brief từ cùng source không mất giá trị; Analyst nhận hành động quan trọng, lỗ source, khung bằng chứng, mức quan trọng; Scriptwriter bám source, đúng độ dài, không bịa; Director storyboard/animatic, continuity, nhịp; Editor timeline có kiểm soát + render từng phần; Sound voice tự nhiên, đồng bộ, giữ âm gốc, mix; QC bắt lỗi cài sẵn có bằng chứng, không tự duyệt bài mình sửa; Publishing gói đăng đúng + upload private có kiểm soát.
+Dữ liệu: ví dụ tốt và xấu, mỗi ví dụ có lý do, tiêu chuẩn, bằng chứng (timestamp/artifact), cách sửa, quy tắc tái dùng. **Tập đánh giá tách riêng tập ví dụ.**
+Dashboard nhân viên: version, năng lực đã chứng nhận, giới hạn, task đã làm, tỉ lệ anh chấp nhận, tỉ lệ QA từ chối, lỗi hay gặp, chi phí, đánh giá gần đây, đào tạo chờ — **chỉ tính từ TaskLog thật, không XP/level ngẫu nhiên**.
+Học liên tục khi anh reject: loại lỗi → root cause → vai/module chịu trách nhiệm → sửa artifact → regression fixture → đề xuất sửa SOP/skill → test skill mới → chỉ promote khi đạt. Feedback dự án tách khỏi tri thức studio.

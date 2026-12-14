@@ -1,0 +1,8 @@
+1. targetMin anh đặt: 12
+2. Câu về độ dài trong đề họp: Thời lượng mục tiêu khoảng 12 phút (luôn dưới 5 phút vì anh dùng gói Pro). Mỗi phương án có: tên, góc kể, hook 5-10 giây đầu là một câu hỏi mở chỉ trả lời ở cuối, thông điệp chính, số phút, dàn ý 5-10 ý, lời khuyên độ dài.
+3. targetMin sau khi bấm chọn phương án: 3
+4. Câu về độ dài trong đề kịch bản: Việc: viết KỊCH BẢN video dài khoảng 3 phút theo phương án đã chọn, kèm tiêu đề, mô tả (có mốc chương), tag, hashtag, bình luận ghim, thumbnail.
+5. Trần kịch bản (cảnh × câu): 18 cảnh × 6 câu = tối đa 108 câu
+6. Đoạn footage giữ lại sau khi đọc (AI trả 300): 80 đoạn, chỉ phủ tới giây 479 của 1800
+7. Tốc độ đọc giả định: 4 chữ/giây (đo thật trên máy anh: khoảng 2,8–3)
+8. Kiểm tra độ dài ở Duyệt tổng cho video 2:45: "Dưới 5 phút" = ĐẠT

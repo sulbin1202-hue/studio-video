@@ -1,0 +1,44 @@
+# ARCHITECTURE
+
+## A. Hiện tại (1.0.0, đã đọc code)
+UI (ui/*.js) → IPC (main.mjs) → core/studio.mjs (điều phối) → các module: settings, gate, budget, nguon, media, doc, pipeline/script/prompts, edit, voice, doc-tu, store, claude, update. Dữ liệu = 1 file du-an.json/dự án. Job trong RAM. AI = Claude CLI (gói Pro). Render = ffmpeg từng clip → concat → lượt cuối mã hóa lại toàn bộ.
+Vấn đề cấu trúc: không có ID ổn định, không revision, không đồ thị phụ thuộc, cổng chất lượng chỉ là cảnh báo, job không bền, không có lớp skill.
+
+## B. Đề xuất 2.0 (chưa làm, chờ duyệt)
+Giữ Electron + core/*.mjs + UI hiện tại; thay dần từ trong ra ngoài.
+
+```
+UI (giữ, sửa dần)  ──IPC──>  Studio Manager (điều phối, studio.mjs tách nhỏ)
+                                 │
+   ┌──────────────┬──────────────┼───────────────┬────────────────┐
+ Project Engine   Job Queue     Gates            Skill Runtime     Render Engine
+ (artifact store, (bền, nhật    (chi phí: giữ;   (nạp SKILL.md     (part theo hash
+  ID ổn định,      ký, checkpoint duration,       theo vai, ghi     nội dung, phụ đề/
+  revision, đồ     từng lượt AI) coverage, QA,    version, kiểm     logo theo part,
+  thị phụ thuộc)                 duyệt)           schema, log)      audio remux)
+                                 │
+                       QA (kỹ thuật ffmpeg / nội dung đối chiếu Source Map / sáng tạo rubric)
+```
+- Project Engine: thư mục dự án chứa `artifacts/<loại>/<id>.json` + `revisions/` (chỉ thêm, không ghi đè) + `project.json` (con trỏ bản hiện hành, ghim phiên bản skill/engine). Mỗi artifact: id bền (không đánh số lại), `inputs` (id+hash), `producer` (vai+skill version), `state`. Sửa một artifact → đánh STALE các artifact phụ thuộc, hủy duyệt đúng phần bị ảnh hưởng.
+- Đề xuất lưu JSON (không thêm thư viện). SQLite là phương án thay thế (DECISION D2).
+- Job Queue: `jobs/<id>.json` ghi trước khi chạy; mỗi lượt AI xong ghi kết quả ngay; khởi động lại → tiếp từ checkpoint; output ghi file tạm rồi đổi tên.
+- Gates: render chỉ chạy khi brief, coverage, độ dài, duyệt, QA kỹ thuật đều ĐẠT hoặc anh duyệt ngoại lệ có ghi lý do.
+- Skill Runtime Adapter: không giả định SKILL.md tự nạp. Mỗi task: chọn vai → nạp SKILL.md + references cần thiết vào system prompt của Claude CLI → schema output → kiểm → ghi task log (skill, version hash, input ids, output id, kết quả QA, có được dùng không).
+- Thời gian: số nguyên khung hình theo fps dự án (hoặc ms nguyên), không số thực giây.
+- Lớp 3D/2D đọc trạng thái từ Job Queue + Project Engine, chỉ đọc.
+
+## C. Phụ thuộc module (thứ tự xây)
+Project Engine → (Job Queue, Gates) → Render cache an toàn → Footage Intelligence → Skill Runtime → Script/Voice/Storyboard → Incremental render → QA đủ 3 tầng → Review/Feedback → Publishing → Training/Certification → 3D.
+
+## D. Hợp đồng dữ liệu tối thiểu (định nghĩa ở P0B trước khi xây module lớn)
+Project, Asset, Source segment, Narration unit, Beat, Artifact, Revision, Dependency, Job, QA issue, Approval, Skill invocation, Studio event, Publishing state, Cost ledger. Quy tắc: ID bền (không dùng vị trí mảng, tên file hay timestamp làm danh tính), có version + validate schema; mọi thao tác kiểm **base revision**; job chạy lâu xong sau khi anh đã sửa dự án thì không ghi đè revision mới — lưu thành bản thay thế hoặc bỏ theo chính sách artifact.
+
+## E. Lưu trữ (D2, theo anh)
+SQLite cho trạng thái dự án, revision, đồ thị phụ thuộc, job, QA, duyệt, chi phí, lịch sử chạy. JSON cho template, cấu hình skill, manifest, dữ liệu trao đổi. Media/audio/proxy/cache/render trên filesystem. Không database server, không microservice. Spike trước ở P0B: Electron 45 (thử `node:sqlite` có sẵn trong Node 22 của Electron và `better-sqlite3` native), đóng gói Windows, transaction, backup (`VACUUM INTO`), phục hồi sau crash (WAL), migration.
+
+## F. Trạng thái job gọi dịch vụ ngoài (P0B)
+NOT_SENT → SENT → PROVIDER_PROCESSING → PROVIDER_DONE → DOWNLOADED → VALIDATED → COMMITTED; FAILED; **UNKNOWN_OUTCOME** (đã gửi, có thể đã bị tính tiền, chưa nhận được kết quả). Không giả định provider có idempotency. UNKNOWN_OUTCOME: đối soát nếu provider cho phép (vd. lịch sử ElevenLabs), không được thì báo anh và không retry mù.
+Cost ledger ghi từng request ngay khi gửi: pending, ước tính, thực tế, unknown. Không đợi cả bước xong. Giữ cổng chi phí có vé hiện có, nâng cấp an toàn.
+
+## G. Môi trường
+Bin Studio Dev tách Stable: cấu hình, DB dự án, cache, log, fixture, thư mục xuất. P0A thêm hồ sơ Dev (`BIN_STUDIO_PROFILE=dev`); P0B hoàn thiện backup/restore dữ liệu đi kèm git rollback.

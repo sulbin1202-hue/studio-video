@@ -12,6 +12,7 @@ import {addLog} from './projects.mjs';
 import {lengthOf, fmtTime} from './settings.mjs';
 import {durationBudget, chapterPlan} from './budget.mjs';
 import {callKey} from './gate.mjs';
+import {scriptIssues, scriptHash, approveScope, sourceGapIssues} from './gates.mjs';
 
 const MAX_PROMPT_SEGMENTS = 400;
 
@@ -264,14 +265,32 @@ export function editScript(ctx, p, script) {
   return finishScript(ctx, p, script, 'Anh Bin', 'Sửa tay trên bảng phân cảnh.');
 }
 
-// Duyệt kịch bản trên giấy: chưa tốn gì, mở bước Cắt clip.
-export function approveScript(ctx, p, {now = Date.now()} = {}) {
+// Duyệt kịch bản trên giấy (cổng tiền sản xuất): chưa tốn gì, mở bước Cắt clip.
+// Độ dài ước tính ngoài khoảng anh đặt = ngoại lệ: chỉ duyệt khi anh ghi lý do (exceptions.length). Thiếu kịch bản,
+// footage không thuộc dự án = lỗi chặn, không vượt được. Duyệt gắn dấu nội dung: sửa lời hoặc đổi độ dài là phải duyệt lại.
+export function approveScript(ctx, p, {now = Date.now(), exceptions = {}} = {}) {
   if (!p.script || !p.script.scenes.length) return {ok: false, project: p, error: 'Chưa có kịch bản để duyệt.'};
-  return {ok: true, project: {...addLog(p, 'Anh Bin', 'Duyệt kịch bản trên giấy.'), approvedAt: now, step: Math.max(p.step, 7)}};
+  const a = analyze(p.script, {project: p});
+  const issues = scriptIssues(p, {segments: ctx?.segments?.length ? ctx.segments : null, totalSec: a.totalSec, lengthOk: a.length.ok, lengthText: a.length.text});
+  const r = approveScope(p, 'script', issues, {hash: scriptHash(p), exceptions, now});
+  if (!r.ok) return {...r, project: p};
+  const note = (r.project.exceptions || []).filter((x) => x.scope === 'script' && x.at === now).map((x) => ` Ngoại lệ "${x.label}": ${x.reason}.`).join('');
+  return {ok: true, project: {...addLog(r.project, 'Anh Bin', 'Duyệt kịch bản trên giấy.' + note), approvedAt: now, step: Math.max(p.step, 7)}};
+}
+
+// Cổng tiền sản xuất trước bước họp/viết kịch bản: source còn lỗ chưa xử lý thì không viết (tránh bỏ mất nội dung).
+function gapBlock(p) {
+  const g = sourceGapIssues(p);
+  if (!g.length) return null;
+  return {ok: false, gaps: p.read.coverage.gaps, error: `Source còn khoảng chưa đọc (${g[0].detail}). Anh bấm Đọc lại source, hoặc ghi lý do chấp nhận bỏ qua khoảng trống, rồi mới viết kịch bản.`};
 }
 
 // ---- Danh sách lượt AI của một bước (cho Cổng chi phí) ----
 export function planStep(ctx, p, step, {request = ''} = {}) {
+  if (step === 'hop' || step === 'kich-ban') {
+    const g = gapBlock(p);
+    if (g) return g;
+  }
   if (step === 'hop') {
     if (!ctx.segments.length) return {ok: false, error: 'Dự án chưa có footage. Anh chọn footage ở bước 2 trước.'};
     if (p.mau?.url && !p.mau.transcript?.length) return {ok: false, error: 'Chưa có lời video mẫu. Anh bấm “Lấy lời video mẫu” (miễn phí) hoặc dán lời trước.'};

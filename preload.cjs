@@ -2,6 +2,7 @@
 const {contextBridge, ipcRenderer} = require('electron');
 
 contextBridge.exposeInMainWorld('bs', {
+  workspace: a=>ipcRenderer.invoke('studio:operate',a),
   state: () => ipcRenderer.invoke('state'),
   saveConfig: (patch) => ipcRenderer.invoke('config:save', patch),
   getChannel: (id) => ipcRenderer.invoke('channel:get', id),
@@ -26,9 +27,9 @@ contextBridge.exposeInMainWorld('bs', {
   projectChoose: (channelId, id, index) => ipcRenderer.invoke('project:choose', {channelId, id, index}),
   projectEstimate: (channelId, id, step, request) => ipcRenderer.invoke('project:estimate', {channelId, id, step, request}),
   projectRun: (channelId, id, step, request, confirmed, ticket) => ipcRenderer.invoke('project:run', {channelId, id, step, request, confirmed, ticket}),
-  projectLength: (channelId, id, min, max) => ipcRenderer.invoke('project:length', {channelId, id, min, max}),
+  projectLength: (channelId, id, min, max, requirements, format) => ipcRenderer.invoke('project:length', {channelId, id, min, max, requirements, format}),
   projectEdit: (channelId, id, script) => ipcRenderer.invoke('project:edit', {channelId, id, script}),
-  projectApprove: (channelId, id) => ipcRenderer.invoke('project:approve', {channelId, id}),
+  projectApprove: (channelId, id, exceptions = {}) => ipcRenderer.invoke('project:approve', {channelId, id, exceptions}),
   projectOpenFolder: (channelId, id) => ipcRenderer.invoke('project:open-folder', {channelId, id}),
   nguonKho: (channelId, id) => ipcRenderer.invoke('nguon:kho', {channelId, id}),
   nguonAddKho: (channelId, id, clips) => ipcRenderer.invoke('nguon:add-kho', {channelId, id, clips}),
@@ -53,7 +54,8 @@ contextBridge.exposeInMainWorld('bs', {
   subConfirm: (channelId, id) => ipcRenderer.invoke('sub:confirm', {channelId, id}),
   voiceEstimate: (channelId, id, only) => ipcRenderer.invoke('voice:estimate', {channelId, id, only}),
   voiceRun: (channelId, id, only, confirmed, ticket) => ipcRenderer.invoke('voice:run', {channelId, id, only, confirmed, ticket}),
-  reviewApprove: (channelId, id) => ipcRenderer.invoke('review:approve', {channelId, id}),
+  reviewApprove: (channelId, id, exceptions = {}) => ipcRenderer.invoke('review:approve', {channelId, id, exceptions}),
+  gapAccept: (channelId, id, reason) => ipcRenderer.invoke('gap:accept', {channelId, id, reason}),
   renderRun: (channelId, id, confirmed) => ipcRenderer.invoke('render:run', {channelId, id, confirmed}),
   renderCancel: () => ipcRenderer.invoke('render:cancel'),
   renderOpen: (channelId, id) => ipcRenderer.invoke('render:open', {channelId, id}),

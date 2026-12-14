@@ -1,0 +1,12 @@
+F01 XÁC NHẬN: kịch bản 165s (Video khoảng 2:45, ngắn hơn khoảng anh đặt (10–15 phút).) → approveScript ok=true
+   (anh chủ động đặt 2,5–3 phút: approveScript ok=true, hợp lệ)
+F05 XÁC NHẬN: nguồn hết ở giây 10, fitClips trả out=16, speed=1
+F06 XÁC NHẬN: phủ tới giây 479/1800, read=true, step=4, cảnh báo khoảng trống: không có
+F08 XÁC NHẬN: chèn 1 câu vào cảnh 1 → phải đọc lại 4/4 cảnh (đúng ra chỉ 1), vì giọng gắn theo vị trí câu
+F11 XÁC NHẬN: f1#02 trước: giây 10-20, đọc lại: giây 5-10
+F11b XÁC NHẬN: studio.mjs có 0 chỗ xóa reviewAt: sửa timeline/sub/giọng sau Duyệt tổng vẫn giữ "đã duyệt" và cho render (finishScript chỉ xóa approvedAt)
+F03 XÁC NHẬN: đổi nhạc: đoạn hình giữ cache=true, lượt cuối vẫn -c:v libx264 toàn bộ 12s
+F04 XÁC NHẬN: khóa đoạn = sha1(src, in, out, speed, w, h, fps, crf) (edit.mjs partKey); file nguồn bị thay ở cùng đường dẫn vẫn trùng khóa doan-3ef29d792aeb.mp4
+   khóa vé AI: 20e091d4799878ec1ac011e91d4a7ffd3fd080a7 (không gắn revision dự án)
+F10 XÁC NHẬN: mỗi đoạn render có -an: âm thanh gốc của footage bị bỏ
+

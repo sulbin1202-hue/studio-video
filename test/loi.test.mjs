@@ -31,7 +31,7 @@ test('độ dài: khoảng anh đặt được làm sạch, dự án cũ giữ �
   assert.equal(lengthVerdict(proj(), 130).ok, false, '2 phút là sai khi anh đặt 10-15');
   assert.equal(lengthVerdict(proj(), 130).dir, 'ngan');
   assert.equal(lengthVerdict(proj(), 700).ok, true);
-  assert.equal(lengthVerdict(proj({settings: {length: {min: 3, max: 3}}}), 190).ok, true, 'khoảng một số: cho lệch 10%');
+  assert.equal(lengthVerdict(proj({settings: {length: {min: 3, max: 3}}}), 190).ok, false, 'D1: không âm thầm chấp nhận 10 giây ngoài brief');
   const p = setLength(proj(), {min: 8, max: 9}, {now: 1});
   assert.deepEqual(p.settings.length, {min: 8, max: 9});
   assert.match(p.log.at(-1).text, /8–9|8-9/);

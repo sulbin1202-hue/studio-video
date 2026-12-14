@@ -1,3 +1,5 @@
+import {publish} from './core/youtube.mjs';
+import {operate} from './core/operations.mjs';
 // Bin Studio: cửa sổ chính (Electron). Mọi việc nặng chạy ở đây, giao diện chỉ gọi qua window.bs (preload.cjs).
 import {app, BrowserWindow, ipcMain, dialog, shell, safeStorage, clipboard} from 'electron';
 import fs from 'node:fs';
@@ -17,8 +19,13 @@ import {createStudio} from './core/studio.mjs';
 import {winConsoleCommand} from './core/winconsole.mjs';
 import {resolveGit, checkUpdate, applyUpdate} from './core/update.mjs';
 import {loadLog, saveLog, recordCall, summarize} from './core/quota.mjs';
+import {profileOf, profilePaths, scopedData} from './core/profile.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+// Hồ sơ Dev (BIN_STUDIO_PROFILE=dev hoặc --dev): cấu hình, dữ liệu, cache, log, bản xuất riêng; không cập nhật.
+const PROFILE = profileOf();
+const PATHS = profilePaths(PROFILE, {appData: app.getPath('appData'), userData: app.getPath('userData')});
+if (PROFILE === 'dev') app.setPath('userData', PATHS.userData);
 const CONFIG_FILE = () => path.join(app.getPath('userData'), 'config.json');
 const KEY_FILE = () => path.join(app.getPath('userData'), 'khoa-api.bin');
 let win = null;
@@ -26,7 +33,9 @@ const running = new Set();
 
 
 function config() {
-  return loadConfig(CONFIG_FILE(), {dataDir: defaultDataDir({home: os.homedir()})});
+  const dataDir=defaultDataDir({home:os.homedir(),name:PATHS.dataName});
+  const cfg=loadConfig(CONFIG_FILE(),{dataDir});
+  return scopedData(PATHS,cfg,dataDir);
 }
 const quotaFile = (cfg) => path.join(cfg.dataDir, 'he-thong', 'han-muc.json');
 const claudeBin = () => resolveClaudeBin({});
@@ -44,7 +53,7 @@ function firstRun() {
   const cfg = config();
   fs.mkdirSync(cfg.dataDir, {recursive: true});
   if (!fs.existsSync(CONFIG_FILE())) saveConfig(CONFIG_FILE(), cfg);
-  if (!listChannels(cfg.dataDir).length) {
+  if (PATHS.update && !listChannels(cfg.dataDir).length) {
     const legacy = findLegacyStudio(os.homedir(), cfg.legacyStudioDir);
     if (legacy) {
       const r = importLegacyStudio(cfg.dataDir, legacy);
@@ -78,7 +87,7 @@ ipcMain.handle('state', () => state());
 
 ipcMain.handle('config:save', (_e, patch) => {
   const cfg = config();
-  saveConfig(CONFIG_FILE(), {...cfg, ...patch, models: {...cfg.models, ...(patch.models || {})}});
+  saveConfig(CONFIG_FILE(), {...cfg, ...patch, dataDir:cfg.dataDir, models: {...cfg.models, ...(patch.models || {})}});
   return state();
 });
 
@@ -100,6 +109,7 @@ ipcMain.handle('legacy:pick', async () => {
 });
 
 ipcMain.handle('data:pick', async () => {
+  if (!PATHS.update) return state();
   const r = await dialog.showOpenDialog(win, {title: 'Chọn nơi lưu dữ liệu Bin Studio', properties: ['openDirectory', 'createDirectory']});
   if (r.canceled || !r.filePaths[0]) return state();
   const cfg = config();
@@ -130,8 +140,9 @@ ipcMain.handle('action', (_e, name) => {
 // ---- Cập nhật app bằng một nút ----
 let lastUpdate = null;
 const appVersion = () => JSON.parse(fs.readFileSync(path.join(HERE, 'package.json'), 'utf8')).version;
-ipcMain.handle('update:check', async () => (lastUpdate = await checkUpdate({appDir: HERE, current: appVersion(), git: resolveGit()})));
+ipcMain.handle('update:check', async () => (PATHS.update ? (lastUpdate = await checkUpdate({appDir: HERE, current: appVersion(), git: resolveGit()})) : {ok: false, error: 'Bản Dev không cập nhật.'}));
 ipcMain.handle('update:apply', async () => {
+  if (!PATHS.update) return {ok: false, error: 'Bản Dev không cập nhật.'};
   const r = await applyUpdate({appDir: HERE, git: resolveGit()});
   if (r.ok) setTimeout(() => {
     app.relaunch();
@@ -233,6 +244,22 @@ const estimateStep = (a, step) => studio.estimate({...a, step});
 const runStepTicket = (a, step) => studio.run({...a, step});
 
 ipcMain.handle('project:list', (_e, channelId) => studio.list(channelId));
+on('studio:operate', async a=>{
+ try{
+  const input={...a,chosen:null};
+  if(a.op==='brollFile'){
+    const r=await dialog.showOpenDialog(win,{properties:['openFile'],filters:[{name:'Video AI',extensions:['mp4','mov','mkv','webm']}]});
+    if(r.canceled)return {cancelled:true};
+    input.chosen=r.filePaths[0];
+  }
+  if(a.op==='cue'){
+   const result=await dialog.showOpenDialog(win,{properties:['openFile'],filters:[{name:'Âm thanh',extensions:['mp3','wav','m4a','aac']}]});
+   if(result.canceled)return {cancelled:true};
+   input.chosen=result.filePaths[0];
+  }
+  return await operate({data:config().dataDir,studio,open:folder=>shell.openPath(folder),bin:resolveFfmpeg,publish:args=>publish({...args,win})},input);
+ }catch(e){return {error:e.message}}
+});
 on('project:get', (a) => studio.get(a));
 on('project:create', (a) => studio.create({...a, length: a.length || {min: config().lengthMin, max: config().lengthMax}}));
 on('project:length', (a) => studio.setLength(a));
@@ -254,6 +281,7 @@ on('nguon:info', (a) => studio.setInfo(a));
 on('nguon:confirm', (a) => studio.confirmSource(a));
 on('doc:prepare', (a) => studio.prepare(a));
 on('doc:skip', (a) => studio.skipRead(a));
+on('gap:accept', (a) => studio.gapAccept(a));
 on('order:set', (a) => studio.orderSet(a));
 on('order:auto', (a) => studio.orderAuto(a));
 on('order:confirm', (a) => studio.orderConfirm(a));
@@ -328,7 +356,7 @@ else {
     firstRun();
     createWindow();
     // Âm thầm hỏi xem có bản mới không (không đăng nhập thì thôi, không làm phiền).
-    setTimeout(() => checkUpdate({appDir: HERE, current: appVersion(), git: resolveGit()}).then((r) => (lastUpdate = r)).catch(() => {}), 4000);
+    if (PATHS.update) setTimeout(() => checkUpdate({appDir: HERE, current: appVersion(), git: resolveGit()}).then((r) => (lastUpdate = r)).catch(() => {}), 4000);
   });
   app.on('window-all-closed', () => app.quit());
 }
