@@ -1,0 +1,8 @@
+✖ QA02 skip and blanket (3.609ms)
+✖ QA03 exact union (0.5141ms)
+✖ QA03 no cap (0.6445ms)
+✖ QA07 invalid cut (7.1324ms)
+✖ QA08 per beat (1.3966ms)
+✖ D1 major override and ABA brief (1.3964ms)
+ℹ pass 0
+ℹ fail 6
