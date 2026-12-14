@@ -86,7 +86,7 @@
  info=await call('info');
  if(info.legacy){
    const x=info.legacy;
-   dlg.innerHTML=`<header><b>Chuyển dự án sang 2.0</b>${b('close','Đóng')}</header><article>Đọc thử · ${x.sources} nguồn, ${x.heads} cảnh. Tệp thiếu · ${esc(x.missing.join(', ')||'không có')}. Bản sao mới dùng chung đường dẫn nguồn và giọng, giữ bản gốc. Cần duyệt lại và render mới. ${x.missing.length?'Cần nối lại nguồn trước.':b('clone','Tạo bản sao 2.0')}</article>`;return;
+   dlg.innerHTML=`<header><b>Văn phòng 3D · Xem trước</b>${b('close','Đóng')}</header><article><div class="floor depth">${info.roles.map(name=>`<div class="desk"><i></i><b>${esc(name)}</b></div>`).join('')}</div><h3>Tạo bản sao 2.0 để giao việc</h3>Đọc thử · ${x.sources} nguồn, ${x.heads} cảnh. Tệp thiếu · ${esc(x.missing.join(', ')||'không có')}. Bản sao mới dùng chung đường dẫn nguồn và giọng, giữ bản gốc. Cần duyệt lại và render mới. ${x.missing.length?'Cần nối lại nguồn trước.':b('clone','Tạo bản sao 2.0')}</article>`;return;
  }
  if(info.rev!==p.rev){dlg.close();return}
  if(tab===4)exam=await call('exam',{role});

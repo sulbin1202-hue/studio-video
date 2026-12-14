@@ -14,6 +14,17 @@
   let tview = null;
 
   const P = (window.BSProject = {
+    tool(name) {
+      if (!cur?.view?.project) return false;
+      if (name === 'office') window.BSWorkspace(cur.view, P);
+      else if (cur.view.project.busy || cur.view.project.step < 2) alert('Chờ dự án sẵn sàng ở bước 2 để chọn nguồn.');
+      else {
+        cur.sel = 2;
+        render();
+        $('#addKho').click();
+      }
+      return true;
+    },
     async open(channelId, id) {
       cur = {channelId, id, view: null, sel: 0, t: 0, pps: 40, selClip: ''};
       document.getElementById('app').classList.add('nochat'); // chỗ rộng cho bàn dựng; bấm “Trợ lý AI” để mở lại
@@ -121,7 +132,7 @@
       ${Object.entries({voice:'Giọng',subtitle:'Phụ đề',music:'Nhạc',logo:'Logo'}).map(([key,label])=>`<label><input type="checkbox" data-required="${key}" ${(policy[key]??(key==='voice'&&p.settings?.format!=='cinematic'))?'checked':''}>${label}</label>`).join('')}
       <p>Thay đổi yêu cầu cần duyệt lại. Nếu lệch nhiều, sửa cảnh ở bước 6 hoặc bổ sung nguồn trước khi đổi mục tiêu.</p></details>
       <span class="muted small">${esc(B.text)}</span>${v.analysis ? `<span class="pill ${v.analysis.length.ok ? '' : 'warn'}">${esc(v.analysis.length.text)}</span>` : ''}</div>`;
-    box.innerHTML = `<button id="openStudio" class="primary">Studio 2.0 · Phòng sản xuất</button>${banner}${lenBar}<div class="ed"><nav class="rail">${rail}<p class="muted small rail-n">AI = tốn hạn mức Claude, credit = tốn credit giọng. App luôn hỏi trước khi chạy.</p></nav>
+    box.innerHTML = `<button id="openStudio" class="primary">Văn phòng 3D · Phòng sản xuất</button>${banner}${lenBar}<div class="ed"><nav class="rail">${rail}<p class="muted small rail-n">AI = tốn hạn mức Claude, credit = tốn credit giọng. App luôn hỏi trước khi chạy.</p></nav>
       <div class="pane"><h2 class="pane-h">${s.n}. ${esc(s.label)}</h2>${guideHtml(v, cur.sel)}${panel(v, cur.sel)}</div></div>
       <details class="box"><summary>Nhật ký dự án</summary><ul class="log">${p.log
         .slice()
@@ -593,11 +604,11 @@
     $('#jumpScene')?.addEventListener('change',e=>{
       const i=e.target.value;
       if(i==='')return;
-      const scene=$('.paper .scene')[Number(i)];
+      const scene=document.querySelectorAll('.paper .scene')[Number(i)];
       scene?.scrollIntoView({block:'center'});
       scene?.querySelector('textarea')?.focus({preventScroll:true});
     });
-    $('[data-go]').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => {
       cur.sel = Number(b.dataset.go);
       render();
     }));
@@ -698,9 +709,19 @@
       if (x?.project) cur.view = x;
     }));
     $$('img[data-hover]').forEach((img) => hoverPreview(img, img.dataset.hover));
-    $('#addFolder')?.addEventListener('click', async () => pickPreview(await window.bs.nguonPickFolder()));
-    $('#addFiles')?.addEventListener('click', async () => pickPreview(await window.bs.nguonPickFiles()));
-    $('#addKho')?.addEventListener('click', openKho);
+    const selectSource = (selector, action) => {
+      const button = $(selector);
+      if (!button) return;
+      button.onclick = async () => {
+        button.disabled = true;
+        try { await action(); }
+        catch (err) { alert('Không mở được nguồn. ' + err.message); }
+        finally { button.disabled = !!busy(); }
+      };
+    };
+    selectSource('#addFolder', async () => pickPreview(await window.bs.nguonPickFolder()));
+    selectSource('#addFiles', async () => pickPreview(await window.bs.nguonPickFiles()));
+    selectSource('#addKho', openKho);
     $('#nguonOk')?.addEventListener('click', async () => {
       const r = await call(window.bs.nguonConfirm(...C()));
       if (r?.project && !r.project.error) {
@@ -732,7 +753,11 @@
   }
 
   async function openKho() {
+    const owner = cur;
     const list = await window.bs.nguonKho(...C());
+    if (owner !== cur) return;
+    if (!Array.isArray(list)) throw Error(list?.error || 'Kho chưa sẵn sàng.');
+    const selected = new Set();
     const m = $('#modal');
     m.classList.remove('hidden');
     $('#modalTitle').textContent = 'Lấy clip từ kho cũ';
@@ -740,12 +765,16 @@
     $('#modalSearch').value = '';
     const draw = (q = '') => {
       const k = q.toLowerCase();
-      const rows = list.filter((c) => !k || `${c.clip} ${c.mota} ${c.tags.join(' ')}`.toLowerCase().includes(k));
+      const rows = list.filter((c) => !k || `${c.clip} ${c.mota} ${(c.tags || []).join(' ')}`.toLowerCase().includes(k));
       $('#modalBody').innerHTML = `<p class="muted small">Không clip nào được tick sẵn. Tick đúng clip anh muốn dùng cho video này.</p>
-        <div class="pickgrid">${rows.map((c) => `<label class="pick ${c.chosen ? 'on' : ''}"><img alt="" src="${esc(c.thumb)}"><div class="small"><input type="checkbox" data-k="${esc(c.clip)}" ${c.chosen ? 'checked disabled' : ''}> ${esc(c.mota || c.clip)}</div><div class="muted small">${esc(c.clip)} · ${fmt(c.dur)} · ${c.segs} đoạn</div></label>`).join('') || '<p class="muted">Không thấy clip.</p>'}</div>
+        <div class="pickgrid">${rows.map((c) => `<label class="pick ${c.chosen ? 'on' : ''}"><img alt="" src="${esc(c.thumb)}"><div class="small"><input type="checkbox" data-k="${esc(c.clip)}" ${c.chosen ? 'checked disabled' : selected.has(c.clip) ? 'checked' : ''}> ${esc(c.mota || c.clip)}</div><div class="muted small">${esc(c.clip)} · ${fmt(c.dur)} · ${c.segs} đoạn</div></label>`).join('') || '<p class="muted">Không thấy clip.</p>'}</div>
         <div class="next"><button class="primary" id="kOk">Thêm clip đã tick</button></div>`;
+      document.querySelectorAll('[data-k]').forEach(input => {
+        input.onchange = () => input.checked ? selected.add(input.dataset.k) : selected.delete(input.dataset.k);
+      });
       $('#kOk').onclick = async () => {
-        const clips = $$('[data-k]').filter((c) => c.checked && !c.disabled).map((c) => c.dataset.k);
+        if (owner !== cur) return;
+        const clips = [...selected];
         m.classList.add('hidden');
         if (clips.length) await call(window.bs.nguonAddKho(...C(), clips));
       };

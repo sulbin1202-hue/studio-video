@@ -55,7 +55,31 @@ function show(view) {
   if (view === 'checks') runChecks();
   if (view === 'home') refreshProjects();
 }
-$$('.nav').forEach((b) => b.addEventListener('click', () => show(b.dataset.view)));
+document.querySelectorAll('.nav').forEach(b => b.addEventListener('click', async () => {
+  const tool = b.dataset.tool;
+  if (!tool) return show(b.dataset.view);
+  try {
+    if (window.BSProject.tool(tool)) return;
+    show('tools');
+    b.classList.add('on');
+    const ch = S && activeChannel();
+    const box = $('#toolProjects');
+    box.innerHTML = '<h2>' + esc(b.textContent) + ' · Chọn dự án</h2>';
+    const list = ch ? await window.bs.projects(ch.id) : [];
+    if (!b.classList.contains('on') || !$('#view-tools').classList.contains('on')) return;
+    if (!list.length) box.insertAdjacentHTML('beforeend','<p>Vào Trang chủ tạo dự án trước.</p>');
+    for (const project of list) {
+      const row = document.createElement('button');
+      row.className = 'prow';
+      row.textContent = project.title;
+      row.onclick = async () => {
+        await window.BSProject.open(ch.id, project.id);
+        if (window.BSProject.isOpen(ch.id, project.id)) window.BSProject.tool(tool);
+      };
+      box.append(row);
+    }
+  } catch (err) { alert(err.message); }
+}));
 $('#toggleChat').addEventListener('click', () => $('#app').classList.toggle('nochat'));
 $$('[data-action]').forEach((b) => b.addEventListener('click', () => window.bs.action(b.dataset.action)));
 $('#chanSel').addEventListener('change', async (e) => {
