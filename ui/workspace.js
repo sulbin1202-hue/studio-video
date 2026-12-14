@@ -7,11 +7,31 @@
  const check=(id,label,on)=>`<label><input type="checkbox" id="ws-${id}" ${on?'checked':''}> ${label}</label>`;
  const pages=['Văn phòng','Brief & nguồn','Bàn dựng','Phòng chiếu','Academy','Publishing Hub','Lịch sử'];
  window.BSWorkspace=async(v,P)=>{
- const p=v.project,c=p.channelId,id=p.id;
+ let p=v.project,scene,receiving=false;
+ const c=p.channelId,id=p.id,names=window.BSCrew.names;
+ const drafts=new Map();
+ function remember(){if(el('text'))drafts.set(role,val('text'))}
+ function room(){
+  return `<canvas id="ws-room" width="1080" height="500" aria-label="Văn phòng 3D. Chọn nhân viên bằng các nút bên dưới."></canvas>
+  <div class="crew-list">${names.map((n,i)=>`<button data-op="role" data-id="${i+1}" class="${i+1===role?'chosen':''}">${n}<small>${esc(info.roles[i])}</small></button>`).join('')}</div>
+  <div class="crew-actions">${b('hello','Vẫy tay')} ${b('motion','Dừng hoạt cảnh')} <span id="ws-talk" aria-live="polite"></span></div>
+  <small>Chuyển hồ sơ và trò chuyện là hoạt cảnh minh họa. Chỉ nút đưa vào hàng đợi mới tạo việc.</small>`;
+ }
+ function describe(){
+  const job=info.jobs?.find(j=>j.role===role&&['PENDING','RUNNING','VALIDATING'].includes(j.status));
+  const count=info.tasks?.filter(t=>t.role===role&&t.status==='PENDING'&&!t.id.startsWith('exam-')).length;
+  return names[role-1]+' · '+info.roles[role-1]+' · '+(info.legacy?'Xem trước':job?job.type+' · '+job.status:count?count+' việc chờ duyệt':'Đang nghỉ');
+ }
+ function mount(){
+  if(!el('room'))return;
+  scene=window.BSCrew.mount(el('room'),info,role,n=>dlg.querySelector('.crew-list [data-id="'+n+'"]').click());
+  el('talk').textContent=describe();
+  if(scene.paused)dlg.querySelector('[data-op=motion]').textContent='Chạy hoạt cảnh';
+ }
  const dlg=document.createElement('dialog');dlg.className='bs2';document.body.append(dlg);
  const el=k=>dlg.querySelector('#ws-'+k),val=k=>el(k)?.value||'',on=k=>!!el(k)?.checked;
  let role=1,tab=0,view3=true,info,exam,interval,locked=false;
- dlg.onclose=()=>{clearInterval(interval);dlg.remove();if(P.isOpen(c,id))P.reload()};
+ dlg.onclose=()=>{scene?.stop();clearInterval(interval);dlg.remove();if(P.isOpen(c,id))P.reload()};
  dlg.showModal();
  const call=async(op,args={})=>{
   const r=await window.bs.workspace({op,channelId:c,id,rev:p.rev,...args});
@@ -29,20 +49,20 @@
   return info.roles.map((name,i)=>{
     const job=info.jobs.find(j=>j.role===i+1&&['PENDING','RUNNING','VALIDATING'].includes(j.status));
     const count=info.tasks.filter(t=>t.role===i+1&&!t.id.startsWith('exam-')&&t.status==='PENDING').length;
-    return `<button data-op="role" data-id="${i+1}" class="desk ${job?'working':''} ${role===i+1?'chosen':''}"><i></i><b>${esc(name)}</b><small>${job?esc(job.status)+' · '+Math.max(0,Math.floor((info.now-job.started)/1000))+'s':count?count+' việc chờ':'Đang trống'}</small></button>`;
+    return `<button data-op="role" data-id="${i+1}" class="desk ${job?'working':''} ${role===i+1?'chosen':''}"><i></i><b>${names[i]} · ${esc(name)}</b><small>${job?esc(job.status)+' · '+Math.max(0,Math.floor((info.now-job.started)/1000))+'s':count?count+' việc chờ':'Đang trống'}</small></button>`;
   }).join('');
  }
  const office=()=>`<div class="ws-row"><b>Bảng việc · ${esc(p.title)}</b> ${b('toggle',view3?'Xem 2D':'Xem 3D')}</div>
- <div class="floor ${view3?'depth':''}" id="ws-floor">${desks()}</div>
- <h3>Giao việc · ${esc(info.roles[role-1])}</h3>
- ${field('text','Yêu cầu cụ thể')} ${b('assign','Đưa vào hàng đợi')}${b('broll','Lập đề bài B-roll')}
+ ${view3?room():'<div class="floor" id="ws-floor">'+desks()+'</div>'}
+ <h3>Giao việc · ${names[role-1]} · ${esc(info.roles[role-1])}</h3>
+ ${field('text','Yêu cầu cụ thể',drafts.get(role))} ${b('assign','Đưa vào hàng đợi')}${b('broll','Lập đề bài B-roll')}
  ${field('origin','Nguồn / công cụ tạo video AI')}${b('brollFile','Nhập B-roll có nhãn AI')}
  <p>Việc chờ chỉ chạy khi ông duyệt ước tính. Lượt giao cho Claude gồm brief, lời, bản mô tả cảnh và tối đa 5 ghi chú của vai. Không gửi video ở bước giao việc.</p>
  ${info.tasks.filter(t=>t.role===role&&!t.id.startsWith("exam-")).map(t=>{
  const r=p.employeeResults?.[t.id];
  return `<article>${esc(t.text)} · ${esc(t.status)}<p>${t.status==='PENDING'?b('run','Xem ước tính',t.id)+b('pause','Tạm giữ',t.id):t.status==='PAUSED'?b('resume','Tiếp tục',t.id):''}
  ${!['REVIEWED','CANCELLED'].includes(t.status)?b('cancel','Hủy việc',t.id):''}
- ${r?'<p>'+esc(r.proposal)+'</p><p>Bằng chứng · '+esc(r.evidence)+'</p><p>Giới hạn · '+esc(r.limitations)+'</p>':''}
+ ${r?select('to-'+t.id,names.map((n,i)=>[i+1,n+' · '+info.roles[i]]).filter(([id])=>id!==role),role%8+1)+b('handoff','Soạn nháp bàn giao',t.id)+'<p>'+esc(r.proposal)+'</p><p>Bằng chứng · '+esc(r.evidence)+'</p><p>Giới hạn · '+esc(r.limitations)+'</p>':''}
  ${t.status==='READY_FOR_REVIEW'?b('reviewed','Đã xem đề xuất',t.id):''}</p></article>`}).join('')}
  <h3>Nhật ký công việc</h3>${info.jobs.slice(0,10).map(j=>`<p>${date(j.started)} · ${esc(j.type)} · ${esc(j.status)}</p>`).join('')}`;
  function brief(){
@@ -83,16 +103,24 @@
  <p>Cần cấu hình OAuth Desktop riêng, cấp quyền Google cho đúng kênh. Nếu chưa rõ kết quả, mở YouTube Studio để đối soát trước khi thao tác tiếp. Cần xác nhận lại trên máy trước mỗi thao tác tải hoặc công khai.</p>
  <p>${esc(p.youtube?.status)} ${esc(p.youtube?.id)}</p>`;
  async function draw(){
- info=await call('info');
+ const fresh=await call('info');
+ if(!dlg.open)return;
+ if(!fresh.legacy&&fresh.rev!==p.rev){
+   if(tab!==0){dlg.close();return}
+   const next=await window.bs.project(c,id);
+   if(!next?.project||next.project.rev!==fresh.rev)throw Error('Dự án đang thay đổi. Thử lại sau.');
+   v=next;p=v.project;
+ }
+ scene?.stop();info=fresh;
  if(info.legacy){
    const x=info.legacy;
-   dlg.innerHTML=`<header><b>Văn phòng 3D · Xem trước</b>${b('close','Đóng')}</header><article><div class="floor depth">${info.roles.map(name=>`<div class="desk"><i></i><b>${esc(name)}</b></div>`).join('')}</div><h3>Tạo bản sao 2.0 để giao việc</h3>Đọc thử · ${x.sources} nguồn, ${x.heads} cảnh. Tệp thiếu · ${esc(x.missing.join(', ')||'không có')}. Bản sao mới dùng chung đường dẫn nguồn và giọng, giữ bản gốc. Cần duyệt lại và render mới. ${x.missing.length?'Cần nối lại nguồn trước.':b('clone','Tạo bản sao 2.0')}</article>`;return;
+   dlg.innerHTML=`<header><b>Văn phòng 3D · Xem trước</b>${b('close','Đóng')}</header><article>${room()}<h3>Tạo bản sao 2.0 để giao việc</h3>Đọc thử · ${x.sources} nguồn, ${x.heads} cảnh. Tệp thiếu · ${esc(x.missing.join(', ')||'không có')}. Bản sao mới dùng chung đường dẫn nguồn và giọng, giữ bản gốc. Cần duyệt lại và render mới. ${x.missing.length?'Cần nối lại nguồn trước.':b('clone','Tạo bản sao 2.0')}</article>`;mount();return;
  }
- if(info.rev!==p.rev){dlg.close();return}
  if(tab===4)exam=await call('exam',{role});
  dlg.innerHTML=`<header><b>BIN STUDIO / 02</b><small>${esc(p.title)}</small>${b('close','Trở về dự án')}</header>
  <nav>${pages.map((x,i)=>`<button data-op="tab" data-id="${i}" class="${i===tab?'chosen':''}">${x}</button>`).join('')}</nav>
  <main>${[office,brief,mix,screen,academy,publishing,history][tab]()}</main>`;
+ mount();
  }
  dlg.onchange=e=>{if(e.target.id==='ws-role'){role=+e.target.value;if(tab===4)draw().catch(error=>alert(error.message))}};
  dlg.onclick=async e=>{
@@ -101,7 +129,18 @@
  if(op==='close')return dlg.close();
  locked=true;button.disabled=true;
  try{
- if(op==='tab')tab=+key;
+ if(op==='hello'){el('talk').textContent=names[role-1]+': '+scene.greet();return}
+ if(op==='motion'){button.textContent=scene.pause()?'Chạy hoạt cảnh':'Dừng hoạt cảnh';return}
+ remember();
+ if(op==='handoff'){
+  const recipient=val('to-'+key);
+  if(!recipient)return;
+  if(!/^[1-8]$/.test(recipient)||+recipient===role)throw Error('Chọn một đồng nghiệp khác.');
+  const note='Từ '+names[role-1]+': '+p.employeeResults[key].proposal;
+  role=+recipient;
+  drafts.set(role,[drafts.get(role),note].filter(Boolean).join(' '));
+ }
+ else if(op==='tab')tab=+key;
  else if(op==='toggle')view3=!view3;
  else if(op==='role')role=+key;
  else if(op==='time'){el('second').value=el('player').currentTime.toFixed(2);return}
@@ -130,7 +169,7 @@
     brollFile:{text:val('origin')},effect:{target:val('clip'),value:val('effect')},
     brief:{goal:val('goal'),audience:val('audience'),style:val('style'),mode:val('mode')},
     template:{text:val('name')},apply:{target:key},assign:{role,text:val('text')},
-    priority:{segment:info.segments[+key]?.id,value:val('priority'+key)},
+    priority:{segment:info.segments?.[+key]?.id,value:val('priority'+key)},
     mix:{normalize:on('normalize'),original:on('original'),gain:+val('gain')},
     cue:{second:+val('second')},removeCue:{target:key},revision:{target:key},restore:{file:key},
     // Chỉ chấm kết quả trả về từ nhân viên.
@@ -150,6 +189,7 @@
    }
    const result=await call(action,args);
    if(result.cancelled)return;
+   if(action==='assign'&&op==='assign')drafts.delete(role);
    if(result.rev){dlg.close();return}
    if(result.message)alert(result.message);
  }
@@ -159,11 +199,21 @@
  try{await draw()}catch(err){dlg.close();alert(err.message);return}
  if(!dlg.open)return;
  interval=setInterval(async()=>{
- if(!dlg.open||locked||tab!==0||info.legacy)return;
+ if(!dlg.open||locked||receiving||tab!==0||info.legacy)return;
+ receiving=true;
  try{
-  const r=await call('pulse');if(r.rev!==p.rev){dlg.close();return}
-  Object.assign(info,r);if(el('floor'))el('floor').innerHTML=desks();
- }catch{clearInterval(interval)}
- },4500);
+  const prior=info,r=await call('pulse');
+  if(!dlg.open||locked||tab!==0||prior!==info)return;
+  if(r.rev!==p.rev){
+    locked=true;
+    try{remember();await draw()}finally{locked=false}
+    return;
+  }
+  Object.assign(info,r);
+  if(el('floor'))el('floor').innerHTML=desks();
+  if(el('talk')&&!el('talk').textContent.includes(': '))el('talk').textContent=describe();
+ }catch{if(el('talk'))el('talk').textContent='Chưa đồng bộ được trạng thái dự án.'}
+ finally{receiving=false}
+ },2000);
  };
 })();

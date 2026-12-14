@@ -21,3 +21,10 @@
 @keyframes bs2pulse{to{box-shadow:0 0 18px #5de5bd}}
 @media(max-width:760px){.bs2 .floor{grid-template-columns:repeat(2,1fr)}}
 @media(prefers-reduced-motion:reduce){.bs2 .working i{animation:none}}
+
+.bs2 #ws-room{display:block;width:100%;height:auto;border-radius:16px;cursor:pointer;background:#24374e}
+.bs2 .crew-list{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));margin:8px 0}
+.bs2 .crew-list button{padding:7px 1px;font-size:14px;white-space:normal}
+.bs2 .crew-list small{display:block;color:#c2d6df}
+.bs2 .crew-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px;color:#96f0da}
+@media(max-width:920px){.bs2 .crew-list{grid-template-columns:repeat(4,minmax(0,1fr))}}
