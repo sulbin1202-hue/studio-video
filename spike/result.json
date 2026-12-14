@@ -1,0 +1,13 @@
+{
+  "runtime": "45.6.1",
+  "node": "24.23.0",
+  "platform": "win32",
+  "arch": "x64",
+  "process": "browser",
+  "openMs": 1.5238999999999976,
+  "sqlite": "3.54.1",
+  "better": "absent",
+  "lockRollbackMigration": "pass",
+  "backupRestore": "pass",
+  "walReopen": "pass"
+}
