@@ -18,7 +18,7 @@ export function scriptHash(p) {
   const s = p?.script;
   const L = lengthOf(p);
   return sha({
-    v: 2, brief: p.settings?.briefRevision, requirements: p.settings?.requirements, format: p.settings?.format,
+    v: 2, creative:p.settings?.creative,priority:p.priority,brief: p.settings?.briefRevision, requirements: p.settings?.requirements, format: p.settings?.format,
     len: [L.min, L.max],
     title: s?.title || '',
     scenes: (s?.scenes || []).map((sc) => (sc.beats || []).map((b) => ({say: b.say, f: (b.footage || []).map((f) => f.id)}))),
@@ -30,9 +30,9 @@ export function reviewHash(p, {logo = ''} = {}) {
   const tl = p?.tl;
   return sha({
     v: 1,
-    script: scriptHash(p),
+    script: scriptHash(p), mix:p.mix,
     cuts: (p?.script?.scenes || []).map((sc) => (sc.beats || []).map((b) => (b.footage || []).map((f) => [f.in, f.out]))),
-    clips: (tl?.clips || []).map((c) => [c.seg, c.in, c.out, c.speed || 1, c.beat]),
+    clips: (tl?.clips || []).map((c) => [c.seg, c.in, c.out, c.speed || 1, c.beat,c.effect]),
     beats: (tl?.beats || []).map((b) => [b.start, b.dur]),
     subs: (tl?.subs || []).map((s) => [s.t, s.s, s.e]),
     music: tl?.music ? [tl.music.file || '', tl.music.vol ?? null] : null,
@@ -106,6 +106,10 @@ export function preRenderIssues(p, {library = [], fileOf = () => '', exists = ()
   const st = approvalState(p, {logo});
   if (st.script !== 'valid') out.push(issue('script-approval', KIND.BLOCKER, st.script === 'stale' ? 'Kịch bản đã đổi sau khi duyệt (hoặc duyệt từ bản cũ), anh duyệt lại kịch bản' : 'Kịch bản chưa duyệt'));
   if (st.review !== 'valid') out.push(issue('review-approval', KIND.BLOCKER, st.review === 'stale' ? 'Dự án đã sửa sau Duyệt tổng (sub, timeline, giọng, nhạc hoặc độ dài), anh duyệt lại' : 'Chưa Duyệt tổng'));
+  for(const [id,value] of Object.entries(p.priority||{})){
+    const used=tl.clips.some(c=>c.seg===id);
+    if(value==='Must Keep'&&!used||value==='Unusable'&&used)out.push(issue('coverage-policy',KIND.BLOCKER,'Cần sửa lựa chọn nguồn',id+' · '+value));
+  }
   const idx = new Map(library.map((s) => [s.id, s]));
   const foreign = [];
   const missing = [];

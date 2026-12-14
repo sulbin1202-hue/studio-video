@@ -301,3 +301,27 @@ export function confirmOrder(p, segIds, {now = Date.now()} = {}) {
   const order = p.marks?.order?.length ? p.marks.order : segIds;
   return {...addLog(p, 'Anh Bin', `Chốt thứ tự ${order.length} đoạn.`), marks: {...(p.marks || {seg: {}}), order}, orderAt: now, step: Math.max(p.step, 5), error: ''};
 }
+
+export function rangeCall(ctx,p,id){
+ const seg=ctx.library.find(x=>x.id===id&&x.abs);
+ const clip=p.nguon?.clips?.find(x=>x.key===seg?.clip);
+ if(!seg||!clip?.doan?.some(d=>d.n===seg.n))throw Error('Chọn đoạn nguồn đã lập chỉ mục.');
+ const batch=listFrames(framesDir(ctx.projDir,clip.key)).sheets.map((f,i)=>({f,i,c:clip})).filter(u=>u.i*SHEET_SPAN<seg.to+2&&(u.i+1)*SHEET_SPAN>seg.from-2);
+ if(!batch.length)throw Error('Cần trích lại ảnh nguồn.');
+ return {kind:'doc-source',model:ctx.models.scan||'haiku',schema:READ_SCHEMA,tools:['Read'],images:batch.length,maxTurns:batch.length+6,
+ prompt:readPrompt({...ctx,segments:[]},p,batch,0,1)+'\nChỉ phân tích '+clip.key+' từ '+seg.from+' đến '+seg.to+' giây. Không suy diễn ngoài khung.'};
+}
+export async function refineSegment(ctx,p,id){
+ const call=rangeCall(ctx,p,id);
+ const response=await ctx.ai(call);
+ const seg=ctx.library.find(x=>x.id===id);
+ const rows=response.structured?.clips?.find(x=>x.key===seg.clip)?.doan||[];
+ const evidence=rows.filter(x=>x.to>seg.from&&x.from<seg.to&&String(x.mota||'').trim());
+ if(!response.ok||!evidence.length)return {...p,error:'Không có bằng chứng hợp lệ cho đoạn này.'};
+ const next=structuredClone(p);
+ const d=next.nguon.clips.find(x=>x.key===seg.clip).doan.find(x=>x.n===seg.n);
+ d.mota=evidence.map(x=>x.mota).join(' ').slice(0,500);
+ d.analysis={method:'sheet',model:call.model,at:Date.now(),from:seg.from,to:seg.to,images:call.images};
+ next.approvedAt=0;next.reviewAt=0;next.approval={};
+ return next;
+}

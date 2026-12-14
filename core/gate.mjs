@@ -31,13 +31,13 @@ export function createGate({ai, fetch: fetchImpl, now = () => Date.now(), ttlMs 
     tickets.delete(ticket);
     if (now() - t.at > ttlMs) return {ok: false, stale: true, error: 'Ước tính đã quá 30 phút. Anh bấm lại để xem ước tính mới.'};
     const left = [...t.keys];
-    const pay = async (c) => {
+    const pay = async (c,record=send=>send()) => {
       const i = left.indexOf(callKey(c));
       if (i < 0) throw new GateError('Lượt này không có trong ước tính anh đã duyệt, app dừng lại không chạy. Anh bấm lại để xem ước tính mới.');
       left.splice(i, 1);
       spent++;
       const started = now();
-      const res = c.credit ? await fetchImpl(c.url, c.init) : await ai(c);
+      const res = await record(()=>c.credit ? fetchImpl(c.url, c.init) : ai(c));
       onSpend({scope, credit: !!c.credit, kind: c.kind || 'giong', chars: c.credit ? String(c.text || '').length : 0, ok: c.credit ? !!res?.ok : !!res?.ok, ms: now() - started});
       return res;
     };

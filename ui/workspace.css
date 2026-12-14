@@ -1,0 +1,23 @@
+.bs2{background:#101922;color:#e4edf6;border:1px solid #324457;border-radius:18px;width:min(1120px,95vw);height:90vh;padding:0;overflow:auto;font:15px/1.5 "Segoe UI",sans-serif}
+.bs2::backdrop{background:#02070bc9}
+.bs2 header,.bs2 nav,.bs2 .ws-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:14px 24px}
+.bs2 header{justify-content:space-between;background:#172735;color:#a6eed9;letter-spacing:1px}
+.bs2 nav{position:sticky;top:0;z-index:3;background:#101922;border-bottom:1px solid #314151}
+.bs2 main{display:block;padding:18px 26px;overflow-wrap:anywhere}
+.bs2 article{background:#182733;padding:15px;border:1px solid #304252;margin:10px 0;border-radius:12px;overflow:auto}
+.bs2 button,.bs2 select,.bs2 input,.bs2 textarea{background:#213446;color:#eef5fb;border:1px solid #3b566c;padding:9px 13px;margin:3px;border-radius:9px;font:inherit}
+.bs2 button{cursor:pointer}.bs2 button:hover,.bs2 .chosen{background:#175651;border-color:#53d9be}
+.bs2 input:not([type=checkbox]),.bs2 textarea{display:block;width:96%;box-sizing:border-box}
+.bs2 label{display:block;margin:10px 0;color:#aac1d4}
+.bs2 video{display:block;max-height:40vh;width:100%;background:#060e17}
+.bs2 .shot{width:130px;float:left;margin-right:16px}
+.bs2 .floor{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;background:linear-gradient(90deg,#233749 1px,transparent 1px),linear-gradient(#233749 1px,transparent 1px),#13212e;background-size:36px 36px;padding:25px;border-radius:16px}
+.bs2 .depth{transform:perspective(1100px) rotateX(30deg) rotateZ(-4deg) scale(.89);transform-style:preserve-3d;box-shadow:0 12px #0b141c}
+.bs2 .desk{display:grid;justify-items:center;gap:6px;white-space:normal;min-width:0}
+.bs2 .depth .desk{transform:translateZ(12px);box-shadow:0 9px #081522}
+.bs2 .desk i{display:block;width:46px;height:30px;border:4px solid #7490a4;border-bottom:7px solid #7193aa;border-radius:5px;background:#13202a}
+.bs2 .working i{background:#45ddbd;animation:bs2pulse 1.6s ease-in-out infinite alternate}
+.bs2 small{color:#aac1d4}.bs2 .working small{color:#60e5bf}
+@keyframes bs2pulse{to{box-shadow:0 0 18px #5de5bd}}
+@media(max-width:760px){.bs2 .floor{grid-template-columns:repeat(2,1fr)}}
+@media(prefers-reduced-motion:reduce){.bs2 .working i{animation:none}}

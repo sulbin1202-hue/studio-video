@@ -2,6 +2,7 @@
 const {contextBridge, ipcRenderer} = require('electron');
 
 contextBridge.exposeInMainWorld('bs', {
+  workspace: a=>ipcRenderer.invoke('studio:operate',a),
   state: () => ipcRenderer.invoke('state'),
   saveConfig: (patch) => ipcRenderer.invoke('config:save', patch),
   getChannel: (id) => ipcRenderer.invoke('channel:get', id),

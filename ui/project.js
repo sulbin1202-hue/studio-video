@@ -121,13 +121,14 @@
       ${Object.entries({voice:'Giọng',subtitle:'Phụ đề',music:'Nhạc',logo:'Logo'}).map(([key,label])=>`<label><input type="checkbox" data-required="${key}" ${(policy[key]??(key==='voice'&&p.settings?.format!=='cinematic'))?'checked':''}>${label}</label>`).join('')}
       <p>Thay đổi yêu cầu cần duyệt lại. Nếu lệch nhiều, sửa cảnh ở bước 6 hoặc bổ sung nguồn trước khi đổi mục tiêu.</p></details>
       <span class="muted small">${esc(B.text)}</span>${v.analysis ? `<span class="pill ${v.analysis.length.ok ? '' : 'warn'}">${esc(v.analysis.length.text)}</span>` : ''}</div>`;
-    box.innerHTML = `${banner}${lenBar}<div class="ed"><nav class="rail">${rail}<p class="muted small rail-n">AI = tốn hạn mức Claude, credit = tốn credit giọng. App luôn hỏi trước khi chạy.</p></nav>
+    box.innerHTML = `<button id="openStudio" class="primary">Studio 2.0 · Phòng sản xuất</button>${banner}${lenBar}<div class="ed"><nav class="rail">${rail}<p class="muted small rail-n">AI = tốn hạn mức Claude, credit = tốn credit giọng. App luôn hỏi trước khi chạy.</p></nav>
       <div class="pane"><h2 class="pane-h">${s.n}. ${esc(s.label)}</h2>${guideHtml(v, cur.sel)}${panel(v, cur.sel)}</div></div>
       <details class="box"><summary>Nhật ký dự án</summary><ul class="log">${p.log
         .slice()
         .reverse()
         .map((l) => `<li><span class="muted small">${new Date(l.t).toLocaleString('vi-VN')}</span> <b>${esc(l.dept)}</b>: ${esc(l.text)}</li>`)
         .join('')}</ul></details>`;
+    $('#openStudio',box)?.addEventListener('click',()=>window.BSWorkspace(v,P));
     E().applyCss(box);
     $$('[data-sel]').forEach((b) => b.addEventListener('click', () => {
       cur.sel = Number(b.dataset.sel);

@@ -1,3 +1,5 @@
+import {publish} from './core/youtube.mjs';
+import {operate} from './core/operations.mjs';
 // Bin Studio: cửa sổ chính (Electron). Mọi việc nặng chạy ở đây, giao diện chỉ gọi qua window.bs (preload.cjs).
 import {app, BrowserWindow, ipcMain, dialog, shell, safeStorage, clipboard} from 'electron';
 import fs from 'node:fs';
@@ -242,6 +244,22 @@ const estimateStep = (a, step) => studio.estimate({...a, step});
 const runStepTicket = (a, step) => studio.run({...a, step});
 
 ipcMain.handle('project:list', (_e, channelId) => studio.list(channelId));
+on('studio:operate', async a=>{
+ try{
+  const input={...a,chosen:null};
+  if(a.op==='brollFile'){
+    const r=await dialog.showOpenDialog(win,{properties:['openFile'],filters:[{name:'Video AI',extensions:['mp4','mov','mkv','webm']}]});
+    if(r.canceled)return {cancelled:true};
+    input.chosen=r.filePaths[0];
+  }
+  if(a.op==='cue'){
+   const result=await dialog.showOpenDialog(win,{properties:['openFile'],filters:[{name:'Âm thanh',extensions:['mp3','wav','m4a','aac']}]});
+   if(result.canceled)return {cancelled:true};
+   input.chosen=result.filePaths[0];
+  }
+  return await operate({data:config().dataDir,studio,open:folder=>shell.openPath(folder),bin:resolveFfmpeg,publish:args=>publish({...args,win})},input);
+ }catch(e){return {error:e.message}}
+});
 on('project:get', (a) => studio.get(a));
 on('project:create', (a) => studio.create({...a, length: a.length || {min: config().lengthMin, max: config().lengthMax}}));
 on('project:length', (a) => studio.setLength(a));

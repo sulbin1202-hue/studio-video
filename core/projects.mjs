@@ -1,4 +1,5 @@
-// Dự án video: mỗi dự án một thư mục <dữ liệu>/kenh/<kênh>/du-an/<id>/du-an.json.
+// Dự án mới dùng studio.sqlite, dự án cũ giữ du-an.json đến khi sao chép.
+import {database,workspace,readHead,record} from './workspace.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {readJson, writeJson, ensureDir} from './store.mjs';
@@ -27,7 +28,10 @@ export const STEPS = [
   {n: 13, key: 'xuat', label: 'Xuất và đăng', cost: ''},
 ];
 
-const projDir = (dataDir, channelId, id) => path.join(dataDir, 'kenh', channelId, 'du-an', id);
+const projDir = (dataDir,channelId,id)=>{
+  if(![channelId,id].every(x=>typeof x==='string'&&/^[a-z0-9-]{1,80}$/.test(x)))throw Error('Mã dự án không hợp lệ');
+  return path.join(dataDir,'kenh',channelId,'du-an',id);
+};
 
 // length: {min, max} phút anh đặt (khóa). targetMin (một số) là cách gọi của bản cũ.
 export function createProject(dataDir, channelId, {idea, length = null, targetMin, wantSurvey = false, mauUrl = ''}, {now = Date.now()} = {}) {
@@ -76,18 +80,21 @@ export function createProject(dataDir, channelId, {idea, length = null, targetMi
     updatedAt: now,
   };
   ensureDir(projDir(dataDir, channelId, id));
-  writeJson(path.join(projDir(dataDir, channelId, id), 'du-an.json'), p);
-  return {ok: true, project: p};
+  return {ok:true,project:record(projDir(dataDir,channelId,id),p,true)};
 }
 
 export function getProject(dataDir, channelId, id) {
   if (!/^[a-z0-9-]{1,60}$/.test(String(id))) return null;
+  const dir=projDir(dataDir,channelId,id);
+  if(fs.existsSync(database(dir)))return workspace(dir,readHead);
   return upgrade(migrateProject(readJson(path.join(projDir(dataDir, channelId, id), 'du-an.json'), null)));
 }
 
 export function saveProject(dataDir, p, {now = Date.now()} = {}) {
   const next = {...p, log: (p.log || []).slice(-200), updatedAt: now};
-  writeJson(path.join(projDir(dataDir, p.channelId, p.id), 'du-an.json'), next);
+  const dir=projDir(dataDir,p.channelId,p.id);
+  if(p.ownerId||fs.existsSync(database(dir)))return record(dir,next);
+  writeJson(path.join(dir, 'du-an.json'), next);
   return next;
 }
 
@@ -100,7 +107,7 @@ export function listProjects(dataDir, channelId) {
   if (!fs.existsSync(root)) return [];
   return fs
     .readdirSync(root)
-    .map((id) => readJson(path.join(root, id, 'du-an.json'), null))
+    .map(id=>getProject(dataDir,channelId,id))
     .filter(Boolean)
     .map(migrateProject)
     .map(upgrade)

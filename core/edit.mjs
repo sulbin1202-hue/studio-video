@@ -342,7 +342,7 @@ const partKey = (x) => crypto.createHash('sha1').update(JSON.stringify({...x, en
 // File tạm khi đang ghi: chỉ đổi sang tên thật khi ffmpeg xong VÀ file kiểm đạt (máy tắt giữa chừng thì không dùng lại file dở).
 export const tmpName = (f) => f.replace(/\.mp4$/, '.dang.mp4');
 
-export function renderJobs(tl, {fileOf, fpOf = () => '', voiceFiles = [], logo = '', out = 'video.mp4', w = 1920, h = 1080, fps = 30, fontsdir = '', crf = 20}) {
+export function renderJobs(tl, {mix={},audioSources=new Set(),fileOf, fpOf = () => '', voiceFiles = [], logo = '', out = 'video.mp4', w = 1920, h = 1080, fps = 30, fontsdir = '', crf = 20}) {
   const total = Math.max(videoTotal(tl), audioTotal(tl));
   const parts = [];
   // Clip không tìm được file thì báo lỗi, KHÔNG âm thầm bỏ (bỏ là video ngắn đi và lệch lời mà không ai biết).
@@ -353,8 +353,9 @@ export function renderJobs(tl, {fileOf, fpOf = () => '', voiceFiles = [], logo =
     const len = r2(clipLen(c));
     if (len < 0.05) continue;
     const sp = c.speed || 1;
+    const effect=({warm:'colorbalance=rs=.07:bs=-.05,',mono:'hue=s=0,',contrast:'eq=contrast=1.08:saturation=1.06,',fade:'fade=t=in:st=0:d=0.25,'})[c.effect]||'';
     const vf =
-      `[0:v]setpts=(PTS-STARTPTS)/${sp},fps=${fps},split=2[a][b];` +
+      `[0:v]${effect}setpts=(PTS-STARTPTS)/${sp},fps=${fps},split=2[a][b];` +
       `[a]scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h},boxblur=20:2[g];` +
       `[b]scale=${w}:${h}:force_original_aspect_ratio=decrease[f];` +
       `[g][f]overlay=(W-w)/2:(H-h)/2,setsar=1,format=yuv420p,tpad=stop_mode=clone:stop_duration=${r2(len + 1)},trim=duration=${len},setpts=PTS-STARTPTS[v]`;
@@ -407,6 +408,32 @@ export function renderJobs(tl, {fileOf, fpOf = () => '', voiceFiles = [], logo =
       f.push('[voice]asplit=2[vk][vm]', '[mus][vk]sidechaincompress=threshold=0.03:ratio=6:attack=20:release=300[duck]', '[vm][duck]amix=inputs=2:normalize=0[amix]');
       aout = 'amix';
     } else aout = 'mus';
+  }
+  const extras=[];
+  function sourceTrack(file,start,offset,dur,speed,vol){
+    const input=n++, label='extra'+input;
+    args.push('-ss',String(offset),'-t',String(dur),'-i',file);
+    const tempo=[];
+    while(speed<0.5){tempo.push('atempo=0.5');speed*=2}
+    while(speed>2){tempo.push('atempo=2');speed/=2}
+    tempo.push('atempo='+speed);
+    const ms=Math.round(start*1000);
+    f.push('['+input+':a]aresample=48000,'+tempo.join(',')+',volume='+vol+',adelay='+ms+':all=1['+label+']');
+    extras.push('['+label+']');
+  }
+  if(mix.original)for(const clip of placed(tl)){
+    const file=fileOf(clip.seg);
+    if(audioSources.has(file))sourceTrack(file,clip.start,clip.in,clip.out-clip.in,clip.speed||1,mix.gain??0.25);
+  }
+  for(const cue of mix.sfx||[])if(cue.second<total)sourceTrack(cue.file,cue.second,0,total-cue.second,1,0.65);
+  if(extras.length){
+    if(aout)extras.unshift('['+aout+']');
+    f.push(extras.join('')+'amix=inputs='+extras.length+':normalize=0:duration=longest,apad,atrim=0:'+total+'[layered]');
+    aout='layered';
+  }
+  if(aout&&mix.normalize){
+    f.push('['+aout+']loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000[normalized]');
+    aout='normalized';
   }
   args.push('-filter_complex_script', 'loc-ghep.txt', '-map', `[${vout}]`);
   if (aout) args.push('-map', `[${aout}]`, '-c:a', 'aac', '-b:a', '192k');
