@@ -1,0 +1,30 @@
+TAP version 13
+# (node:15622) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: H1-05-a: mục "chưa kiểm chứng ngữ nghĩa" không hiện như đã đạt
+ok 1 - H1-05-a: mục "chưa kiểm chứng ngữ nghĩa" không hiện như đã đạt
+  ---
+  duration_ms: 2.02742
+  type: 'test'
+  ...
+# Subtest: H1-05-b: áp mẫu không ghi đè độ dài anh đặt
+ok 2 - H1-05-b: áp mẫu không ghi đè độ dài anh đặt
+  ---
+  duration_ms: 156.884783
+  type: 'test'
+  ...
+# Subtest: H1-05-c: render STALE → lưu lỗi, bỏ "đang làm", không để file .dang.mp4, không ghi đè sửa mới
+ok 3 - H1-05-c: render STALE → lưu lỗi, bỏ "đang làm", không để file .dang.mp4, không ghi đè sửa mới
+  ---
+  duration_ms: 1862.623451
+  type: 'test'
+  ...
+1..3
+# tests 3
+# suites 0
+# pass 3
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2095.381485

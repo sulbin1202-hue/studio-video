@@ -1,0 +1,732 @@
+
+> bin-studio@2.0.3 test
+> node --test test/*.test.mjs
+
+TAP version 13
+# (node:15933) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: QA02 skip and blanket
+ok 1 - QA02 skip and blanket
+  ---
+  duration_ms: 2.485095
+  type: 'test'
+  ...
+# Subtest: QA03 exact union
+ok 2 - QA03 exact union
+  ---
+  duration_ms: 0.260422
+  type: 'test'
+  ...
+# Subtest: QA03 no cap
+ok 3 - QA03 no cap
+  ---
+  duration_ms: 1.711973
+  type: 'test'
+  ...
+# Subtest: QA07 invalid cut
+ok 4 - QA07 invalid cut
+  ---
+  duration_ms: 0.357474
+  type: 'test'
+  ...
+# Subtest: QA08 per beat
+ok 5 - QA08 per beat
+  ---
+  duration_ms: 0.606192
+  type: 'test'
+  ...
+# Subtest: D1 major override and ABA brief
+ok 6 - D1 major override and ABA brief
+  ---
+  duration_ms: 0.612246
+  type: 'test'
+  ...
+# Subtest: QA01 fake stable path injection
+ok 7 - QA01 fake stable path injection
+  ---
+  duration_ms: 0.15208
+  type: 'test'
+  ...
+# Subtest: QA brief cinematic & required tracks
+ok 8 - QA brief cinematic & required tracks
+  ---
+  duration_ms: 0.245619
+  type: 'test'
+  ...
+# Subtest: C3 filter and config change
+ok 9 - C3 filter and config change
+  ---
+  duration_ms: 0.796834
+  type: 'test'
+  ...
+# Subtest: chỗ lưu dữ liệu: ưu tiên ổ D trên Windows
+ok 10 - chỗ lưu dữ liệu: ưu tiên ổ D trên Windows
+  ---
+  duration_ms: 1.9482
+  type: 'test'
+  ...
+# Subtest: cấu hình: giá trị lạ bị đưa về mặc định
+ok 11 - cấu hình: giá trị lạ bị đưa về mặc định
+  ---
+  duration_ms: 1.689604
+  type: 'test'
+  ...
+# Subtest: kênh: tạo, đặt id không dấu, không trùng, đọc lại có nội quy
+ok 12 - kênh: tạo, đặt id không dấu, không trùng, đọc lại có nội quy
+  ---
+  duration_ms: 4.828387
+  type: 'test'
+  ...
+# Subtest: kênh: báo lỗi khi thiếu tên hoặc nhịp nhạc ngược
+ok 13 - kênh: báo lỗi khi thiếu tên hoặc nhịp nhạc ngược
+  ---
+  duration_ms: 0.241869
+  type: 'test'
+  ...
+# Subtest: tóm tắt kênh cho AI không chứa đường dẫn máy
+ok 14 - tóm tắt kênh cho AI không chứa đường dẫn máy
+  ---
+  duration_ms: 0.256414
+  type: 'test'
+  ...
+# Subtest: chuyển studio cũ thành kênh MemoryZone, chạy lại không tạo trùng, không đụng file gốc
+ok 15 - chuyển studio cũ thành kênh MemoryZone, chạy lại không tạo trùng, không đụng file gốc
+  ---
+  duration_ms: 0.916216
+  type: 'test'
+  ...
+# Subtest: cầu nối AI: chế độ gói KHÔNG dùng --bare và xóa API key khỏi môi trường
+ok 16 - cầu nối AI: chế độ gói KHÔNG dùng --bare và xóa API key khỏi môi trường
+  ---
+  duration_ms: 0.188486
+  type: 'test'
+  ...
+# Subtest: cầu nối AI: chế độ API dùng --bare và cần khóa
+ok 17 - cầu nối AI: chế độ API dùng --bare và cần khóa
+  ---
+  duration_ms: 0.311533
+  type: 'test'
+  ...
+# Subtest: đọc sự kiện stream-json
+ok 18 - đọc sự kiện stream-json
+  ---
+  duration_ms: 0.740699
+  type: 'test'
+  ...
+# Subtest: nhận ra khi gói hết hạn mức
+ok 19 - nhận ra khi gói hết hạn mức
+  ---
+  duration_ms: 0.772818
+  type: 'test'
+  ...
+# Subtest: chạy một lượt AI (giả lập, không tốn hạn mức thật)
+ok 20 - chạy một lượt AI (giả lập, không tốn hạn mức thật)
+  ---
+  duration_ms: 6.707962
+  type: 'test'
+  ...
+# Subtest: chạy claude.cmd trên Windows: dùng shell và đặt ngoặc cho đối số có dấu cách
+ok 21 - chạy claude.cmd trên Windows: dùng shell và đặt ngoặc cho đối số có dấu cách
+  ---
+  duration_ms: 0.769923
+  type: 'test'
+  ...
+# Subtest: lỗi khi Claude Code dừng mà không có kết quả
+ok 22 - lỗi khi Claude Code dừng mà không có kết quả
+  ---
+  duration_ms: 0.951109
+  type: 'test'
+  ...
+# Subtest: tìm chương trình claude trên Windows
+ok 23 - tìm chương trình claude trên Windows
+  ---
+  duration_ms: 0.531482
+  type: 'test'
+  ...
+# Subtest: đọc trạng thái đăng nhập
+ok 24 - đọc trạng thái đăng nhập
+  ---
+  duration_ms: 0.119507
+  type: 'test'
+  ...
+# Subtest: kiểm tra Claude: đăng nhập bằng API key không được tính là đã dùng gói
+ok 25 - kiểm tra Claude: đăng nhập bằng API key không được tính là đã dùng gói
+  ---
+  duration_ms: 0.280267
+  type: 'test'
+  ...
+# Subtest: kiểm tra khóa trong .env mà không lộ giá trị
+ok 26 - kiểm tra khóa trong .env mà không lộ giá trị
+  ---
+  duration_ms: 0.687626
+  type: 'test'
+  ...
+# Subtest: đồng hồ hạn mức: đếm lượt, khóa khi hết, mở khi qua giờ reset
+ok 27 - đồng hồ hạn mức: đếm lượt, khóa khi hết, mở khi qua giờ reset
+  ---
+  duration_ms: 0.45809
+  type: 'test'
+  ...
+# Subtest: lời dặn hệ thống của trợ lý có hồ sơ kênh, nội quy, và cấm việc tốn tiền
+ok 28 - lời dặn hệ thống của trợ lý có hồ sơ kênh, nội quy, và cấm việc tốn tiền
+  ---
+  duration_ms: 0.210023
+  type: 'test'
+  ...
+# Subtest: lịch sử chat theo kênh, giữ tối đa 200 tin
+ok 29 - lịch sử chat theo kênh, giữ tối đa 200 tin
+  ---
+  duration_ms: 54.734079
+  type: 'test'
+  ...
+# Subtest: hiển thị Markdown an toàn (không chạy mã lạ)
+ok 30 - hiển thị Markdown an toàn (không chạy mã lạ)
+  ---
+  duration_ms: 2.067195
+  type: 'test'
+  ...
+# Subtest: lỗi tiếng Anh được đổi sang tiếng Việt dễ hiểu
+ok 31 - lỗi tiếng Anh được đổi sang tiếng Việt dễ hiểu
+  ---
+  duration_ms: 0.521734
+  type: 'test'
+  ...
+# Subtest: mở cửa sổ PowerShell thấy được, lệnh mã hóa không vướng dấu ngoặc
+ok 32 - mở cửa sổ PowerShell thấy được, lệnh mã hóa không vướng dấu ngoặc
+  ---
+  duration_ms: 0.276723
+  type: 'test'
+  ...
+# (node:15936) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: dự án mới: không có footage, không tự lấy kho; AI bị chặn tới khi chọn source
+ok 33 - dự án mới: không có footage, không tự lấy kho; AI bị chặn tới khi chọn source
+  ---
+  duration_ms: 13.148352
+  type: 'test'
+  ...
+# Subtest: source: chọn clip kho, thêm thư mục mới quay, bỏ, chốt
+ok 34 - source: chọn clip kho, thêm thư mục mới quay, bỏ, chốt
+  ---
+  duration_ms: 12.70264
+  type: 'test'
+  ...
+# Subtest: ước tính: chưa xác nhận thì không chạy; có số token và lần trước
+ok 35 - ước tính: chưa xác nhận thì không chạy; có số token và lần trước
+  ---
+  duration_ms: 5.124332
+  type: 'test'
+  ...
+# Subtest: main.mjs chỉ nối giao diện với lõi: không tự gọi AI hay ElevenLabs cho dự án
+ok 36 - main.mjs chỉ nối giao diện với lõi: không tự gọi AI hay ElevenLabs cho dự án
+  ---
+  duration_ms: 0.538362
+  type: 'test'
+  ...
+# Subtest: đọc source: tấm ảnh ghép, AI chia đoạn và gắn giai đoạn, thứ tự, kết quả
+ok 37 - đọc source: tấm ảnh ghép, AI chia đoạn và gắn giai đoạn, thứ tự, kết quả
+  ---
+  duration_ms: 7.163952
+  type: 'test'
+  ...
+# Subtest: ý tưởng: sửa phương án không tốn AI, bước kịch bản đi theo thứ tự đã đánh dấu
+ok 38 - ý tưởng: sửa phương án không tốn AI, bước kịch bản đi theo thứ tự đã đánh dấu
+  ---
+  duration_ms: 6.570475
+  type: 'test'
+  ...
+# Subtest: dự án bản cũ: đổi sang luồng mới, chỉ giữ clip kịch bản đang dùng
+ok 39 - dự án bản cũ: đổi sang luồng mới, chỉ giữ clip kịch bản đang dùng
+  ---
+  duration_ms: 4.195848
+  type: 'test'
+  ...
+# Subtest: cắt đoạn và ghép timeline: khớp lời, kéo thả, cắt mép, tách, xóa
+ok 40 - cắt đoạn và ghép timeline: khớp lời, kéo thả, cắt mép, tách, xóa
+  ---
+  duration_ms: 1.562063
+  type: 'test'
+  ...
+# Subtest: giọng: ước tính credit, đọc mỗi cảnh một mạch, giữ cảnh không đổi, khớp timeline và sub theo giọng
+ok 41 - giọng: ước tính credit, đọc mỗi cảnh một mạch, giữ cảnh không đổi, khớp timeline và sub theo giọng
+  ---
+  duration_ms: 25.230813
+  type: 'test'
+  ...
+# Subtest: ffmpeg: app tìm thấy ffmpeg đi kèm
+ok 42 - ffmpeg: app tìm thấy ffmpeg đi kèm
+  ---
+  duration_ms: 0.46643
+  type: 'test'
+  ...
+# Subtest: ffmpeg: đọc thông tin clip, lệnh trích ảnh, lệnh render
+ok 43 - ffmpeg: đọc thông tin clip, lệnh trích ảnh, lệnh render
+  ---
+  duration_ms: 1.501603
+  type: 'test'
+  ...
+# Subtest: render thật bằng ffmpeg (máy có ffmpeg)
+ok 44 - render thật bằng ffmpeg (máy có ffmpeg)
+  ---
+  duration_ms: 3669.860645
+  type: 'test'
+  ...
+# Subtest: bản xem thử khi rê chuột: 6 giây, 480px, H.264 (máy có ffmpeg)
+ok 45 - bản xem thử khi rê chuột: 6 giây, 480px, H.264 (máy có ffmpeg)
+  ---
+  duration_ms: 18766.975069
+  type: 'test'
+  ...
+# Subtest: trích ảnh: bỏ qua clip đã có ảnh, clip lỗi không làm hỏng cả lượt, gộp vào bản mới nhất
+ok 46 - trích ảnh: bỏ qua clip đã có ảnh, clip lỗi không làm hỏng cả lượt, gộp vào bản mới nhất
+  ---
+  duration_ms: 13.255082
+  type: 'test'
+  ...
+# Subtest: H1-01: main.mjs không gọi getPath(userData) cho Dev trước setPath
+ok 47 - H1-01: main.mjs không gọi getPath(userData) cho Dev trước setPath
+  ---
+  duration_ms: 0.86492
+  type: 'test'
+  ...
+# Subtest: H1-01: profilePaths Dev không cần userData của Stable
+ok 48 - H1-01: profilePaths Dev không cần userData của Stable
+  ---
+  duration_ms: 0.14214
+  type: 'test'
+  ...
+# Subtest: H1-04-a: mọi câu "chữ mỗi giây" trong prompt = SYLLABLES_PER_SEC
+ok 49 - H1-04-a: mọi câu "chữ mỗi giây" trong prompt = SYLLABLES_PER_SEC
+  ---
+  duration_ms: 1.15542
+  type: 'test'
+  ...
+# Subtest: H1-04-b: số chữ/câu trong prompt chương = ngân sách độ dài = timeline
+ok 50 - H1-04-b: số chữ/câu trong prompt chương = ngân sách độ dài = timeline
+  ---
+  duration_ms: 0.584096
+  type: 'test'
+  ...
+# (node:15978) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: H1-03-a: hai dự án render cùng lúc, Dừng dự án A không hủy dự án B
+ok 51 - H1-03-a: hai dự án render cùng lúc, Dừng dự án A không hủy dự án B
+  ---
+  duration_ms: 16415.410228
+  type: 'test'
+  ...
+# Subtest: H1-03-b: dọn cache đoạn giữ file lạ, chỉ xóa đoạn render cũ
+ok 52 - H1-03-b: dọn cache đoạn giữ file lạ, chỉ xóa đoạn render cũ
+  ---
+  duration_ms: 2688.090386
+  type: 'test'
+  ...
+# Subtest: H1-03-c: isRenderPart chỉ nhận tên đoạn do render đặt
+ok 53 - H1-03-c: isRenderPart chỉ nhận tên đoạn do render đặt
+  ---
+  duration_ms: 0.321475
+  type: 'test'
+  ...
+# (node:16000) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: H1-02 (voice): file giọng bị xóa sau Duyệt tổng → chặn render, 0 lệnh ffmpeg
+ok 54 - H1-02 (voice): file giọng bị xóa sau Duyệt tổng → chặn render, 0 lệnh ffmpeg
+  ---
+  duration_ms: 905.069127
+  type: 'test'
+  ...
+# Subtest: H1-02 (music): file nhạc bị xóa sau Duyệt tổng → chặn render, 0 lệnh ffmpeg
+ok 55 - H1-02 (music): file nhạc bị xóa sau Duyệt tổng → chặn render, 0 lệnh ffmpeg
+  ---
+  duration_ms: 852.816053
+  type: 'test'
+  ...
+# (node:16503) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: H1-05-a: mục "chưa kiểm chứng ngữ nghĩa" không hiện như đã đạt
+ok 56 - H1-05-a: mục "chưa kiểm chứng ngữ nghĩa" không hiện như đã đạt
+  ---
+  duration_ms: 2.208259
+  type: 'test'
+  ...
+# Subtest: H1-05-b: áp mẫu không ghi đè độ dài anh đặt
+ok 57 - H1-05-b: áp mẫu không ghi đè độ dài anh đặt
+  ---
+  duration_ms: 327.883306
+  type: 'test'
+  ...
+# Subtest: H1-05-c: render STALE → lưu lỗi, bỏ "đang làm", không để file .dang.mp4, không ghi đè sửa mới
+ok 58 - H1-05-c: render STALE → lưu lỗi, bỏ "đang làm", không để file .dang.mp4, không ghi đè sửa mới
+  ---
+  duration_ms: 2526.41506
+  type: 'test'
+  ...
+# (node:16905) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: độ dài: khoảng anh đặt được làm sạch, dự án cũ giữ đúng số anh đã đặt
+ok 59 - độ dài: khoảng anh đặt được làm sạch, dự án cũ giữ đúng số anh đã đặt
+  ---
+  duration_ms: 1.647531
+  type: 'test'
+  ...
+# Subtest: độ dài: AI đề xuất bao nhiêu phút cũng không đổi được cài đặt của anh
+ok 60 - độ dài: AI đề xuất bao nhiêu phút cũng không đổi được cài đặt của anh
+  ---
+  duration_ms: 0.48336
+  type: 'test'
+  ...
+# Subtest: cổng chi phí: không xác nhận, sai vé, vé cũ, lượt ngoài ước tính đều không chạy
+ok 61 - cổng chi phí: không xác nhận, sai vé, vé cũ, lượt ngoài ước tính đều không chạy
+  ---
+  duration_ms: 1.236622
+  type: 'test'
+  ...
+# Subtest: ngân sách thời lượng: đủ hình, thiếu hình thì báo con số và để anh chọn
+ok 62 - ngân sách thời lượng: đủ hình, thiếu hình thì báo con số và để anh chọn
+  ---
+  duration_ms: 1.165137
+  type: 'test'
+  ...
+# Subtest: chương: chia footage theo thứ tự anh chốt, đoạn kết quả chỉ ở chương cuối
+ok 63 - chương: chia footage theo thứ tự anh chốt, đoạn kết quả chỉ ở chương cuối
+  ---
+  duration_ms: 0.565394
+  type: 'test'
+  ...
+# Subtest: kịch bản theo chương: hết hạn mức giữa chừng thì giữ chương đã viết, chạy lại chỉ viết phần thiếu
+ok 64 - kịch bản theo chương: hết hạn mức giữa chừng thì giữ chương đã viết, chạy lại chỉ viết phần thiếu
+  ---
+  duration_ms: 4.288217
+  type: 'test'
+  ...
+# Subtest: đọc source theo phần: không còn giới hạn 80 đoạn mỗi clip, gộp các phần, bỏ chồng mép
+ok 65 - đọc source theo phần: không còn giới hạn 80 đoạn mỗi clip, gộp các phần, bỏ chồng mép
+  ---
+  duration_ms: 1.675098
+  type: 'test'
+  ...
+# Subtest: khớp hình theo lời: không kéo lấn sang khúc hình clip khác đang dùng, thiếu thì chạy chậm
+ok 66 - khớp hình theo lời: không kéo lấn sang khúc hình clip khác đang dùng, thiếu thì chạy chậm
+  ---
+  duration_ms: 0.264813
+  type: 'test'
+  ...
+# Subtest: duyệt tổng: kiểm đúng khoảng độ dài anh đặt và lặp hình
+ok 67 - duyệt tổng: kiểm đúng khoảng độ dài anh đặt và lặp hình
+  ---
+  duration_ms: 0.721576
+  type: 'test'
+  ...
+# Subtest: render theo đoạn: mỗi clip một lệnh ffmpeg nhỏ, nối bằng concat, lượt cuối chỉ mở 1 file hình
+ok 68 - render theo đoạn: mỗi clip một lệnh ffmpeg nhỏ, nối bằng concat, lượt cuối chỉ mở 1 file hình
+  ---
+  duration_ms: 1.027188
+  type: 'test'
+  ...
+# Subtest: cách đọc miền Nam: sub giữ chữ gốc, giọng đọc số, độ, phần trăm, từ kỹ thuật
+ok 69 - cách đọc miền Nam: sub giữ chữ gốc, giọng đọc số, độ, phần trăm, từ kỹ thuật
+  ---
+  duration_ms: 22.731143
+  type: 'test'
+  ...
+# (node:16912) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: cả luồng: source 30 phút, anh đặt 10-15 phút → video ra 10-15 phút, chỉ dùng footage anh chọn, không chạy AI khi chưa xác nhận
+ok 70 - cả luồng: source 30 phút, anh đặt 10-15 phút → video ra 10-15 phút, chỉ dùng footage anh chọn, không chạy AI khi chưa xác nhận
+  ---
+  duration_ms: 73740.212265
+  type: 'test'
+  ...
+# (node:17686) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: mẫu: nhận đủ kiểu link YouTube
+ok 71 - mẫu: nhận đủ kiểu link YouTube
+  ---
+  duration_ms: 1.589851
+  type: 'test'
+  ...
+# Subtest: mẫu: đọc phụ đề json3, bỏ [music], gộp câu lặp
+ok 72 - mẫu: đọc phụ đề json3, bỏ [music], gộp câu lặp
+  ---
+  duration_ms: 1.245359
+  type: 'test'
+  ...
+# Subtest: mẫu: anh dán lời có mốc giờ hoặc không có mốc
+ok 73 - mẫu: anh dán lời có mốc giờ hoặc không có mốc
+  ---
+  duration_ms: 0.720337
+  type: 'test'
+  ...
+# Subtest: mẫu: tóm lời cho AI có cả khoảng không lời
+ok 74 - mẫu: tóm lời cho AI có cả khoảng không lời
+  ---
+  duration_ms: 0.360535
+  type: 'test'
+  ...
+# Subtest: mẫu: chống chép lời video mẫu
+ok 75 - mẫu: chống chép lời video mẫu
+  ---
+  duration_ms: 0.450324
+  type: 'test'
+  ...
+# Subtest: mẫu: lấy lời qua YouTube, hỏng thì qua yt-dlp, hỏng nữa thì xin anh dán
+ok 76 - mẫu: lấy lời qua YouTube, hỏng thì qua yt-dlp, hỏng nữa thì xin anh dán
+  ---
+  duration_ms: 0.884612
+  type: 'test'
+  ...
+# Subtest: mẫu: máy chưa có yt-dlp thì báo gọn, không treo
+ok 77 - mẫu: máy chưa có yt-dlp thì báo gọn, không treo
+  ---
+  duration_ms: 5.765177
+  type: 'test'
+  ...
+# Subtest: mẫu: tạo dự án từ link, không cần ghi ý tưởng; link sai thì báo
+ok 78 - mẫu: tạo dự án từ link, không cần ghi ý tưởng; link sai thì báo
+  ---
+  duration_ms: 16.149732
+  type: 'test'
+  ...
+# Subtest: mẫu: đi hết luồng A-Z (lấy lời → tách khung → chọn → kịch bản → duyệt → gói dựng)
+ok 79 - mẫu: đi hết luồng A-Z (lấy lời → tách khung → chọn → kịch bản → duyệt → gói dựng)
+  ---
+  duration_ms: 20.938901
+  type: 'test'
+  ...
+# Subtest: mẫu: không lấy được lời thì dừng, anh dán lời rồi họp tiếp
+ok 80 - mẫu: không lấy được lời thì dừng, anh dán lời rồi họp tiếp
+  ---
+  duration_ms: 6.323987
+  type: 'test'
+  ...
+# Subtest: mẫu: dự án thường vẫn họp kiểu cũ
+ok 81 - mẫu: dự án thường vẫn họp kiểu cũ
+  ---
+  duration_ms: 3.107549
+  type: 'test'
+  ...
+# (node:18328) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: T-P0A-01 F01: kịch bản 2:45 khi brief 10–15 phút KHÔNG được duyệt nếu không có ngoại lệ
+ok 82 - T-P0A-01 F01: kịch bản 2:45 khi brief 10–15 phút KHÔNG được duyệt nếu không có ngoại lệ
+  ---
+  duration_ms: 1.843806
+  type: 'test'
+  ...
+# Subtest: T-P0A-02 F01: anh chủ động đặt 2,5–3 phút thì 2:45 duyệt bình thường
+ok 83 - T-P0A-02 F01: anh chủ động đặt 2,5–3 phút thì 2:45 duyệt bình thường
+  ---
+  duration_ms: 0.379756
+  type: 'test'
+  ...
+# Subtest: T-P0A-03 F01: ngoại lệ độ dài có lý do thì duyệt, lý do được ghi và gắn với đúng nội dung
+ok 84 - T-P0A-03 F01: ngoại lệ độ dài có lý do thì duyệt, lý do được ghi và gắn với đúng nội dung
+  ---
+  duration_ms: 0.54002
+  type: 'test'
+  ...
+# Subtest: T-P0A-06 F11: đổi độ dài (brief) sau khi duyệt kịch bản → duyệt hết hiệu lực
+ok 85 - T-P0A-06 F11: đổi độ dài (brief) sau khi duyệt kịch bản → duyệt hết hiệu lực
+  ---
+  duration_ms: 0.486593
+  type: 'test'
+  ...
+# Subtest: T-P0A-08 F05: khớp hình theo lời không kéo clip vượt cuối file nguồn
+ok 86 - T-P0A-08 F05: khớp hình theo lời không kéo clip vượt cuối file nguồn
+  ---
+  duration_ms: 0.336054
+  type: 'test'
+  ...
+# Subtest: T-P0A-12 F06: đọc chỉ phủ 479/1800 s → báo lỗ, giữ footage chưa đọc, chặn viết kịch bản tới khi anh xử lý
+ok 87 - T-P0A-12 F06: đọc chỉ phủ 479/1800 s → báo lỗ, giữ footage chưa đọc, chặn viết kịch bản tới khi anh xử lý
+  ---
+  duration_ms: 1.753051
+  type: 'test'
+  ...
+# Subtest: T-P0A-13a X8: renderJobs không âm thầm bỏ clip thiếu file
+ok 88 - T-P0A-13a X8: renderJobs không âm thầm bỏ clip thiếu file
+  ---
+  duration_ms: 0.473986
+  type: 'test'
+  ...
+# Subtest: T-P0A-15: hồ sơ Dev dùng thư mục riêng và không cập nhật; Stable giữ nguyên
+ok 89 - T-P0A-15: hồ sơ Dev dùng thư mục riêng và không cập nhật; Stable giữ nguyên
+  ---
+  duration_ms: 0.633017
+  type: 'test'
+  ...
+# Subtest: T-P0A-04/05/07 F02+F11: render cần Duyệt tổng còn hiệu lực; sửa sau duyệt phải duyệt lại; blocker không vượt được
+ok 90 - T-P0A-04/05/07 F02+F11: render cần Duyệt tổng còn hiệu lực; sửa sau duyệt phải duyệt lại; blocker không vượt được
+  ---
+  duration_ms: 2955.039512
+  type: 'test'
+  ...
+# Subtest: T-P0A-06b F11: đổi độ dài sau khi duyệt kịch bản → Chốt điểm cắt bị chặn tới khi duyệt lại
+ok 91 - T-P0A-06b F11: đổi độ dài sau khi duyệt kịch bản → Chốt điểm cắt bị chặn tới khi duyệt lại
+  ---
+  duration_ms: 252.199548
+  type: 'test'
+  ...
+# Subtest: T-P0A-09 F05: clip vượt cuối file nguồn → render bị chặn
+ok 92 - T-P0A-09 F05: clip vượt cuối file nguồn → render bị chặn
+  ---
+  duration_ms: 272.981111
+  type: 'test'
+  ...
+# Subtest: T-P0A-13b X8: clip trỏ footage không thuộc dự án → render bị chặn
+ok 93 - T-P0A-13b X8: clip trỏ footage không thuộc dự án → render bị chặn
+  ---
+  duration_ms: 240.583469
+  type: 'test'
+  ...
+# Subtest: T-P0A-10/11 F04: thay file nguồn cùng đường dẫn → đoạn render mới; đoạn hỏng/dở không được dùng lại
+ok 94 - T-P0A-10/11 F04: thay file nguồn cùng đường dẫn → đoạn render mới; đoạn hỏng/dở không được dùng lại
+  ---
+  duration_ms: 7921.769154
+  type: 'test'
+  ...
+# Subtest: T-P0A-14 cách ly: hai dự án cùng kênh, cùng file nguồn → cache, giọng, bản xuất tách riêng
+ok 95 - T-P0A-14 cách ly: hai dự án cùng kênh, cùng file nguồn → cache, giọng, bản xuất tách riêng
+  ---
+  duration_ms: 3833.695965
+  type: 'test'
+  ...
+# Subtest: C4 changing source during render never promotes output
+ok 96 - C4 changing source during render never promotes output
+  ---
+  duration_ms: 445.974752
+  type: 'test'
+  ...
+# Subtest: J1 late job must not overwrite newer state
+ok 97 - J1 late job must not overwrite newer state
+  ---
+  duration_ms: 414.252649
+  type: 'test'
+  ...
+# (node:24721) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: kho: đọc mục lục, bỏ ảnh, giữ id đoạn
+ok 98 - kho: đọc mục lục, bỏ ảnh, giữ id đoạn
+  ---
+  duration_ms: 1.56861
+  type: 'test'
+  ...
+# Subtest: kho: chọn đoạn theo chủ đề, bỏ hạng C, không khớp thì lấy hạng A
+ok 99 - kho: chọn đoạn theo chủ đề, bỏ hạng C, không khớp thì lấy hạng A
+  ---
+  duration_ms: 1.080974
+  type: 'test'
+  ...
+# Subtest: kịch bản: bỏ đoạn không có thật và đoạn dùng lặp, giữ câu thiếu hình
+ok 100 - kịch bản: bỏ đoạn không có thật và đoạn dùng lặp, giữ câu thiếu hình
+  ---
+  duration_ms: 0.712998
+  type: 'test'
+  ...
+# Subtest: kịch bản: phân tích thời lượng, credit, cảnh thiếu hình
+ok 101 - kịch bản: phân tích thời lượng, credit, cảnh thiếu hình
+  ---
+  duration_ms: 0.714557
+  type: 'test'
+  ...
+# Subtest: xem nháp: dòng thời gian liền mạch, phụ đề từng chữ
+ok 102 - xem nháp: dòng thời gian liền mạch, phụ đề từng chữ
+  ---
+  duration_ms: 0.6843
+  type: 'test'
+  ...
+# Subtest: dự án: tạo, lưu, liệt kê, chặn id lạ
+ok 103 - dự án: tạo, lưu, liệt kê, chặn id lạ
+  ---
+  duration_ms: 9.052208
+  type: 'test'
+  ...
+# Subtest: các bước AI: khảo sát → họp → chọn → kịch bản → sửa → duyệt
+ok 104 - các bước AI: khảo sát → họp → chọn → kịch bản → sửa → duyệt
+  ---
+  duration_ms: 6.91267
+  type: 'test'
+  ...
+# Subtest: các bước AI: hết hạn mức hay lỗi thì báo bằng tiếng Việt, không mất dữ liệu
+ok 105 - các bước AI: hết hạn mức hay lỗi thì báo bằng tiếng Việt, không mất dữ liệu
+  ---
+  duration_ms: 3.414793
+  type: 'test'
+  ...
+# Subtest: xem nháp: tìm cảnh theo thời gian (giao diện)
+ok 106 - xem nháp: tìm cảnh theo thời gian (giao diện)
+  ---
+  duration_ms: 1.332423
+  type: 'test'
+  ...
+# (node:24758) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: hiểu địa chỉ kênh YouTube
+ok 107 - hiểu địa chỉ kênh YouTube
+  ---
+  duration_ms: 2.86983
+  type: 'test'
+  ...
+# Subtest: kênh: địa chỉ sai bị báo, địa chỉ đúng được nhớ, kênh cũ được bù trường mới
+ok 108 - kênh: địa chỉ sai bị báo, địa chỉ đúng được nhớ, kênh cũ được bù trường mới
+  ---
+  duration_ms: 2.236726
+  type: 'test'
+  ...
+# Subtest: link tài khoản: chỉ https hoặc @tên hợp lệ
+ok 109 - link tài khoản: chỉ https hoặc @tên hợp lệ
+  ---
+  duration_ms: 0.280413
+  type: 'test'
+  ...
+# Subtest: soạn chữ đăng theo giới hạn từng nền tảng
+ok 110 - soạn chữ đăng theo giới hạn từng nền tảng
+  ---
+  duration_ms: 0.472992
+  type: 'test'
+  ...
+# Subtest: đánh dấu đã đăng
+ok 111 - đánh dấu đã đăng
+  ---
+  duration_ms: 5.556259
+  type: 'test'
+  ...
+# Subtest: so phiên bản
+ok 112 - so phiên bản
+  ---
+  duration_ms: 0.715889
+  type: 'test'
+  ...
+# Subtest: tìm git trên Windows
+ok 113 - tìm git trên Windows
+  ---
+  duration_ms: 1.089295
+  type: 'test'
+  ...
+# Subtest: chưa nối kho thì báo rõ
+ok 114 - chưa nối kho thì báo rõ
+  ---
+  duration_ms: 0.375013
+  type: 'test'
+  ...
+# Subtest: kiểm tra: có bản mới, đã mới nhất, cần đăng nhập, thiếu git, mất mạng
+ok 115 - kiểm tra: có bản mới, đã mới nhất, cần đăng nhập, thiếu git, mất mạng
+  ---
+  duration_ms: 1.268032
+  type: 'test'
+  ...
+# Subtest: cập nhật: chỉ cài lại thư viện khi package đổi
+ok 116 - cập nhật: chỉ cài lại thư viện khi package đổi
+  ---
+  duration_ms: 0.565961
+  type: 'test'
+  ...
+1..116
+# tests 116
+# suites 0
+# pass 116
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 79420.975038

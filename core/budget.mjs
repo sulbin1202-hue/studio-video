@@ -2,9 +2,9 @@
 // báo trước nếu footage không đủ (anh chọn cách xử lý, app không tự chọn), và chia video dài thành chương
 // để mỗi lượt AI chỉ viết 2-3 phút (một lượt viết liền 15 phút thường bị ngắn và thiếu ý).
 import {lengthOf, fmtTime} from './settings.mjs';
-import {SYLLABLES_PER_SEC} from './script.mjs';
+import {SEC_PER_BEAT, readingBudget} from './script.mjs';
 
-export const SEC_PER_BEAT = 6; // một câu đọc trung bình khoảng 6 giây (khoảng 18 chữ, đọc 3 chữ/giây)
+export {SEC_PER_BEAT}; // giữ tên cũ; giá trị nằm ở script.mjs (một nguồn tốc độ đọc)
 export const CHAPTER_SEC = 150; // mỗi chương khoảng 2,5 phút
 
 const usableOf = (segments) => segments.filter((s) => s.q !== 'C' && !s.skip);
@@ -14,8 +14,7 @@ export function durationBudget(p, segments) {
   const L = lengthOf(p);
   const usable = usableOf(segments);
   const usableSec = Math.round(sum(usable));
-  const words = Math.round(L.targetSec * SYLLABLES_PER_SEC);
-  const beats = Math.max(3, Math.round(L.targetSec / SEC_PER_BEAT));
+  const {words, beats} = readingBudget(L.targetSec, {minBeats: 3});
   const chapters = chapterCount(L.targetSec);
   const base = {length: L, usableSec, segCount: usable.length, words, beats, chapters};
   if (!usable.length) return {...base, status: 'trong', text: 'Dự án chưa có đoạn footage dùng được.', choices: []};

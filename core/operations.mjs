@@ -120,7 +120,8 @@ export async function operate({data,studio,open,bin,publish},a){
    next={...p,templates:[...(p.templates||[]),{id:uid(),at:now,title:text(a.text,80)||p.title,settings:p.settings,mix:p.mix}]};
   }else if(a.op==='apply'){
    const t=p.templates?.find(t=>t.id===a.target);requireValue(t,'Không có mẫu');
-   next={...p,settings:{...t.settings,briefRevision:(p.settings.briefRevision||0)+1},mix:t.mix};
+   // Độ dài anh đặt cho dự án là khóa: mẫu không được ghi đè (H1-05).
+   next={...p,settings:{...t.settings,length:p.settings?.length,briefRevision:(p.settings?.briefRevision||0)+1},mix:t.mix};
   }else if(a.op==='mix'){
    requireValue(Number.isFinite(a.gain)&&a.gain>=0&&a.gain<=2,'Sai mức âm');
    next={...p,mix:{normalize:!!a.normalize,gain:a.gain,original:!!a.original,sfx:p.mix?.sfx||[]}};

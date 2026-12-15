@@ -10,6 +10,12 @@ const MIN_BEAT_SEC = 1.5;
 const str = (v, max = 4000) => String(v ?? '').trim().slice(0, max);
 export const syllables = (t) => str(t).split(/\s+/).filter(Boolean).length;
 export const speechSec = (t) => Math.max(1, syllables(t) / SYLLABLES_PER_SEC);
+// Một nguồn duy nhất cho tốc độ đọc (QA11): ngân sách, prompt viết kịch bản và timeline đều dùng các hằng/hàm ở đây.
+export const SEC_PER_BEAT = 6; // một câu đọc trung bình khoảng 6 giây (khoảng 18 chữ ở 3 chữ/giây)
+export const readingBudget = (sec, {minBeats = 1} = {}) => ({
+  words: Math.round(sec * SYLLABLES_PER_SEC),
+  beats: Math.max(minBeats, Math.round(sec / SEC_PER_BEAT)),
+});
 
 export function indexSegments(segments) {
   return new Map(segments.map((s) => [s.id, s]));

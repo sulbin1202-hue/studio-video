@@ -31,3 +31,8 @@
 ## Quyết định chờ anh
 - Nghiệm thu P0A trước khi sang P0B.
 - Ngân sách pilot P1A (sẽ báo cụ thể).
+
+## 2026-12-15 (H1)
+- H1 làm trên `claude/h1-stabilization` từ main 05c7183 (2.0.3), không phải 61e2a32: main đã có PR #12 của Codex lúc tạo nhánh. Không đụng file 3D.
+- QA06: không sửa code, khóa `missing-track` của Codex đã đúng; chỉ thêm test.
+- Dừng render không truyền dự án thì không hủy gì (an toàn hơn hủy tất cả).
