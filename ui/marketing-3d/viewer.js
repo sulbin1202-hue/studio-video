@@ -46,8 +46,10 @@ const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
 let due=0,last=-100,start=0,frames=0,times=[],bench=false;
 function tick(t){
  requestAnimationFrame(tick);
- if(!draw||window.suspendOffice||document.body.classList.contains('flat')||(document.hidden&&!bench))return;
- const limit=office.rendering||office.jobs?.some(j=>j.type==="render"&&j.status==="RUNNING")?8:levels[quality.selectedIndex][2];
+ if(!draw||window.suspendOffice||document.body.classList.contains('flat')||document.hidden||office.rendering||office.jobs?.some(j=>j.type==="render"&&['RUNNING','VALIDATING'].includes(j.status))){
+  navTime=t;lastPose=t;if(tourMode)tour.prev=null;last=-100;frames=0;start=t;return;
+ }
+ const limit=levels[quality.selectedIndex][2];
  if(t<due-1)return;
  due=Math.max(t-16,due)+1000/limit;
   if(bench){target[3]=.33*sin(t*.001);target[4]=.39+.18*cos(t*.001);night=Math.floor(t/6000)%2}
@@ -67,6 +69,6 @@ function tick(t){
 window.measure=async(seconds,q)=>{
  $('#quality').selectedIndex=q;resize();choose(0);bench=true;due=0;last=-100;times=[];
  await new Promise(r=>setTimeout(r,seconds*1000));bench=false;
- const fps=times.length*1000/times.reduce((a,b)=>a+b,0);
+ const fps=times.length?times.length*1000/times.reduce((a,b)=>a+b,0):0;
  return {resolution:[canvas.width,canvas.height],frames:times.length,fps:+fps.toFixed(2),p95:times.sort((a,b)=>a-b)[Math.floor(times.length*.95)],error:gl.getError()}
 };
