@@ -46,7 +46,7 @@ const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
 let due=0,last=-100,start=0,frames=0,times=[],bench=false;
 function tick(t){
  requestAnimationFrame(tick);
- if(!draw||document.body.classList.contains('flat')||(document.hidden&&!bench))return;
+ if(!draw||window.suspendOffice||document.body.classList.contains('flat')||(document.hidden&&!bench))return;
  const limit=office.rendering||office.jobs?.some(j=>j.type==="render"&&j.status==="RUNNING")?8:levels[quality.selectedIndex][2];
  if(t<due-1)return;
  due=Math.max(t-16,due)+1000/limit;
@@ -54,14 +54,16 @@ function tick(t){
  if(!motion&&!dirty&&!bench&&Math.abs(night-nowNight)<.001&&target.every((v,i)=>Math.abs(v-pose[i])<.0001)){$('#meter').textContent='Tĩnh · Dừng vẽ';return}
  if(bench&&last>0)times.push(t-last);last=t;dirty=false;
  if(selectedRole){const w=walkers[selectedRole-1];target[0]=w.x;target[1]=1.14+.37*w.stand;target[2]=w.z+.06}
+ if(tourMode)demoFrame(t);
  pose=pose.map((v,i)=>v+(target[i]-v)*.16);nowNight+=(night-nowNight)*.125;
  const [x,y,z,a,b,r]=pose,dir=[-sin(a)*cos(b),-sin(b),-cos(a)*cos(b)],eye=[x,y,z].map((v,i)=>v-dir[i]*r),right=[cos(a),0,-sin(a)],up=cross(right,dir);
  const aspect=canvas.width/canvas.height,Z=Math.min(2.04,aspect*1.46),zoom=[Z/aspect,Z];
  screen=walkers.map(walker=>{const d=sub([walker.x,1.19+walker.stand*.37,walker.z],eye),w=dot(d,dir);return [(1+dot(d,right)*zoom[0]/w)*canvas.clientWidth/2,(1-dot(d,up)*Z/w)*canvas.clientHeight/2,Math.max(20,canvas.clientHeight*.21*Z/w),w]});
- poseRig(t);draw(eye,dir,right,up,zoom,nowNight);
+ poseRig(tourMode?tour.time*1000:t);draw(eye,dir,right,up,zoom,nowNight);
+ if(tourMode)labels();
  frames++;if(t-start>1000){$('#meter').textContent=canvas.width+' × '+canvas.height+' · '+Math.round(frames*1000/(t-start))+' FPS';frames=0;start=t}
 }
-requestAnimationFrame(tick);
+// Start after tour controls have loaded.
 window.measure=async(seconds,q)=>{
  $('#quality').selectedIndex=q;resize();choose(0);bench=true;due=0;last=-100;times=[];
  await new Promise(r=>setTimeout(r,seconds*1000));bench=false;

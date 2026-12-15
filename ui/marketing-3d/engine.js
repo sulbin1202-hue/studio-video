@@ -14,23 +14,51 @@ layout(location=6)in vec2 normAnchor;
 ${rigShader}
 void main(){vec3 a=posePoint(pos)-eye;float w=dot(a,dir);gl_Position=vec4(dot(a,right)*zoom.x,dot(a,up)*zoom.y,1.001*w-.08,w);p=pos;n=norm;c=color;m=int(mat);t=uv;}`);
 shader(gl.FRAGMENT_SHADER,`
-flat in int personID;uniform int focusId;uniform float clockSec,animate;uniform vec4 action[8];uniform sampler2D surfaces,staff;
+flat in int personID;uniform int focusId;uniform float clockSec,animate;uniform vec4 action[8];uniform sampler2D surfaces;
 in vec3 p,n,c;flat in int m;in vec2 t;out vec4 frag;
-uniform vec3 eye;uniform float dusk;uniform sampler2D atlas,skinMap,panorama;uniform int quality;
+uniform vec3 eye;uniform float dusk;uniform sampler2D atlas,panorama;uniform int quality;
 float hash(vec2 q){return fract(sin(dot(q,vec2(12.9898,78.233)))*43758.5453);}
 void main(){
  vec3 N=normalize(n),V=normalize(eye-p),L=normalize(vec3(-.55,.88,-.6));
  vec3 col=c;float alpha=1.;
  if(eye.y>3.45&&(m==17||p.y>3.43))discard;
- if(m==12||m==14){
-  float blink=animate*smoothstep(.977,1.,cos(clockSec*1.54+float(personID)*2.3));
-  vec2 uv=t;
-  float dy=m==12?t.y-.488:fract(t.y*3.)-.48;
-  float dx=abs(abs(fract(t.x*2.)-.508)-.13);
-  if(dx<.078&&abs(dy)<.025)uv.y-=blink*.034*(m==12?1.:.333);
-  vec3 skin=m==12?texture(skinMap,uv).rgb:texture(staff,uv).rgb;
-  float rim=pow(1.-abs(dot(N,V)),3.);
-  frag=vec4(skin*mix(vec3(1.05,1.,.98),vec3(.99,.83,.72),dusk)*(.8+.2*max(N.z,0.))+vec3(.14,.105,.08)*rim,1.);return;
+ if(m==12){
+  float X=abs(t.x),Y=t.y,id=float(personID);
+  vec3 skin=c*mix(.87,1.03,smoothstep(-.6,.45,N.y+N.z*.7));
+  if(N.z>0.){
+   vec3 ink=vec3(.16,.09,.17);
+   skin=mix(skin,vec3(1.,.42,.46),.4*(1.-smoothstep(.0,1.,length(vec2((X-.059)/.033,(Y+.042)/.015)))));
+   float blink=animate*smoothstep(.982,1.,cos(clockSec*1.54+id*2.3));
+   vec2 q=vec2((X-.042)/.026,(Y+.016)/.019);
+   q.y-=q.x*.12;
+   float brow=abs(q.y-1.72+.36*q.x*q.x);
+   if(abs(q.x)<.89 && brow<.095)skin=ink;
+   float openEye=1.-.96*blink;
+   float arc=sqrt(max(0.,1.-q.x*q.x));
+   if(abs(q.x)<1. && q.y<arc*openEye && q.y>-.87*arc*openEye){
+    skin=vec3(1.,.98,.98);
+    vec2 iris=vec2(q.x*1.44,q.y-.09);
+    float r=length(iris);
+    if(r<1.)skin=ink;
+    if(r<.87)skin=mix(vec3(.17,.11,.24),.58+.34*cos(vec3(1.,3.,5.)+id*2.),smoothstep(-.12,.87,-iris.y));
+    if(r<.49)skin=ink;
+    if(length(iris-vec2(-.29,.39))<.21||length(iris-vec2(.31,-.48))<.1)skin=vec3(1.);
+   }
+   if(abs(q.x)<1. && abs(q.y-arc*openEye)<.13+.068*q.x)skin=ink;
+   if(q.x>.87&&q.x<1.24&&abs(q.y-(q.x-.9)*1.56)<.15)skin=ink;
+   if(X<.02 && abs(Y+.065-11.*X*X)<.0016)skin=vec3(.59,.19,.26);
+   if(X<.003 && abs(Y+.041)<.0016)skin=vec3(.88,.51,.4);
+  }
+  frag=vec4(skin*mix(vec3(1.),vec3(.96,.87,.88),dusk),1.);return;
+ }
+ if(m==18&&N.z>0.){
+  float x=abs(t.x),y=t.y;
+  float seam=(y-.795)*.32;
+  if(x<seam+.024 && y>.79)col=mix(c,vec3(.15,.18,.28),.42);
+  if(abs(x-seam-.023)<.0016&&y>.79)col=vec3(.9,.71,.48);
+  if(x<seam)col=vec3(1.,.97,.94);
+  if(y>.906&&y<1.054&&x<min((y-.906)*1.2,.011+.075*abs(y-1.018)+.007*smoothstep(1.028,1.04,y)))col=vec3(.52,.16,.24);
+  if(length(vec2(x,y-.772))<.007||length(vec2(x,y-.721))<.007)col=vec3(.94,.74,.38);
  }
  if(m==13){
   vec3 city=texture(panorama,t).rgb;
@@ -129,7 +157,7 @@ function panel(x,y,z,w,h,row){
  quad([x-w/2,y+h/2,z],[x+w/2,y+h/2,z],[x+w/2,y-h/2,z],[x-w/2,y-h/2,z],0,5,row)
 }
 function upload(atlas){
- for(const [idx,key,src] of [[1,'skinMap',portrait],[2,'panorama',horizon],[3,'surfaces',materials],[4,'staff',team]]){
+ for(const [idx,key,src] of [[2,'panorama',horizon],[3,'surfaces',materials]]){
   gl.activeTexture(gl.TEXTURE0+idx);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src);gl.generateMipmap(gl.TEXTURE_2D);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.uniform1i(U(key),idx);

@@ -56,6 +56,26 @@ app.whenReady().then(async()=>{
   test.close();
  })()`);
  console.log('PASS bridge and stop');
+ if(process.argv.includes('--tour')){
+  await w.loadFile(path.join(__dirname,'index.html'),{hash:'demo'});
+  await js("window.readyScene.then(()=>true)");
+  await js("document.querySelector('#hold').click()");
+  for(const i of [13,29,61]){
+   await js("(()=>{let el=document.querySelector('#playhead');el.value="+i+";el.dispatchEvent(new Event('input'))})()");
+   await new Promise(r=>setTimeout(r,2400));
+   if(await js("gl.getError()!==0"))throw Error('tour WebGL');
+   fs.writeFileSync(path.join(__dirname,'view'+i+'demo.jpg'),(await wc.capturePage()).resize({width:960}).toJPEG(90));
+  }
+ }else {
+ await js(String.raw`(()=>{
+  const test=BinOffice.connect('sample');
+  test.receive({projectId:'sample',sequence:1,online:true,title:'La\u0306 \u0301p đặt PC tại Memoryzone',jobs:[]});
+  choose(2);target[3]=.93;redrawBoard();document.querySelector('#sheet').hidden=false;
+  if(document.querySelector('#sheet h2').textContent!=='Lắp đặt PC tại Memoryzone')throw Error('Vietnamese title');
+ })()`);
+ await new Promise(r=>setTimeout(r,2200));
+ fs.writeFileSync(path.join(__dirname,'view-panel.jpg'),(await wc.capturePage()).resize({width:960}).toJPEG(90));
+ await js("BinOffice.connect('empty').close()");
  for(const i of [0,2,3,5,1,4,6,7,8,9,10,11,12,13,14,15,16,17,18]){
  await js("document.querySelector('#sheet').hidden=true");
  await js(i===18?"demo(true);document.querySelector('#sheet').hidden=true":i===17?"demo();focusPerson(5)":i===16?'choose(0);document.querySelector("#light").click()':'choose('+i+')');
@@ -63,6 +83,6 @@ app.whenReady().then(async()=>{
  if(await js("gl.getError()!==0"))throw Error("GL error "+i);
  const pic=await wc.capturePage();fs.writeFileSync(path.join(__dirname,'view'+i+'.jpg'),pic.resize({width:960}).toJPEG(89));
  console.log(i,await js('JSON.stringify([pose,gl.getError()])'));
- }}
+ }}}
  app.exit(0)
 }).catch(e=>{console.error(e);app.exit(1)})

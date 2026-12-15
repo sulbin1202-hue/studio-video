@@ -26,9 +26,20 @@
   if(el('talk'))el('talk').textContent=describe();
  }
  function remember(){if(el('text'))drafts.set(role,val('text'))}
+ function openTour(){
+  const modal=document.createElement('dialog');
+  modal.className='bs2 bs-tour';
+  modal.innerHTML='<header><b>BIN STUDIO · MÔ PHỎNG NGOẠI TUYẾN</b><button type="button">Dừng demo ×</button></header><iframe title="Demo 8 nhân viên" src="marketing-3d/index.html#demo"></iframe>';
+  document.body.append(modal);
+  modal.querySelector('button').onclick=()=>modal.close();
+  const source=el('studio')?.contentWindow;
+  if(source)source.suspendOffice=true;
+  modal.onclose=()=>{modal.remove();if(source&&source===el('studio')?.contentWindow)source.suspendOffice=false};
+  modal.showModal();
+ }
  function room(){
-  if(modern)return `<div class="ws-row">${b('compact','Dùng bản nhẹ')} <span id="ws-talk">Đang mở phòng…</span></div><iframe title="Văn phòng Marketing" id="ws-studio"></iframe>`;
-  return `${b('compact','Mở phòng Marketing')}<canvas id="ws-room" width="1080" height="500" aria-label="Văn phòng 3D. Chọn nhân viên bằng các nút bên dưới."></canvas>
+  if(modern)return `<div class="ws-row">${b('tour','▶ Chạy demo')}${b('compact','Dùng bản nhẹ')} <span id="ws-talk">Đang mở phòng…</span></div><iframe title="Văn phòng Marketing" id="ws-studio"></iframe>`;
+  return `${b('tour','▶ Chạy demo')}${b('compact','Mở phòng Marketing')}<canvas id="ws-room" width="1080" height="500" aria-label="Văn phòng 3D. Chọn nhân viên bằng các nút bên dưới."></canvas>
   <div class="crew-list">${names.map((n,i)=>`<button data-op="role" data-id="${i+1}" class="${i+1===role?'chosen':''}">${n}<small>${esc(info.roles[i])}</small></button>`).join('')}</div>
   <div class="crew-actions">${b('hello','Vẫy tay')} ${b('motion','Dừng hoạt cảnh')} <span id="ws-talk" aria-live="polite"></span></div>
   <small>Chuyển hồ sơ và trò chuyện là hoạt cảnh minh họa. Chỉ nút đưa vào hàng đợi mới tạo việc.</small>`;
@@ -161,6 +172,7 @@
  const button=e.target.closest('[data-op]');if(!button||locked)return;
  const {op,id:key}=button.dataset;
  if(op==='close')return dlg.close();
+ if(op==='tour'){openTour();return}
  locked=true;button.disabled=true;
  try{
  if(op==='compact'){remember();modern=!modern;await draw();return}
