@@ -17,12 +17,13 @@ import {createStudio} from './core/studio.mjs';
 import {winConsoleCommand} from './core/winconsole.mjs';
 import {resolveGit, checkUpdate, applyUpdate} from './core/update.mjs';
 import {loadLog, saveLog, recordCall, summarize} from './core/quota.mjs';
-import {profileOf, profilePaths} from './core/profile.mjs';
+import {profileOf, profilePaths, guardDataDir} from './core/profile.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 // Hồ sơ Dev (BIN_STUDIO_PROFILE=dev hoặc --dev): cấu hình, dữ liệu, cache, log, bản xuất riêng; không cập nhật.
 const PROFILE = profileOf();
-const PATHS = profilePaths(PROFILE, {appData: app.getPath('appData'), userData: app.getPath('userData')});
+// Dev: không gọi getPath('userData') của Stable trước khi đổi đường dẫn (tránh tạo thư mục Stable rỗng).
+const PATHS = profilePaths(PROFILE, {appData: app.getPath('appData'), userData: PROFILE === 'dev' ? '' : app.getPath('userData')});
 if (PROFILE === 'dev') app.setPath('userData', PATHS.userData);
 const CONFIG_FILE = () => path.join(app.getPath('userData'), 'config.json');
 const KEY_FILE = () => path.join(app.getPath('userData'), 'khoa-api.bin');
@@ -31,7 +32,10 @@ const running = new Set();
 
 
 function config() {
-  return loadConfig(CONFIG_FILE(), {dataDir: defaultDataDir({home: os.homedir(), name: PATHS.dataName})});
+  const cfg = loadConfig(CONFIG_FILE(), {dataDir: defaultDataDir({home: os.homedir(), name: PATHS.dataName})});
+  const g = guardDataDir(PROFILE, cfg.dataDir, {stableDataDir: defaultDataDir({home: os.homedir(), name: 'Bin Studio'}), devDataDir: defaultDataDir({home: os.homedir(), name: PATHS.dataName})});
+  if (g.changed) console.warn(g.reason);
+  return g.changed ? {...cfg, dataDir: g.dataDir} : cfg;
 }
 const quotaFile = (cfg) => path.join(cfg.dataDir, 'he-thong', 'han-muc.json');
 const claudeBin = () => resolveClaudeBin({});

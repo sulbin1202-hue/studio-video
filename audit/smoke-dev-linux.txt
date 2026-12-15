@@ -1,0 +1,28 @@
+# Smoke Dev trên Electron 45.6.1 thật (Linux, xvfb, cloud) 2026-12-15T10:17:56Z. Lần chạy đầu phát hiện Dev tạo thư mục cấu hình Stable RỖNG (~/.config/Bin Studio) do gọi getPath('userData') trước khi đổi; đã sửa trong main.mjs.
+{
+ "info": {
+  "userData": "/tmp/bs-dev-UJ4Sam/.config/Bin Studio Dev",
+  "logs": "/tmp/bs-dev-UJ4Sam/.config/Bin Studio Dev/logs",
+  "crash": "/tmp/bs-dev-UJ4Sam/.config/Bin Studio Dev/Crashpad",
+  "version": "1.0.0",
+  "node": "24.23.0",
+  "electron": "45.6.1"
+ },
+ "update": {
+  "ok": false,
+  "error": "Bản Dev không cập nhật."
+ },
+ "config": [
+  "Bin Studio Dev"
+ ],
+ "documents": [
+  "Bin Studio Dev"
+ ]
+}
+✓ userData của Dev: /tmp/bs-dev-UJ4Sam/.config/Bin Studio Dev
+✓ log của Dev không nằm trong thư mục Stable: /tmp/bs-dev-UJ4Sam/.config/Bin Studio Dev/logs
+✓ crash dump trong userData Dev: /tmp/bs-dev-UJ4Sam/.config/Bin Studio Dev/Crashpad
+✓ tạo dữ liệu Dev ở Documents/Bin Studio Dev
+✓ KHÔNG tạo Documents/Bin Studio (Stable)
+✓ KHÔNG tạo thư mục cấu hình Stable
+✓ nút cập nhật bị khóa ở Dev
