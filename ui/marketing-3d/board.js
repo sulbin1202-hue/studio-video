@@ -52,7 +52,8 @@ function redrawBoard(){
  }
  block(panel,'p','Hiệu quả chiến dịch · '+(office.metrics?.source&&office.metrics?.period?[office.metrics.source,office.metrics.period,office.metrics.summary].join(' · '):'Chưa kết nối'));
  block(panel,'button',office.demo?'Thoát dữ liệu thử':'Xem tình huống thử',()=>office.demo?disconnect():demo()).disabled=!!bridge;
-  block(panel,'button',demoMeeting?'Kết thúc họp (demo)':'Gọi họp (demo)',()=>{demoMeeting=!demoMeeting;dirty=true;redrawBoard()});
+  const meet=block(panel,'button',demoMeetingActive()?'Kết thúc họp (demo)':'Gọi họp (demo)',()=>{const r=toggleDemoMeeting();dirty=true;redrawBoard();if(r==='few')block($('#sheet'),'p','Cần ít nhất 2 nhân viên đang rảnh để họp demo.');if(r==='busy')block($('#sheet'),'p','Đang có cuộc họp khác, chờ kết thúc.')});
+  meet.disabled=!!tourMode;
  block(panel,'small','DEMO / mô phỏng · hoạt cảnh không tạo công việc hoặc chi phí');
  block(panel,'button',motion?'Dừng cử động':'Bật cử động',()=>{motion=!motion;dirty=true;redrawBoard()});
 }
@@ -71,8 +72,8 @@ function update(snapshot){
  if(typeof draw==='function')updateAtlas();
 }
 function disconnect(){
- bridge?.close();bridge=null;demoMeeting=false;
- walkers.forEach((w,i)=>{Object.assign(w,{x:seats[i][2],z:seats[i][3]-.14,path:null,at:0,yaw:0,stand:0,walk:0,session:null})});moving=-1;blends.fill(0);send=null;update(normalize({online:false}));choose(0);
+ bridge?.close();bridge=null;
+ resetOffice();blends.fill(0);send=null;update(normalize({online:false}));choose(0);
 }
 window.BinOffice={
  connect(projectId,handler){

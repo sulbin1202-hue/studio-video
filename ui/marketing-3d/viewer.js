@@ -26,7 +26,6 @@ const quality=$('#quality');
  try{quality.value=localStorage.getItem(preferences)||'Medium'}catch{quality.value='Medium'}
  if(quality.selectedIndex<0)quality.value='Medium';
  motion=!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-navigate(0,office.rows);
 window.onresize=resize;quality.onchange=applyQuality;resize();
  $('#defaults').onclick=()=>{quality.value='Medium';applyQuality()};
  $('#directory').onclick=()=>{$('#sheet').hidden=false;redrawBoard()};
@@ -55,15 +54,33 @@ function tick(t){
   if(bench){target[3]=.33*sin(t*.001);target[4]=.39+.18*cos(t*.001);night=Math.floor(t/6000)%2}
  if(!motion&&!dirty&&!bench&&Math.abs(night-nowNight)<.001&&target.every((v,i)=>Math.abs(v-pose[i])<.0001)){$('#meter').textContent='Tĩnh · Dừng vẽ';return}
  if(bench&&last>0)times.push(t-last);last=t;dirty=false;
- if(selectedRole){const w=walkers[selectedRole-1];target[0]=w.x;target[1]=1.14+.37*w.stand;target[2]=w.z+.06}
+ if(selectedRole){const w=walkers[selectedRole-1];target[0]=w.x;target[1]=(w.head?.[1]||1.05)-.08;target[2]=w.z+.04}
  if(tourMode)demoFrame(t);
  pose=pose.map((v,i)=>v+(target[i]-v)*.16);nowNight+=(night-nowNight)*.125;
  const [x,y,z,a,b,r]=pose,dir=[-sin(a)*cos(b),-sin(b),-cos(a)*cos(b)],eye=[x,y,z].map((v,i)=>v-dir[i]*r),right=[cos(a),0,-sin(a)],up=cross(right,dir);
  const aspect=canvas.width/canvas.height,Z=Math.min(2.04,aspect*1.46),zoom=[Z/aspect,Z];
- screen=walkers.map(walker=>{const d=sub([walker.x,1.19+walker.stand*.37,walker.z],eye),w=dot(d,dir);return [(1+dot(d,right)*zoom[0]/w)*canvas.clientWidth/2,(1-dot(d,up)*Z/w)*canvas.clientHeight/2,Math.max(20,canvas.clientHeight*.21*Z/w),w]});
+ screen=walkers.map(walker=>{const d=sub([walker.x,(walker.head?.[1]||1.05)-.02,walker.z],eye),w=dot(d,dir);return [(1+dot(d,right)*zoom[0]/w)*canvas.clientWidth/2,(1-dot(d,up)*Z/w)*canvas.clientHeight/2,Math.max(20,canvas.clientHeight*.21*Z/w),w]});
  poseRig(tourMode?tour.time*1000:t);draw(eye,dir,right,up,zoom,nowNight);
- if(tourMode)labels();
+ if(tourMode)labels();else lifeOverlay(eye,dir,right,up,Z);
  frames++;if(t-start>1000){$('#meter').textContent=canvas.width+' × '+canvas.height+' · '+Math.round(frames*1000/(t-start))+' FPS';frames=0;start=t}
+}
+// H7: speech/activity bubbles and DEMO / MÔ PHỎNG labels over the 3D view.
+function lifeOverlay(eye,dir,right,up,Z){
+ const layer=$('#life');if(!layer)return;
+ const project=p=>{const d=sub(p,eye),w=dot(d,dir);return w>.2?[(1+dot(d,right)*Z/(canvas.width/canvas.height)/w)*canvas.clientWidth/2,(1-dot(d,up)*Z/w)*canvas.clientHeight/2]:null};
+ let html='';
+ for(const a of walkers){
+  if(!a.bubble||!a.head)continue;
+  const s=project([a.head[0],a.head[1]+.28,a.head[2]]);if(!s)continue;
+  const sim=a.bubble==='💬'||a.bubble==='!';
+  html+='<i style="left:'+s[0].toFixed(0)+'px;top:'+s[1].toFixed(0)+'px">'+(a.talking&&a.bubble==='💬'?'💬…':a.bubble)+(sim?'<small>MÔ PHỎNG</small>':'')+'</i>';
+ }
+ const M=director.meeting;
+ if(M){const s=project([-6.95,2.35,3.4]);if(s)html+='<b class="'+(M.demo?'':'real')+'" style="left:'+s[0].toFixed(0)+'px;top:'+s[1].toFixed(0)+'px">'+(M.demo?(M.phase==='ending'?'HỌP DEMO · KẾT THÚC':'HỌP DEMO · MÔ PHỎNG'):'PHỐI HỢP · việc thật từ dự án')+'</b>'}
+ if(layer.innerHTML!==html)layer.innerHTML=html;
+ const busy=walkers.filter(a=>a.activity&&a.activity!=='work'&&a.activity!=='returning').length;
+ const chip=$('#simchip');chip.hidden=!busy&&!M;
+ chip.textContent='HOẠT CẢNH TỰ DO · MÔ PHỎNG · không tạo việc, không tốn chi phí';
 }
 // Start after tour controls have loaded.
 window.measure=async(seconds,q)=>{

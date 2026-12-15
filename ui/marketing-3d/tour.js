@@ -15,7 +15,7 @@ const transfers=[[0,1,'Brief'],[1,2,'Cảnh quay'],[2,3,'Kịch bản'],[3,4,'Sh
 function routeAt(i,s){
  const [,,x,z]=seats[i],side=Math.sign(x);
  const slot=[2,3,0,1,2,3,0,1][i];
- const aisle=side*4.84,exit=x+side*.59,at=side*(.5+slot*.9);
+ const aisle=side*4.72,exit=x+side*.59,at=side*(.5+slot*.9);
  const path=[[x,z-.14],[exit,z-.14],[exit,z-.92],[aisle,z-.92],[aisle,6.12],[at,6.12]];
  const speed=1.38;
  // Queue each pair at the common corner, from the innermost place outwards.
@@ -40,10 +40,16 @@ function routeAt(i,s){
 }
 const tour={time:0,prev:null,index:-1,paused:false,speed:1,link:null};
 function tourPose(){
+ const meeting=tour.index===2||tour.index===3;
  walkers.forEach((w,i)=>{
-  Object.assign(w,routeAt(i,tour.time));
-  lane.set([w.x,w.z,w.stand,w.yaw],i*4);
-  stride.set([w.walk*sin(w.step),w.walk*cos(w.step),0,0],i*4);
+  const r=routeAt(i,tour.time),home=deskSeat(i);
+  w.manual=true;w.yaw=r.yaw;w.sit=1-r.stand;w.seatH=home.h;w.speed=r.walk?.9:0;w.dist=r.step/5.45;
+  if(r.stand===0&&!r.walk){w.x=home.x;w.z=home.z}else{w.x=r.x;w.z=r.z}
+  const st=office.rows[i]?.state;
+  w.anim=r.stand>.5?(meeting?'chat':'idle'):(WORK_ANIM[st]||'relax');
+  w.talking=meeting&&r.stand>.9&&i===(tour.index===2?0:Math.floor(tour.time*.6)%8);
+  w.look=meeting&&r.stand>.9?walkers[tour.index===2?0:Math.floor(tour.time*.6)%8].head:null;
+  w.bubble='';
  });
 }
 function demoFrame(t){
