@@ -24,7 +24,8 @@ import {profileOf, profilePaths, scopedData} from './core/profile.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 // Hồ sơ Dev (BIN_STUDIO_PROFILE=dev hoặc --dev): cấu hình, dữ liệu, cache, log, bản xuất riêng; không cập nhật.
 const PROFILE = profileOf();
-const PATHS = profilePaths(PROFILE, {appData: app.getPath('appData'), userData: app.getPath('userData')});
+// Dev không được gọi app.getPath('userData') trước setPath: Electron sẽ tạo thư mục Stable rỗng (QA01/R-H0-01).
+const PATHS = profilePaths(PROFILE, {appData: app.getPath('appData'), userData: PROFILE === 'dev' ? '' : app.getPath('userData')});
 if (PROFILE === 'dev') app.setPath('userData', PATHS.userData);
 const CONFIG_FILE = () => path.join(app.getPath('userData'), 'config.json');
 const KEY_FILE = () => path.join(app.getPath('userData'), 'khoa-api.bin');
