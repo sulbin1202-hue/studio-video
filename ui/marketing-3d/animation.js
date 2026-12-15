@@ -10,10 +10,10 @@ const motions={
 const blends=new Float32Array(32);
 let lastPose=0;
 function poseRig(t){
- if(motion)navigate(t,office.rows);else navTime=t;
+ if(tourMode)tourPose();else if(motion)navigate(t,office.rows);else navTime=t;
  gl.uniform4fv(U('route[0]'),lane);
  gl.uniform4fv(U('stride[0]'),stride);
- const amount=1-Math.exp(-Math.max(0,t-lastPose)/160);lastPose=t;
+ const amount=tourMode?1:1-Math.exp(-Math.max(0,t-lastPose)/160);lastPose=t;
  seats.forEach((_,i)=>{
   const state=office.rows[i].state;
   const blend=['CANCELLED','CANCELLING','OFFLINE','FAILED','BLOCKED'].includes(state)?1:amount;
@@ -35,7 +35,7 @@ vec3 posePoint(vec3 P){
  vec4 A=action[personID-1];float s=clockSec+rig.x*1.74;
  float breath=.003*sin(s*2.1)*animate;
  int joint=int(rig.y);
- if(joint>=7){
+ if(joint>=7&&joint<=14){
   float digit=mod(float(joint-7),4.);
   float tap=smoothstep(.36,.42,P.z-normAnchor.y-.14);
   P.y+=animate*tap*A.x*.011*(.5+.5*sin(s*18.+digit*2.1+float(personID)));

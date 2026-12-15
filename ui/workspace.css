@@ -30,3 +30,7 @@
 @media(max-width:920px){.bs2 .crew-list{grid-template-columns:repeat(4,minmax(0,1fr))}}
 
 .bs2 #ws-studio{display:block;width:100%;height:clamp(420px,65vh,800px);border:0;border-radius:9px;background:#171f29}
+
+.bs2 [data-op=tour]{background:#e5c9a1;color:#192635;font-weight:600}
+.bs-tour[open]{display:flex;flex-direction:column;width:96vw;height:94vh}
+.bs-tour iframe{width:100%;flex:1;min-height:0;border:0}
