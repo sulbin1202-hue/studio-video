@@ -1,6 +1,6 @@
 # So sánh closeout P0A: Claude (nhánh này) và Codex (codex/p0a-closeout-1214), cùng gốc c15e3d3
 
-Viết 15/12/2026 khi Claude quay lại sau 2 ngày hết hạn mức. Claude KHÔNG tích hợp, không sửa main, không cherry-pick. WIP của Claude nằm thành commit trên nhánh `claude/project-thread-dj4v4c` (c15e3d3 vẫn là gốc, so được): f34aa0f (core + test 2.1–2.4), 62e…(UI hộp sửa độ dài), 41d31da (2.5). Diff: `git diff c15e3d3 41d31da`. Codex: `git diff c15e3d3 2043986`.
+Viết 15/12/2026 khi Claude quay lại sau 2 ngày hết hạn mức. Claude KHÔNG tích hợp, không sửa main, không cherry-pick. WIP của Claude nằm thành commit trên nhánh `claude/project-thread-dj4v4c` (c15e3d3 vẫn là gốc, so được): f34aa0f (core + test 2.1–2.4), 59e9e57 (UI hộp sửa độ dài), 41d31da (2.5). Diff: `git diff c15e3d3 41d31da`. Codex: `git diff c15e3d3 2043986`.
 
 | Mục | Claude | Codex | Trùng / mâu thuẫn |
 |---|---|---|---|
