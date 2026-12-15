@@ -57,7 +57,7 @@ contextBridge.exposeInMainWorld('bs', {
   reviewApprove: (channelId, id, exceptions = {}) => ipcRenderer.invoke('review:approve', {channelId, id, exceptions}),
   gapAccept: (channelId, id, reason) => ipcRenderer.invoke('gap:accept', {channelId, id, reason}),
   renderRun: (channelId, id, confirmed) => ipcRenderer.invoke('render:run', {channelId, id, confirmed}),
-  renderCancel: () => ipcRenderer.invoke('render:cancel'),
+  renderCancel: (channelId, id) => ipcRenderer.invoke('render:cancel', {channelId, id}),
   renderOpen: (channelId, id) => ipcRenderer.invoke('render:open', {channelId, id}),
   nguonConfirm: (channelId, id) => ipcRenderer.invoke('nguon:confirm', {channelId, id}),
   projectArchive: (channelId, id, archived) => ipcRenderer.invoke('project:archive', {channelId, id, archived}),

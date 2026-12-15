@@ -299,7 +299,7 @@ on('voice:estimate', (a) => estimateStep(a, 'giong'));
 on('voice:run', (a) => runStepTicket(a, 'giong'));
 on('review:approve', (a) => studio.reviewApprove(a));
 on('render:run', (a) => studio.render(a));
-on('render:cancel', () => studio.renderCancel());
+on('render:cancel', (a) => studio.renderCancel(a));
 on('render:open', (a) => {
   const f = studio.renderFile(a);
   if (f) shell.showItemInFolder(f);

@@ -341,6 +341,8 @@ export const RENDER_ENGINE = 2;
 const partKey = (x) => crypto.createHash('sha1').update(JSON.stringify({...x, eng: RENDER_ENGINE})).digest('hex').slice(0, 12);
 // File tạm khi đang ghi: chỉ đổi sang tên thật khi ffmpeg xong VÀ file kiểm đạt (máy tắt giữa chừng thì không dùng lại file dở).
 export const tmpName = (f) => f.replace(/\.mp4$/, '.dang.mp4');
+// File đoạn do renderJobs đặt tên (kể cả file tạm). Dọn cache chỉ được xóa loại này.
+export const isRenderPart = (f) => /^doan-[0-9a-f]{12}(\.dang)?\.mp4$/.test(f) || f === 'hinh-noi.dang.mp4';
 
 export function renderJobs(tl, {mix={},audioSources=new Set(),fileOf, fpOf = () => '', voiceFiles = [], logo = '', out = 'video.mp4', w = 1920, h = 1080, fps = 30, fontsdir = '', crf = 20}) {
   const total = Math.max(videoTotal(tl), audioTotal(tl));

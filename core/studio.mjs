@@ -74,6 +74,7 @@ export function createStudio(deps) {
   const jobs = new Map(); // việc nền đang chạy của từng dự án (để test và lúc tắt app chờ xong)
   const progress = new Map();
   const segCache = new Map();
+  // Lệnh ffmpeg đang render, gắn khóa dự án để Dừng chỉ hủy đúng dự án đó (QA10).
   const renders = new Set();
   const spendBuf = new Map();
   const gate = createGate({
@@ -503,9 +504,11 @@ export function createStudio(deps) {
     });
     if (!plan.ok) return {...p, error: plan.error};
     const bin = deps.ffmpeg(ctx.engineDir);
+    const owner = keyOf(p.channelId, p.id);
+    const own = (run) => { run.owner = owner; renders.add(run); return run; };
     const decodes = async file => {
       const run=runFfmpeg({bin,args:['-v','error','-xerror','-i',file,'-map','0:v:0','-f','null','-'],cwd:partDir});
-      renders.add(run);
+      own(run);
       try { return (await run.done).ok; } finally { renders.delete(run); }
     };
     const started = now();
@@ -528,7 +531,7 @@ export function createStudio(deps) {
         setProgress(p, `Dựng đoạn ${k + 1}/${plan.parts.length}`, Math.round((doneLen / totalLen) * 80));
         const tmp = path.join(partDir, ED.tmpName(part.file));
         const run = runFfmpeg({bin, args: part.args, cwd: partDir});
-        renders.add(run);
+        own(run);
         const r = await run.done;
         renders.delete(run);
         const info = r.ok ? await probe({bin, file: tmp}) : null;
@@ -544,7 +547,9 @@ export function createStudio(deps) {
     // (2) nối đoạn (không nén lại).
     fs.writeFileSync(path.join(partDir, 'danh-sach.txt'), plan.list);
     setProgress(p, 'Nối các đoạn', 82);
-    const cat = await runFfmpeg({bin, args: plan.concat.args, cwd: partDir}).done;
+    const catRun = own(runFfmpeg({bin, args: plan.concat.args, cwd: partDir}));
+    const cat = await catRun.done;
+    renders.delete(catRun);
     if (!cat.ok || !goodFile(path.join(partDir, plan.concat.tmp))) {
       fs.rmSync(path.join(partDir, plan.concat.tmp), {force: true});
       return {...p, error: `Render lỗi khi nối đoạn: ${cat.stderr.slice(-400)}`};
@@ -554,7 +559,7 @@ export function createStudio(deps) {
     fs.writeFileSync(path.join(outDir, 'loc-ghep.txt'), plan.final.filter);
     fs.writeFileSync(path.join(outDir, 'sub.ass'), plan.ass);
     const run = runFfmpeg({bin, args: plan.final.args, cwd: outDir, onProgress: (sec) => setProgress(p, `Ghép sub, giọng, nhạc ${Math.round(sec)}/${Math.round(plan.total)} giây`, 82 + Math.min(17, Math.round((sec / plan.total) * 17)))});
-    renders.add(run);
+    own(run);
     const r = await run.done;
     renders.delete(run);
     const outTmp = ED.tmpName(out);
@@ -570,9 +575,9 @@ export function createStudio(deps) {
     }
     if(stale())return {...p,error:'STALE: nguồn hoặc dự án đã đổi.'};
     fs.renameSync(outTmp, out);
-    // Giữ 300 đoạn mới nhất, xóa đoạn cũ không còn dùng.
+    // Xóa đoạn cũ không còn dùng: chỉ file do render tạo ra (doan-*.mp4 / .dang.mp4), không đụng file lạ (QA10).
     const keep = new Set([...plan.parts.map((x) => x.file), 'danh-sach.txt']);
-    for (const f of fs.readdirSync(partDir)) if (!keep.has(f)) fs.rmSync(path.join(partDir, f), {force: true});
+    for (const f of fs.readdirSync(partDir)) if (!keep.has(f) && ED.isRenderPart(f)) fs.rmSync(path.join(partDir, f), {force: true});
     const thumb = await renderThumb(ctx, p, outDir, bin, idx);
     const info = await probe({bin, file: out});
     return {
@@ -779,9 +784,13 @@ export function createStudio(deps) {
       if (bl.length) return {ok: false, blockers: bl, error: 'Chưa render được: ' + bl.map((b) => `${b.label}${b.detail ? ` (${b.detail})` : ''}`).join('; ')};
       return runStep(channelId, id, 'Máy đang render video...', renderProject,'render');
     },
-    renderCancel: () => {
-      for (const r of renders) r.cancel();
-      return true;
+    // Dừng render của đúng một dự án. Không truyền dự án (UI cũ) thì không hủy gì, tránh dừng nhầm dự án khác.
+    renderCancel: ({channelId, id} = {}) => {
+      if (!channelId || !id) return false;
+      const key = keyOf(channelId, id);
+      let n = 0;
+      for (const r of renders) if (r.owner === key) { r.cancel(); n++; }
+      return n > 0;
     },
     renderFile: ({channelId, id}) => get(channelId, id)?.render?.file || '',
     projectFolder: ({channelId, id}) => {

@@ -694,7 +694,7 @@
         if (!r.ok && r.error) alert(r.error);
         P.reload();
       });
-      $('#rStop')?.addEventListener('click', () => window.bs.renderCancel());
+      $('#rStop')?.addEventListener('click', () => window.bs.renderCancel(...C()));
     }
     $('#rOpen')?.addEventListener('click', () => window.bs.renderOpen(...C()));
     if (n === 13) loadHub();
