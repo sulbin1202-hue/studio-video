@@ -44,6 +44,7 @@ window.onkeydown=e=>{if(e.key==='Escape'){if(document.body.classList.contains('f
 const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
 let due=0,last=-100,start=0,frames=0,times=[],bench=false;
 function tick(t){
+ if(!gl)return; // no WebGL2: engine.js already showed the message, stop the loop
  requestAnimationFrame(tick);
  if(!draw||window.suspendOffice||document.body.classList.contains('flat')||document.hidden||office.rendering||office.jobs?.some(j=>j.type==="render"&&['RUNNING','VALIDATING'].includes(j.status))){
   navTime=t;lastPose=t;if(tourMode)tour.prev=null;last=-100;frames=0;start=t;return;
