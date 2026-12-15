@@ -1,6 +1,6 @@
 // Single-file aisle reservations. Only confirmed session members may use the meeting bay.
 const walkers=seats.map(([, ,x,z])=>({x,z:z-.14,stand:0,yaw:0,step:0,walk:0,at:0,path:null,session:null}));
-let moving=-1,navTime=0;
+let moving=-1,navTime=0,demoMeeting=false;
 const lane=new Float32Array(32),stride=new Float32Array(32);
 // X/Z rectangles. Chair exclusion is released only by its own occupant.
 const bounds=[
@@ -25,14 +25,16 @@ function rotateTo(a,b,s){return a+Math.max(-s,Math.min(s,Math.atan2(Math.sin(b-a
 function navigate(t,rows){
  const dt=Math.max(0,Math.min(.08,(t-navTime)/1000));navTime=t;
  const active=rows.find(r=>r.state==='COLLABORATING');
- const group=active?rows.filter(r=>r.state==='COLLABORATING'&&r.session===active.session).map(r=>r.role-1).slice(0,4):[];
- const needs=(w,i)=>group.length>=2&&group.includes(i)&&w.session===active?.session&&w.slot===group.indexOf(i);
+ const eligible=r=>r.state==='IDLE'||r.state==='OFFLINE';
+ const group=demoMeeting?rows.filter(eligible).map(r=>r.role-1):active?rows.filter(r=>r.state==='COLLABORATING'&&r.session===active.session).map(r=>r.role-1).slice(0,4):[];
+ const session=demoMeeting?'DEMO':active?.session;
+ const needs=(w,i)=>group.length>=2&&group.includes(i)&&w.session===session&&w.slot===group.indexOf(i);
  if(moving<0){
   for(let i=walkers.length-1;i>=0;i--)if(walkers[i].path&&!needs(walkers[i],i)){moving=i;break}
   if(moving<0&&group.length>=2){
    const next=group.find(i=>!walkers[i].path);
    if(next!=null){
-    moving=next;const w=walkers[next];w.slot=group.indexOf(next);w.path=pathTo(next,w.slot);w.session=active.session;
+    moving=next;const w=walkers[next];w.slot=group.indexOf(next);w.path=pathTo(next,w.slot);w.session=session;
    }
   }
  }
@@ -64,7 +66,7 @@ function navigate(t,rows){
     }
    }
   }
-  lane.set([w.x,w.z,w.stand,w.yaw],i*4);stride.set([w.walk*Math.sin(w.step),w.walk*Math.cos(w.step),0,0],i*4)
+  lane.set([w.x,w.z,w.stand,w.yaw],i*4);stride.set([w.walk*Math.sin(w.step),w.walk*Math.cos(w.step),Number(demoMeeting&&needs(w,i)&&w.at===w.path?.length-1&&i===group[0]),0],i*4)
  });
 }
 const travelShader=`
