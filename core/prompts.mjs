@@ -1,6 +1,6 @@
 // Đề bài và khuôn trả lời (JSON Schema) cho từng lượt AI của một dự án.
 // Mỗi video chỉ gọi AI ít lượt: Khảo sát (tùy chọn), Họp, Kịch bản, và Sửa khi anh yêu cầu.
-import {SYLLABLES_PER_SEC} from './script.mjs';
+import {SYLLABLES_PER_SEC, readingBudget} from './script.mjs';
 
 export const SURVEY_SCHEMA = {
   type: 'object',
@@ -173,7 +173,7 @@ const SCRIPT_RULES = [
   '4. Không lộ kết quả cuối (sản phẩm hoàn thiện, máy lên đèn) trước cảnh tiết lộ.',
   '5. Câu nói như người thật, có cảm xúc, câu ngắn. Số viết bằng chữ số (app tự đổi cách đọc). cam = cảm xúc giọng (vui vẻ, hào hứng, nghiêm túc, ngạc nhiên...).',
   '6. Cảnh 1 là hook 5-10 giây: câu hỏi mở, có logo kênh. Cảnh cuối tóm lại mẹo, lời khuyên, rồi mới kêu gọi.',
-  '7. Tổng số giây footage của beat phải xấp xỉ thời gian đọc câu (khoảng 4 chữ mỗi giây).',
+  `7. Tổng số giây footage của beat phải xấp xỉ thời gian đọc câu (khoảng ${SYLLABLES_PER_SEC} chữ mỗi giây).`,
   '8. Thao tác lặp dài thì có thể đặt speed 2 hoặc 4 (tua nhanh), nhưng tổng thời lượng LỜI vẫn phải đúng độ dài anh đặt: thêm giải thích, mẹo, lý do thay vì cắt ngắn video.',
   '9. thumb.photo là id một đoạn đẹp nhất (ảnh thật), thumb.lines tối đa 2 dòng, mỗi dòng tối đa 3 từ.',
   '10. Danh sách footage đã được anh xếp theo TRÌNH TỰ THẬT (cột cuối là giai đoạn). Kể theo đúng trình tự đó. Đoạn ghi KẾT QUẢ chỉ được dùng ở cảnh tiết lộ gần cuối (thumbnail thì được).',
@@ -201,8 +201,7 @@ export function mauPrompt({brief, model, digest, length, coverage, segCount}) {
 // Kịch bản viết theo từng chương. Mỗi chương có số giây riêng, chỉ thấy footage của phần mình (theo thứ tự anh chốt).
 export function chapterPrompt({brief, option, length, chapter, segments, thumbSegments = '', survey, khung}) {
   const c = chapter;
-  const words = Math.round(c.sec * SYLLABLES_PER_SEC);
-  const beats = Math.max(2, Math.round(c.sec / 5));
+  const {words, beats} = readingBudget(c.sec, {minBeats: 2});
   const role = c.n === 1 ? 'cả video' : `CHƯƠNG ${c.i + 1}/${c.n}`;
   return [
     ROLE,
