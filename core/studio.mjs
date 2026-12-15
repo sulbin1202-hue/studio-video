@@ -161,8 +161,9 @@ export function createStudio(deps) {
       }
       try {
       const current=get(channelId,id);
+      // STALE: giữ nguyên nội dung mới của dự án, chỉ ghi lỗi + bỏ cờ "đang làm" + đóng job (H1-05).
       const out=(fn===renderProject && JSON.stringify(current)!==initial)||(p.ownerId&&current?.rev!==p.rev)
-        ? {...current,error:'STALE: không ghi đè dự án đã đổi.'}
+        ? (current ? save({...current,activeJob:current.activeJob||p.activeJob,busy:'',error:'STALE: không ghi đè dự án đã đổi.'}) : current)
         : save({...p, busy: ''});
       return out;
       } finally {busy.delete(key);progress.delete(key);notify(channelId,id);}
@@ -539,7 +540,7 @@ export function createStudio(deps) {
           fs.rmSync(tmp, {force: true});
           return {...p, error: `Render lỗi ở đoạn ${k + 1}: ${r.ok ? `file đoạn không đạt (dài ${info?.dur || 0}s, cần ${part.len}s)` : r.stderr.slice(-400)}`};
         }
-        if(stale())return {...p,error:'STALE: nguồn hoặc dự án đã đổi.'};
+        if(stale()){fs.rmSync(tmp,{force:true});return {...p,error:'STALE: nguồn hoặc dự án đã đổi.'};}
         fs.renameSync(tmp, final);
       }
       doneLen += part.len;
@@ -573,7 +574,7 @@ export function createStudio(deps) {
       fs.rmSync(outTmp, {force: true});
       return {...p, error: `Render ra file không đạt (dài ${done?.dur || 0}s, cần ${Math.round(plan.total)}s). Bản cũ được giữ nguyên.`};
     }
-    if(stale())return {...p,error:'STALE: nguồn hoặc dự án đã đổi.'};
+    if(stale()){fs.rmSync(outTmp,{force:true});return {...p,error:'STALE: nguồn hoặc dự án đã đổi.'};}
     fs.renameSync(outTmp, out);
     // Xóa đoạn cũ không còn dùng: chỉ file do render tạo ra (doan-*.mp4 / .dang.mp4), không đụng file lạ (QA10).
     const keep = new Set([...plan.parts.map((x) => x.file), 'danh-sach.txt']);

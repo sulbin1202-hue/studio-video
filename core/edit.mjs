@@ -214,7 +214,8 @@ export function reviewChecks(tl, {segIndex, voice, script, logo = '', project = 
   const req=project.settings?.requirements||{};
   const narrated=req.voice ?? (project.settings?.format!=='cinematic');
   const drift=tl.beats.some(b=>Math.abs(tl.clips.filter(c=>c.beat===b.i).reduce((sum,c)=>sum+clipLen(c),0)-b.dur)>=0.6);
-  add(true,'Chưa kiểm chứng ngữ nghĩa lời và hình','','semantic-unverified','observation');
+  // Không chặn render, nhưng KHÔNG được hiện như đã đạt: máy chưa kiểm hình có khớp lời không (R-H0-02).
+  items.push({ok: true, unverified: true, label: 'Chưa kiểm chứng ngữ nghĩa lời và hình', detail: 'Máy chưa kiểm hình có khớp lời không, anh xem lại bằng mắt.', code: 'semantic-unverified', kind: 'observation'});
   if(req.subtitle) add(tl.subs.some(s=>s.t.trim()),'Thiếu phụ đề bắt buộc','','subtitle-required');
   if(narrated) add(voiced === n && n > 0, 'Giọng đọc đủ mọi câu', `${voiced}/${n} câu có giọng`, 'voice-missing', 'blocker');
   if(narrated||voiced) add(!drift && Math.abs(vt - at) < 0.6, 'So thời lượng hình và lời từng câu', `hình ${vt}s, lời ${at}s`, 'av-mismatch', 'blocker');

@@ -550,7 +550,7 @@
     const p = v.project;
     const o = p.options[p.chosen] || {};
     return `<div id="pv"></div>
-      <ul class="checks">${v.checks.map((c) => `<li class="${c.ok ? 'ok' : 'bad'}"><span class="ic">${c.ok ? '✓' : '!'}</span><span class="lb">${esc(c.label)}${!c.ok ? ` <span class="muted small">(${KIND_LABEL[c.kind] || ''})</span>` : ''}</span><span class="dt">${esc(c.detail)}</span></li>`).join('')}</ul>
+      <ul class="checks">${v.checks.map((c) => `<li class="${c.unverified ? 'info' : c.ok ? 'ok' : 'bad'}"><span class="ic">${c.unverified ? '?' : c.ok ? '✓' : '!'}</span><span class="lb">${esc(c.label)}${!c.ok ? ` <span class="muted small">(${KIND_LABEL[c.kind] || ''})</span>` : ''}</span><span class="dt">${esc(c.detail)}</span></li>`).join('')}</ul>
       <div class="box sub"><b>Ý tưởng</b><p>${esc(o.title)}: ${esc(o.hook)}</p><p class="muted small">${esc(o.message || '')}</p></div>
       <div class="next">${p.reviewAt && v.approval?.review === 'valid' ? '<span class="ok-line">Đã duyệt tổng.</span>' : p.reviewAt ? '<span class="warn">Duyệt tổng cũ hết hiệu lực: dự án đã sửa sau khi duyệt.</span>' : ''}<button class="primary big" id="revOk" ${dis()}>Duyệt sub + giọng + ý tưởng + kịch bản →</button></div>`;
   }
