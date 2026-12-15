@@ -1,0 +1,23 @@
+✓ thanh độ dài hiện 10–15 phút
+✓ máy trích 38 tấm ảnh (miễn phí)
+✓ chưa gọi AI lần nào
+✓ đọc source 4 lượt (30 phút chia phần 8 phút)
+✓ chia 300 đoạn
+✓ ngân sách thời lượng báo đủ hình
+✓ phương án báo AI nói 3 phút, app giữ 10–15
+✓ chọn phương án không đổi độ dài
+✓ kịch bản 5 chương = 5 lượt
+✓ kịch bản dài 767 giây
+✓ Video khoảng 12:47, đúng khoảng anh đặt (10–15 phút).
+✓ duyệt kịch bản
+✓ bước 7 chưa nạp video nào (chỉ ảnh)
+✓ ghép timeline 115 clip
+✓ hộp ước tính báo 30 cảnh
+✓ mở hộp ước tính chưa tốn credit
+✓ ElevenLabs gọi đúng số cảnh
+✓ câu nào cũng có file giọng
+✓ kiểm tra độ dài, hình khớp lời: ✓ Chưa kiểm chứng ngữ nghĩa lời và hình  | ✓ Giọng đọc đủ mọi câu 115/115 câu có giọng | ✓ So thời lượng hình và lời từng câu hình 775.66s, lời 775.75s | ✓ Câu nào cũng có hình (kiểm tra số lượng)  | ✓ Không lộ kết quả trước (không spoil)  | ✓ Sub từng chữ 2300 chữ | ! Có nhạc nền (beat mạnh) chưa chọn nhạc | ! Có logo ở hook chưa có file logo | ✓ Đúng độ dài anh đặt (10–15 phút) Video khoảng 12:56, đúng khoảng anh đặt (10–15 phút). | ✓ Không lặp đoạn hình 
+✓ không có lỗi chặn ở Duyệt tổng
+✓ render không lỗi 
+✓ có file video
+✓ video dài 776 giây, trong 10–15 phút

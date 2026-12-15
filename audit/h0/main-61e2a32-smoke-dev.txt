@@ -1,0 +1,7 @@
+✓ userData của Dev: /tmp/bs-dev-8zEHon/.config/Bin Studio Dev
+✓ log của Dev không nằm trong thư mục Stable: /tmp/bs-dev-8zEHon/.config/Bin Studio Dev/logs
+✓ crash dump trong userData Dev: /tmp/bs-dev-8zEHon/.config/Bin Studio Dev/Crashpad
+✓ tạo dữ liệu Dev ở Documents/Bin Studio Dev
+✓ KHÔNG tạo Documents/Bin Studio (Stable)
+✗ KHÔNG tạo thư mục cấu hình Stable
+✓ nút cập nhật bị khóa ở Dev

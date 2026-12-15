@@ -1,0 +1,4 @@
+# tests 104
+# pass 104
+# fail 0
+exit=0

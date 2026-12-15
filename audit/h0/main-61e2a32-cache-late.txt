@@ -1,0 +1,6 @@
+ok 1 - C2.3-a: đoạn cache KHÔNG rỗng nhưng hỏng, hoặc bị cắt cụt → render lại, không dùng lại
+ok 2 - C2.3-b: đổi cấu hình khung/fps/engine → tên đoạn đổi (cache cũ không dùng)
+ok 3 - C2.3-c: file nguồn bị thay trong lúc render → không ra thành phẩm, báo lỗi rõ
+not ok 4 - C2.3-d: job trễ: dự án đổi phiên bản trong lúc render → bản render không thành bản chính, không ghi đè trạng thái mới
+# pass 3
+# fail 1
