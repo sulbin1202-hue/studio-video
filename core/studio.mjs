@@ -68,6 +68,9 @@ function firstFile(dir, re) {
  *  onChange(channelId, id): báo giao diện vẽ lại
  */
 export function createStudio(deps) {
+  // deps.spawn (tùy chọn, chỉ cho test): thay child_process.spawn khi gọi ffmpeg, để test chạy được cả trên Windows.
+  const ffRun = (o) => runFfmpeg({...o, spawn: deps.spawn});
+  const ffProbe = (o) => probe({...o, spawn: deps.spawn});
   const now = deps.now || (() => Date.now());
   const onChange = deps.onChange || (() => {});
   const busy = new Set();
@@ -327,12 +330,12 @@ export function createStudio(deps) {
         const c = nguonOf(p).clips.find(needsPoster);
         if (!c) break;
         const bin = deps.ffmpeg(ctx.engineDir);
-        const info = await probe({bin, file: c.file});
+        const info = await ffProbe({bin, file: c.file});
         const dir = framesDir(ctx.projDir, c.key);
         fs.mkdirSync(dir, {recursive: true});
-        const r = await runFfmpeg({bin, args: ['-hide_banner', '-loglevel', 'error', '-y', '-ss', String(Math.min(1, (info.dur || 2) / 2)), '-i', c.file, '-frames:v', '1', '-vf', 'scale=320:-2', path.join(dir, 'poster.jpg')], timeoutMs: 60000}).done;
+        const r = await ffRun({bin, args: ['-hide_banner', '-loglevel', 'error', '-y', '-ss', String(Math.min(1, (info.dur || 2) / 2)), '-i', c.file, '-frames:v', '1', '-vf', 'scale=320:-2', path.join(dir, 'poster.jpg')], timeoutMs: 60000}).done;
         const tmp = path.join(dir, 'preview.tmp.mp4');
-        const pv = await runFfmpeg({bin, args: previewArgs(c.file, info.dur, tmp), timeoutMs: 120000}).done;
+        const pv = await ffRun({bin, args: previewArgs(c.file, info.dur, tmp), timeoutMs: 120000}).done;
         if (pv.ok) fs.renameSync(tmp, path.join(dir, 'preview.mp4'));
         const cur = get(channelId, id);
         if (!cur || busy.has(key)) break;
@@ -448,7 +451,7 @@ export function createStudio(deps) {
     const fetchImpl = (url, init) => pay({credit: true, text: JSON.parse(init.body).text, voiceId: v.voiceId, model: v.model, url, init});
     const ff = deps.ffmpeg(ctx.engineDir);
     const cut = async (src, a, z, out) => {
-      const r = await runFfmpeg({bin: ff, args: ['-hide_banner', '-loglevel', 'error', '-y', '-i', src, '-ss', String(a), '-to', String(z), '-c:a', 'libmp3lame', '-q:a', '2', out], timeoutMs: 120000}).done;
+      const r = await ffRun({bin: ff, args: ['-hide_banner', '-loglevel', 'error', '-y', '-i', src, '-ss', String(a), '-to', String(z), '-c:a', 'libmp3lame', '-q:a', '2', out], timeoutMs: 120000}).done;
       if (!r.ok) throw new Error('Máy không tách được giọng theo câu: ' + String(r.stderr).slice(-300));
     };
     const r = await runVoice({script: p.script, voice: p.voice, cfg: v, outDir: path.join(ctx.projDir, 'giong',p.activeJob?.id||''), only, fetchImpl, dict: loadDict(ctx.engineDir), cut, onLine: (i, n) => setProgress(p, `Đọc cảnh ${i + 1}/${n}`, Math.round((i / n) * 100))});
@@ -488,7 +491,7 @@ export function createStudio(deps) {
     const audioSources=new Set();
     if(p.mix?.original)for(const file of new Set(p.tl.clips.map(c=>segFile(ctx,idx.get(c.seg))))){
       track(file);
-      if((await probe({file,bin:deps.ffmpeg(ctx.engineDir)})).audio)audioSources.add(file);
+      if((await ffProbe({file,bin:deps.ffmpeg(ctx.engineDir)})).audio)audioSources.add(file);
     }
     const plan = ED.renderJobs(p.tl, {
       mix:p.mix,audioSources,
@@ -508,7 +511,7 @@ export function createStudio(deps) {
     const owner = keyOf(p.channelId, p.id);
     const own = (run) => { run.owner = owner; renders.add(run); return run; };
     const decodes = async file => {
-      const run=runFfmpeg({bin,args:['-v','error','-xerror','-i',file,'-map','0:v:0','-f','null','-'],cwd:partDir});
+      const run=ffRun({bin,args:['-v','error','-xerror','-i',file,'-map','0:v:0','-f','null','-'],cwd:partDir});
       own(run);
       try { return (await run.done).ok; } finally { renders.delete(run); }
     };
@@ -526,16 +529,16 @@ export function createStudio(deps) {
     for (const [k, part] of plan.parts.entries()) {
       const final = path.join(partDir, part.file);
       // Chỉ dùng lại đoạn đã render xong và đã kiểm (file tạm .dang.mp4 không bao giờ được dùng lại).
-      const cached=goodFile(final)?await probe({bin,file:final}):null;
+      const cached=goodFile(final)?await ffProbe({bin,file:final}):null;
       if (!(cached?.dur>0 && Math.abs(cached.dur-part.len)<=0.3 && await decodes(final))) {
         fs.rmSync(final, {force: true});
         setProgress(p, `Dựng đoạn ${k + 1}/${plan.parts.length}`, Math.round((doneLen / totalLen) * 80));
         const tmp = path.join(partDir, ED.tmpName(part.file));
-        const run = runFfmpeg({bin, args: part.args, cwd: partDir});
+        const run = ffRun({bin, args: part.args, cwd: partDir});
         own(run);
         const r = await run.done;
         renders.delete(run);
-        const info = r.ok ? await probe({bin, file: tmp}) : null;
+        const info = r.ok ? await ffProbe({bin, file: tmp}) : null;
         if (!r.ok || !goodFile(tmp) || !(info?.dur>0 && Math.abs(info.dur-part.len)<=0.3 && await decodes(tmp))) {
           fs.rmSync(tmp, {force: true});
           return {...p, error: `Render lỗi ở đoạn ${k + 1}: ${r.ok ? `file đoạn không đạt (dài ${info?.dur || 0}s, cần ${part.len}s)` : r.stderr.slice(-400)}`};
@@ -548,7 +551,7 @@ export function createStudio(deps) {
     // (2) nối đoạn (không nén lại).
     fs.writeFileSync(path.join(partDir, 'danh-sach.txt'), plan.list);
     setProgress(p, 'Nối các đoạn', 82);
-    const catRun = own(runFfmpeg({bin, args: plan.concat.args, cwd: partDir}));
+    const catRun = own(ffRun({bin, args: plan.concat.args, cwd: partDir}));
     const cat = await catRun.done;
     renders.delete(catRun);
     if (!cat.ok || !goodFile(path.join(partDir, plan.concat.tmp))) {
@@ -559,7 +562,7 @@ export function createStudio(deps) {
     // (3) sub, logo, giọng, nhạc.
     fs.writeFileSync(path.join(outDir, 'loc-ghep.txt'), plan.final.filter);
     fs.writeFileSync(path.join(outDir, 'sub.ass'), plan.ass);
-    const run = runFfmpeg({bin, args: plan.final.args, cwd: outDir, onProgress: (sec) => setProgress(p, `Ghép sub, giọng, nhạc ${Math.round(sec)}/${Math.round(plan.total)} giây`, 82 + Math.min(17, Math.round((sec / plan.total) * 17)))});
+    const run = ffRun({bin, args: plan.final.args, cwd: outDir, onProgress: (sec) => setProgress(p, `Ghép sub, giọng, nhạc ${Math.round(sec)}/${Math.round(plan.total)} giây`, 82 + Math.min(17, Math.round((sec / plan.total) * 17)))});
     own(run);
     const r = await run.done;
     renders.delete(run);
@@ -569,7 +572,7 @@ export function createStudio(deps) {
       return {...p, error: `Render lỗi: ${r.stderr.slice(-600)}`};
     }
     // Kiểm file thành phẩm trước khi thay bản cũ: đọc được và đủ dài.
-    const done = await probe({bin, file: outTmp});
+    const done = await ffProbe({bin, file: outTmp});
     if (!goodFile(outTmp) || !(done?.dur >= plan.total - 1)) {
       fs.rmSync(outTmp, {force: true});
       return {...p, error: `Render ra file không đạt (dài ${done?.dur || 0}s, cần ${Math.round(plan.total)}s). Bản cũ được giữ nguyên.`};
@@ -580,7 +583,7 @@ export function createStudio(deps) {
     const keep = new Set([...plan.parts.map((x) => x.file), 'danh-sach.txt']);
     for (const f of fs.readdirSync(partDir)) if (!keep.has(f) && ED.isRenderPart(f)) fs.rmSync(path.join(partDir, f), {force: true});
     const thumb = await renderThumb(ctx, p, outDir, bin, idx);
-    const info = await probe({bin, file: out});
+    const info = await ffProbe({bin, file: out});
     return {
       ...addLog(p, 'Phòng Dựng phim', `Render xong video ${Math.round(info.dur || plan.total)} giây trong ${Math.round((now() - started) / 1000)} giây.`),
       render: {at: now(), file: out, thumb, sec: info.dur || plan.total,artifactId:randomUUID(),basis:stamp(p),hash:await masterHash(out),inputs:[...sources.values()]},
@@ -600,7 +603,7 @@ export function createStudio(deps) {
     const font = fs.existsSync(path.join(outDir, 'fonts', 'arialbd.ttf')) ? 'fonts/arialbd.ttf' : '';
     const draw = font ? lines.map((_, i) => `,drawtext=fontfile=${font}:textfile=thumb-${i + 1}.txt:fontsize=120:fontcolor=${i ? 'yellow' : 'white'}:borderw=8:bordercolor=black:x=60:y=${i ? 'h-200' : 'h-340'}`).join('') : '';
     const out = path.join(outDir, `${p.id}-${p.rev||"legacy"}-thumbnail.jpg`);
-    const r = await runFfmpeg({bin, cwd: outDir, args: ['-hide_banner', '-y', '-ss', String(s.from + Math.min(1, s.dur / 2)), '-i', segFile(ctx, s), '-frames:v', '1', '-vf', `scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720${draw}`, '-q:v', '2', out]}).done;
+    const r = await ffRun({bin, cwd: outDir, args: ['-hide_banner', '-y', '-ss', String(s.from + Math.min(1, s.dur / 2)), '-i', segFile(ctx, s), '-frames:v', '1', '-vf', `scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720${draw}`, '-q:v', '2', out]}).done;
     return r.ok ? out : '';
   }
 

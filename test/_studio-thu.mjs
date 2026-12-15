@@ -82,3 +82,19 @@ export async function renderOf(studio, C, id) {
   return {blocked: !p.render || !!p.error, error: p.error || '', p};
 }
 
+
+// Studio với ffmpeg "bọc" (xem _ffmpeg-boc.mjs). Không dùng shell nên chạy được trên Windows.
+import {spawn as nodeSpawn} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+const BOC = fileURLToPath(new URL('./_ffmpeg-boc.mjs', import.meta.url));
+export function hookedStudio(env, hook = {}) {
+  const spawn = (bin, args, opts = {}) => nodeSpawn(process.execPath, [BOC, bin, ...args], {...opts, env: {...process.env, BS_HOOK: JSON.stringify(hook)}});
+  return createStudio({
+    config: () => ({dataDir: env.data, legacyStudioDir: '', models: {chat: 'sonnet', script: 'sonnet', scan: 'haiku'}, aiSource: 'plan', render: {w: 160, h: 90, fps: 10, crf: 35}}),
+    ai: async () => { throw new Error('test không được gọi AI'); },
+    fetch: async () => { throw new Error('test không được gọi ElevenLabs'); },
+    ffmpeg: () => FF,
+    spawn,
+    fontsFrom: '',
+  });
+}
