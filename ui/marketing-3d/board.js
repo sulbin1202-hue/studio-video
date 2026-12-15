@@ -1,12 +1,16 @@
+function displayText(value){
+ return String(value??'').normalize('NFD').replace(/([A-Za-z\u0300-\u036f])[ \u00a0]+(?=[\u0300-\u036f])/gu,'$1')
+  .replace(/([aeou])([\u0300\u0301\u0303\u0309\u0323])([\u0302\u0306\u031b])/gi,'$1$3$2').normalize('NFC');
+}
 let office=normalize({online:false}),selectedRole=0,bridge=null,send=null,motion=true;
 const stateNames={OFFLINE:'Chưa kết nối',IDLE:'Đang nghỉ',FAILED:'Lỗi',CANCELLING:'Đang chờ hủy',CANCELLED:'Đã hủy',COMPLETED:'Đã lưu kết quả',TRAINING:'Đang làm bài',TOOL_EXECUTION:'Đang xử lý',DESIGNING:'Thiết kế',READING_BRIEF:'Đọc brief',COLLABORATING:'Phối hợp',PLANNING:'Lập kế hoạch',BLOCKED:'Đang giữ',REVIEWING:'Đang kiểm tra',WAITING_FOR_APPROVAL:'Chờ duyệt',REVISING:'Chỉnh sửa',RESEARCHING:'Nghiên cứu',ANALYZING:'Phân tích',TASK_ASSIGNED:'Chờ chạy',WRITING:'Đang viết'};
 function block(parent,tag,content,fn){
- const e=document.createElement(tag);e.textContent=content;if(fn)e.onclick=fn;parent.append(e);return e;
+ const e=document.createElement(tag);e.textContent=displayText(content);if(fn)e.onclick=fn;parent.append(e);return e;
 }
 function redrawBoard(){
  const panel=$('#sheet');panel.replaceChildren();
  block(panel,'button','Đóng ×',()=>panel.hidden=true).className='dismiss';
- block(panel,'small',office.demo?'DỮ LIỆU GIẢ · CHẠY THỬ':office.online?'DỮ LIỆU TỪ HOST':'CHƯA KẾT NỐI');
+ block(panel,'small',office.demo?'DỮ LIỆU GIẢ · CHẠY THỬ':office.online?'DỰ ÁN ĐANG MỞ':'CHƯA KẾT NỐI');
  block(panel,'h2',office.title||'Bảng điều phối');
  if(office.online){
   for(const section of ['pipeline','calendar','approvals','channels','published','budget','blockers']){

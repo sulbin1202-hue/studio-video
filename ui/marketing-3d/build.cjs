@@ -1,7 +1,7 @@
 // Portable, offline build. Source PNGs remain editable; no package installation.
 const fs=require('node:fs'),path=require('node:path');
 process.chdir(__dirname);
-const output=['faces','skyline','materials','staff'].map((name,i)=>'const asset'+i+"='data:image/png;base64,"+fs.readFileSync('originals/'+name+'.png').toString('base64')+"';").join('\n');
+const output=['skyline','materials'].map((name,i)=>'const asset'+(i+1)+"='data:image/png;base64,"+fs.readFileSync('originals/'+name+'.png').toString('base64')+"';").join('\n');
 
 const page=fs.readFileSync('index.html','utf8').replace(/<script src="([\w.-]+)"><\/script>/g,(_,file)=>'<script>'+(file==='textures.js'?output:fs.readFileSync(file,'utf8'))+'</script>').replace("default-src 'self';","default-src 'self';script-src 'unsafe-inline';");
 fs.writeFileSync('Bin-Office.html',page);

@@ -1,7 +1,7 @@
 const walnut=0x885536,oak=0xc79569,cream=0xf6e8d4,navy=0x233851,gold=0xc4995d,ink=0x202a34,lit=0xffe2ad;
 const atlas=document.createElement('canvas');atlas.width=1024;atlas.height=4096;
 const g=atlas.getContext('2d');
-function line(row,s,y,size,color='#f3e8d6'){g.fillStyle=color;g.textAlign='center';g.font='600 '+size+'px Segoe UI';g.fillText(s,512,row*512+y)}
+function line(row,s,y,size,color='#f3e8d6'){g.fillStyle=color;g.textAlign='center';g.font='600 '+size+'px Segoe UI';g.fillText(displayText(s),512,row*512+y)}
 line(0,'BIN STUDIO',295,139);line(0,'C R E A T I V E    /    M A R K E T I N G',383,32,'#ffdc9f');
 for(let i=1;i<=3;i++){
  g.fillStyle='#192c42';g.fillRect(0,i*512,1024,512);
@@ -51,7 +51,7 @@ plant(-8.48,0,.1,1.15);plant(7.8,.76,-1.68,.58);plant(-7.87,1,-.45,.35);
 box(0,.009,1.46,9.48,.016,5.6,0xb1b6b4,15);
 for(let j=-3;j<=3;j++)box(j*.85,.021,1.98,.81,.003,.016,cream);
 function employee(x,bob){
- const skin=bob?0xedb69a:0xe9ad8e,hair=bob?0x221d20:0x322523,coat=seats[person-1][5],pants=bob?0x34353e:navy;
+ const skin=0xffd5bd,hair=[0x392f45,0x884639,0x483665,0x293553,0x643541,0x33515a,0xa66840,0x513349][person-1],coat=seats[person-1][5],pants=bob?0x34353e:navy;
  const e=(a,y,z,w,h,d,k,m=0,s=16)=>ball(x+a,y,z,w,h,d,k,m,s);
  const stick=(a,b,r,k,end=r)=>rod([x+a[0],a[1],a[2]],[x+b[0],b[1],b[2]],r,k,3,end,18);
  shade(x,.023,0,.88,.83);
@@ -64,27 +64,14 @@ function employee(x,bob){
  }
  joint=1;
  garment(x,person,coat);
- for(const side of [-1,1]){
-  e(side*.173,.972,-.171,.073,.077,.078,coat,3);
-  e(side*.16,.994,-.149,.073,.064,.075,coat,3);
- }
-
- stick([0,1,-.18],[0,1.169,-.148],.048,skin,.041);
- const tailored=[1,4,5,7].includes(person);
- const fabric=tailored?(person===1?0x263349:0xede7da):coat;
- rod([x,1.035,-.154],[x,1.079,-.154],.073,fabric,3,.061,28);
- quad([x-.085,1.043,.009],[x,.748,.017],[x+.085,1.043,.009],[x,1.05,.009],fabric,3);
+ stick([0,1,-.157],[0,1.18,-.141],.043,skin,.039);
+ rod([x,1.026,-.157],[x,1.064,-.152],.072,cream,3,.055,28);
  for(const k of [-1,1]){
-  joint=1;
-  if(tailored){
-   const lapel=person===1?0xe4d5bd:person===7?0x61798d:0x464957;
-   quad([x+k*.123,1.001,.01],[x+k*.056,1.057,.016],[x+k*.015,.805,.026],[x+k*.094,.966,.023],lapel,3);
-   quad([x+k*.107,.968,.023],[x+k*.076,.98,.022],[x+k*.01,.787,.025],[x+k*.061,.87,.025],lapel,3);
-  }else if(person===2||person===8)quad([x+k*.058,1.06,.01],[x+k*.008,1.036,.019],[x+k*.058,.969,.019],[x+k*.088,1.01,.013],person===2?0xb7cce0:0x303b54,3);
+  e(k*.16,.978,-.157,.066,.063,.071,coat,3);
   joint=k<0?3:4;
   const hand=k*(bob&&k===1?.215:.105);
-  const elbow=[k*.229,.779,-.009];
-  stick([k*.18,.986,-.166],elbow,.066,coat,.046);
+  const elbow=[k*.204,.779,-.009];
+  stick([k*.166,.978,-.157],elbow,.066,coat,.046);
   e(...elbow,.047,.05,.048,coat,3);
   stick(elbow,[hand,.815,.285],.047,coat,.034);
   hands(x,k,hand,skin,bob&&k===1,coat);
@@ -122,8 +109,8 @@ for(let j=0;j<2;j++){
  box(x,2.5,.39,1.76,.07,.112,gold,4);box(x,2.461,.39,1.73,.016,.1,lit,9)
 }
 furnish();
-const materials=new Image(),team=new Image(),portrait=new Image(),horizon=new Image();
-materials.src=asset2;team.src=asset3;
-portrait.src=asset0;horizon.src=asset1;
+const materials=new Image(),horizon=new Image();
+materials.src=asset2;
+horizon.src=asset1;
 let draw=null;
-window.readyScene=Promise.all([portrait.decode(),horizon.decode(),materials.decode(),team.decode()]).then(()=>{draw=upload(atlas);window.updateAtlas();dirty=true});
+window.readyScene=Promise.all([horizon.decode(),materials.decode()]).then(()=>{draw=upload(atlas);window.updateAtlas();dirty=true});

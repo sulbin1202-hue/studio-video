@@ -13,7 +13,7 @@ window.errors=[];
 window.onerror=(m,f,n)=>errors.push(m+' '+n);
 window.onunhandledrejection=e=>errors.push(String(e.reason));
 window.alert=m=>errors.push(m);
-window.saved=[];
+window.saved=[];window.operations=[];
 const fixture={project:{id:'p',channelId:'ch',title:'QA',employeeResults:{demo:{proposal:'Draft'}},step:2,log:[],nguon:{clips:[]},rev:'a'},
 steps:[{n:1},{n:2}],length:{min:10,max:15},budget:{},nguon:{clips:[],khoTotal:2}};
 const files={files:[{name:'a.mp4',file:'a.mp4',size:10}]};
@@ -21,7 +21,7 @@ window.bs={onProjectChanged(){},onChatEvent(){},projects:async()=>[fixture.proje
 nguonPickFolder:async()=>({...files,dir:'fake'}),nguonPickFiles:async()=>files,
 nguonKho:async()=>[{clip:'one'},{clip:'two'}],
 nguonAddKho:async(c,p,v)=>saved.push(...v),nguonAddFiles:async(c,p,v)=>saved.push(...v),
-workspace:async a=>{
+workspace:async a=>{\n window.operations.push(a.op);
  if(a.op==='assign'){window.assigned=[a.role,a.text];return {}}
  return ({roles:['Chiến lược','Footage','Biên kịch','Đạo diễn','Dựng phim','Âm thanh','Kiểm định','Xuất bản'],jobs:window.active||[],tasks:window.old?[]:[{id:"demo",role:1,status:"READY_FOR_REVIEW"}],rev:fixture.project.rev,legacy:window.old?{missing:[]}:null})}};`;
 fs.writeFileSync(path.join(dir,'ui/mock.js'),mock);
@@ -37,6 +37,30 @@ async function check(){
  for(let n=0;n<120&&!q('#ws-studio')?.contentWindow?.officeSelection;n++)await new Promise(r=>setTimeout(r,100));
  const frame=q('#ws-studio')?.contentWindow;
  if(!frame?.officeSelection)throw Error('Missing embedded office '+q('#ws-talk')?.textContent+' '+errors);
+ const before=operations.length;
+ q('#ws-text').value='KEEP';
+ await click('[data-op=tour]');
+ const getTour=()=>q('.bs-tour iframe')?.contentWindow;
+ for(let n=0;n<160&&!getTour()?.document.querySelector('#hold');n++)await new Promise(r=>setTimeout(r,100));
+ const movie=getTour(),m=s=>movie.document.querySelector(s);
+ if(!m('#hold'))throw Error('tour not mounted');
+ await movie.readyScene;
+ const jump=async n=>{m('#playhead').value=n;m('#playhead').dispatchEvent(new movie.Event('input'));await new Promise(r=>setTimeout(r,520))};
+ await jump(23);
+ if(!m('#caption').textContent.includes('Họp')||m('#markers').querySelectorAll('span:not([hidden])').length!==8)throw Error('meeting');
+ await jump(29);
+ if(m('#envelope').hidden||!m('#caption').textContent.includes('→'))throw Error('handoff');
+ m('#hold').click();await new Promise(r=>setTimeout(r,140));
+ const paused=m('#playhead').value;await new Promise(r=>setTimeout(r,320));
+ if(m('#playhead').value!==paused)throw Error('pause');
+ await jump(75);if(m('#hold').textContent!=='Xem lại')throw Error('end');
+ m('#hold').click();await new Promise(r=>setTimeout(r,300));
+ if(+m('#playhead').value>=2)throw Error('replay');
+ await click('.bs-tour button');
+ await new Promise(r=>setTimeout(r,120));
+ if(q('.bs-tour')||q('#ws-text').value!=='KEEP'||window.assigned||operations.slice(before).some(op=>op!=='pulse'))throw Error('demo leaked '+operations.slice(before));
+ q('#ws-text').value='';
+ console.log('PASS offline demo, meeting, handoff, pause, replay, stop, draft preservation');
  frame.document.querySelectorAll('nav button')[3].click();
  if(!q('#ws-recipient h3').textContent.includes('Gia Hân'))throw Error('recipient');
  q('#ws-text').value='test-Gia-Han';

@@ -75,16 +75,27 @@ vec3 moveRig(vec3 P,int id,int bone){
  float side=sign(pos.x-normAnchor.x),stepPhase=stride[id].x*side;
  float lift=max(0.,stride[id].y*side);
  vec3 q=P-vec3(normAnchor.x,0.,normAnchor.y);
- if(bone==5||bone==6){
-  float u=bone==5?clamp((.57-pos.y)*2.+q.z*2.3,0.,1.):1.;
-  float leg=bone==5?.94-.44*u:pos.y;
-  q.z=mix(q.z,stepPhase*(1.-leg)*.245+.012+max(0.,q.z-.365),s);
+ if(bone==15||bone==16){
+  float v=clamp((q.z+.11)/.432,0.,1.);
+  float a=asin(clamp(q.x/.195,-1.,1.));
+  q.y=mix(q.y,1.043-.516*v,s);
+  q.x=mix(q.x,(.192+.02*v)*sin(a),s);
+  q.z=mix(q.z,(bone==16?-1.:1.)*(.167+.03*v)*cos(a),s);
+ }else if(bone==5||bone==6){
+  // Rotate the thigh cross-section intact, preserve calf depth.
+  float u=clamp((q.z+.10)/.42,0.,1.);
+  float leg=bone==5?.94-.42*u:pos.y;
+  float depth=bone==5?pos.y-.56+.04*u:q.z-.32;
+  q.z=mix(q.z,stepPhase*(1.-leg)*.245+depth,s);
   q.y=mix(q.y,max(.023,leg+lift*.071),s);
  }else{
   q.y+=s*(.37+.012*abs(stride[id].y));
   if(bone==3||bone==4){
-   float a=clamp((q.z+.03)*2.,0.,1.);
-   q.z=mix(q.z,q.z*(1.-a)-stepPhase*a*.16,s);q.y-=.265*s*a;q.x+=sign(q.x)*.092*s*a;
+   float a=smoothstep(.07,.23,q.z);
+   float reach=q.z-.13;
+   q.z=mix(q.z,.13+(q.y-.779)-stepPhase*.16,s*a);
+   q.y=mix(q.y,1.149-reach*.86,s*a);
+   q.x=mix(q.x,side*.241+(q.x-side*.16)*.44,s*a);
   }
  }
  q.xz=mat2(cos(R.w),-sin(R.w),sin(R.w),cos(R.w))*q.xz+R.xy;

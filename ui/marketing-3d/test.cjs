@@ -14,6 +14,7 @@ assert.equal(normalize({online:true,tasks:[{role:1,status:'READY_FOR_REVIEW'}]})
 let calls=0;const c=channel('A',()=>calls++);
 for(const n of [1,1,0,4,2])c.receive({projectId:'A',sequence:n});
 c.receive({projectId:'B',sequence:5});c.close();c.receive({projectId:'A',sequence:6});assert.equal(calls,2);
+const tourMode=false;
 const code=['scene.js','navigation.js','animation.js'].map(f=>fs.readFileSync(__dirname+'/'+f,'utf8')).join('\n');
 vm.runInNewContext(code+`
 const on=Array.from({length:8},(_,i)=>({role:i+1,state:i===0||i===4?'COLLABORATING':'IDLE',session:'s'}));
