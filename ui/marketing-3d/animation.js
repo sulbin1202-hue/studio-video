@@ -41,6 +41,14 @@ vec3 posePoint(vec3 P){
   P.y+=animate*tap*A.x*.011*(.5+.5*sin(s*18.+digit*2.1+float(personID)));
   joint=joint<11?3:4;
  }
+ if(joint==17){
+  float blink=animate*smoothstep(.982,1.,cos(s*1.54));
+  P.y=1.278+(P.y-1.278)*(1.-.94*blink);joint=2;
+ }
+ if(joint==18){
+  float speaking=stride[personID-1].z;
+  P.y-=animate*speaking*.012*(.5+.5*sin(s*13.));joint=2;
+ }
  if(joint==1)P.y+=breath*smoothstep(.68,1.,P.y);
  if(joint==2){
   float yaw=animate*(.043*sin(s*.79)+A.z*.19*sin(s*1.4));
