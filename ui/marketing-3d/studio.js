@@ -51,7 +51,7 @@ plant(-8.48,0,.1,1.15);plant(7.8,.76,-1.68,.58);plant(-7.87,1,-.45,.35);
 box(0,.009,1.46,9.48,.016,5.6,0xb1b6b4,15);
 for(let j=-3;j<=3;j++)box(j*.85,.021,1.98,.81,.003,.016,cream);
 function employee(x,bob){
- const skin=0xffd5bd,hair=[0x392f45,0x884639,0x483665,0x293553,0x643541,0x33515a,0xa66840,0x513349][person-1],coat=seats[person-1][5],pants=bob?0x34353e:navy;
+ const skin=hamsterFur[person-1],hair=[0x392f45,0x884639,0x483665,0x293553,0x643541,0x33515a,0xa66840,0x513349][person-1],coat=seats[person-1][5],pants=bob?0x34353e:navy;
  const e=(a,y,z,w,h,d,k,m=0,s=16)=>ball(x+a,y,z,w,h,d,k,m,s);
  const stick=(a,b,r,k,end=r)=>rod([x+a[0],a[1],a[2]],[x+b[0],b[1],b[2]],r,k,3,end,18);
  shade(x,.023,0,.88,.83);
@@ -64,6 +64,12 @@ function employee(x,bob){
  }
  joint=1;
  garment(x,person,coat);
+ // Eight distinct collar/accessory combinations, all attached to torso.
+ const accent=[0x42647e,0x9a4e39,0x486c63,0xc9a765,0xb88291,0x43628c,0xe2c5a1,0x9a6650][person-1];
+ if(person%2===0){box(x,.958,-.012,.035,.13,.018,accent);ball(x,.888,-.002,.022,.035,.013,accent)}
+ else{box(x+.10,.922,-.019,.073,.036,.018,accent);box(x+.10,.946,-.015,.059,.009,.015,cream)}
+ if(person===3||person===7)for(const k of [-1,1])ball(x+k*.063,1.039,-.049,.037,.022,.018,accent);
+
  stick([0,1,-.157],[0,1.18,-.141],.043,skin,.039);
  rod([x,1.026,-.157],[x,1.064,-.152],.072,cream,3,.055,28);
  for(const k of [-1,1]){
