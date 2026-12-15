@@ -41,3 +41,8 @@ Test cũ phải cập nhật vì chúng khẳng định đúng hành vi lỗi (y
 - e2e/ui-ca-luong.mjs: bỏ chờ hộp "Vẫn duyệt" khi chỉ có cảnh báo (nhạc/logo).
 Script `audit/kiem-chung-1-0.mjs` là ảnh chụp cơ chế 1.0 ở Phase 0 (gọi hàm trực tiếp, không qua cổng), nên vẫn báo F04/F05 theo cơ chế cũ; nghiệm thu P0A dùng `test/p0a.test.mjs`.
 NOT TESTED: Claude thật, ElevenLabs thật, footage thật, PC của anh, crash thật giữa render trên Windows.
+| T-H1-ALL | 2026-12-15 | claude/h1-stabilization (từ 2.0.3) | `npm test` | tất cả pass | 116/116 | PASS (AI giả) |
+| T-H1-E2E | 2026-12-15 | claude/h1-stabilization | e2e/ui-ca-luong.mjs, testsrc 30 phút, 10–15 | 12 bước | render 776 s, mục ngữ nghĩa hiện "?" | PASS (AI giả) |
+| T-H1-01 | 2026-12-15 | claude/h1-stabilization | e2e/smoke-dev.mjs | không tạo thư mục Stable | 7/7 (main: 6/7) | PASS Linux, chờ Windows |
+| T-H1-03 | 2026-12-15 | claude/h1-stabilization | 2 dự án render, Dừng A | B vẫn xong, file lạ còn | đúng (main: hủy cả 2, xóa file lạ) | PASS |
+| T-H1-05 | 2026-12-15 | claude/h1-stabilization | job trễ STALE | lỗi lưu, không kẹt, không .dang.mp4 | đúng (main: không lưu) | PASS |

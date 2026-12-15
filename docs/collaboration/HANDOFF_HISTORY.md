@@ -9,3 +9,9 @@ Tiêu chí: chặn override lớn và bypass, giữ nguồn, kiểm độc lập
 **Khi Claude quay lại** giữ nguyên phiên chưa push. Ghi HEAD và status, lưu diff cả staged và unstaged riêng trong môi trường Claude. Kiểm tra file untracked trước khi lưu vào nhánh WIP riêng, không đưa bí mật lên GitHub. Không reset, không pull đè, không tự cherry-pick. So sánh riêng hai diff từ c15e3d3 theo D1, QA01/02/03/07/08, C3/C4/J1. Đối chiếu cả test và hành vi, báo phần trùng và mâu thuẫn vào #7. Đợi Architect và Bin chọn bản tích hợp. Claude chưa xác nhận đọc tài liệu này.
 
 Quyền hiện tại chỉ gồm closeout nhỏ, test cách ly được phép, spike và thiết kế. Không merge, cập nhật Stable, dùng dữ liệu thật, trả phí, upload, thay toàn bộ core, triển khai P0B.2+ hay sang P1A.
+
+# H0 → H1 · 15/12/2026
+
+**Claude nhận lại vai Lead Developer** (Master Handover của Bin). H0 xong: [CLAUDE_RESUMPTION_REPORT](CLAUDE_RESUMPTION_REPORT.md) trên nhánh `claude/project-thread-dj4v4c` (c713e9a), Issue #7 READY_FOR_ARCHITECT. Claude đã đọc TEAM_PROTOCOL, CURRENT_STATUS, HANDOFF_HISTORY, V2_HANDOFF. Nhánh WIP cũ giữ nguyên, không merge; chỉ port có chọn lọc (smoke-dev, sửa getPath).
+
+**H1** trên `claude/h1-stabilization` (base 05c7183): a3186dd, b8804b3, b22b8af, 648d32c, 6bf6336. Giao Codex kiểm Windows → ChatGPT review → Bin. Xem [H1_STABILIZATION](QA_REPORTS/H1_STABILIZATION.md).

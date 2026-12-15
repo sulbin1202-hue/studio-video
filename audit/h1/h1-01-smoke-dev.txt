@@ -1,8 +1,8 @@
 {
  "info": {
-  "userData": "/tmp/bs-dev-lZTT6B/.config/Bin Studio Dev",
-  "logs": "/tmp/bs-dev-lZTT6B/.config/Bin Studio Dev/logs",
-  "crash": "/tmp/bs-dev-lZTT6B/.config/Bin Studio Dev/Crashpad",
+  "userData": "/tmp/bs-dev-dPbFhf/.config/Bin Studio Dev",
+  "logs": "/tmp/bs-dev-dPbFhf/.config/Bin Studio Dev/logs",
+  "crash": "/tmp/bs-dev-dPbFhf/.config/Bin Studio Dev/Crashpad",
   "version": "2.0.3",
   "node": "24.23.0",
   "electron": "45.6.1"
@@ -18,9 +18,9 @@
   "Bin Studio Dev"
  ]
 }
-✓ userData của Dev: /tmp/bs-dev-lZTT6B/.config/Bin Studio Dev
-✓ log của Dev không nằm trong thư mục Stable: /tmp/bs-dev-lZTT6B/.config/Bin Studio Dev/logs
-✓ crash dump trong userData Dev: /tmp/bs-dev-lZTT6B/.config/Bin Studio Dev/Crashpad
+✓ userData của Dev: /tmp/bs-dev-dPbFhf/.config/Bin Studio Dev
+✓ log của Dev không nằm trong thư mục Stable: /tmp/bs-dev-dPbFhf/.config/Bin Studio Dev/logs
+✓ crash dump trong userData Dev: /tmp/bs-dev-dPbFhf/.config/Bin Studio Dev/Crashpad
 ✓ tạo dữ liệu Dev ở Documents/Bin Studio Dev
 ✓ KHÔNG tạo Documents/Bin Studio (Stable)
 ✓ KHÔNG tạo thư mục cấu hình Stable

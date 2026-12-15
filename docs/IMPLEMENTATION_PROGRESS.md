@@ -1,4 +1,8 @@
 # IMPLEMENTATION_PROGRESS
+Cập nhật: 2026-12-15 (Claude, Lead Developer).
+- main = 2.0.3 (05c7183): Codex làm P0A closeout, SQLite, 2.0.x, văn phòng 3D. H0 bàn giao xong (docs/collaboration/CLAUDE_RESUMPTION_REPORT.md trên nhánh claude/project-thread-dj4v4c).
+- H1 Critical Stabilization: Implemented + Tested (cloud Linux) trên `claude/h1-stabilization`: H1-01 QA01 Dev/Stable, H1-02 QA06 test, H1-03 QA10 dừng/dọn render theo dự án, H1-04 QA11 tốc độ đọc, H1-05 (✓ giả, STALE, mẫu ghi đè độ dài). READY_FOR_CODEX. Chưa Windows, chưa Accepted. Chi tiết: docs/collaboration/QA_REPORTS/H1_STABILIZATION.md.
+- Phần dưới là lịch sử 2026-12-13.
 Cập nhật: 2026-12-13.
 - Phase 0 (audit): XONG, anh duyệt có điều kiện 2026-12-13 10:09.
 - P0A: Implemented + Tested trên nhánh `claude/project-thread-dj4v4c` (commit df8b374 test trước, f7227fc sửa core, 856b78d giao diện). CHƯA Accepted: chờ anh nghiệm thu. Chưa lên main, PC của anh không nhận gì.

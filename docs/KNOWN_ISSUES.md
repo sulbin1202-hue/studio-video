@@ -28,3 +28,8 @@
 | N1 | Minor | Dự án cũ: duyệt kịch bản và Duyệt tổng từ 1.0 không có dấu nội dung → phải duyệt lại một lần | Thiết kế (an toàn) |
 | N2 | Minor | Tag git v1.0.0-stable chưa lên GitHub (môi trường chặn đẩy tag); main 574484b vẫn nguyên | cần anh tạo tag hoặc cho phép |
 | N3 | Minor | Đọc lại source để lấp lỗ phải đọc lại cả dự án (tốn hạn mức như lần đầu), chưa đọc riêng khoảng thiếu | P0B/P1B |
+| QA01 | Major | Dev tạo thư mục cấu hình Stable rỗng | Tested H1-01 (chờ Windows) |
+| QA10 | Major | Dừng render hủy mọi dự án; dọn cache xóa file lạ | Tested H1-03 |
+| QA11 | Minor | Prompt 4 chữ/giây vs timeline 3 | Tested H1-04 |
+| H2-brief | Major | Hai đường ghi brief (setLength vs op brief) | H2 |
+| H2-ledger | Major | Sổ chi phí chưa có số tiền; job chưa timeout/dedup | H2 |
