@@ -9,6 +9,7 @@ import {EventEmitter} from 'node:events';
 
 import {parseVideoId, parseJson3, parsePasted, modelDigest, khungText, copyCheck, fetchModel, fetchFromYouTube, fetchWithYtDlp} from '../core/mau.mjs';
 import {createProject, getProject, saveProject, listProjects} from '../core/projects.mjs';
+import {reviseBrief} from '../core/brief.mjs';
 import {loadModel, pasteModel, runMeeting, chooseOption, runScript, reviseScript, approveScript} from '../core/pipeline.mjs';
 import {loadSegments} from '../core/kho.mjs';
 import {blankChannel} from '../core/channels.mjs';
@@ -262,10 +263,12 @@ test('mẫu: đi hết luồng A-Z (lấy lời → tách khung → chọn → k
   saveProject(data, p);
   // P0A (F01): kịch bản ngắn hơn khoảng 3–5 phút anh đặt không duyệt thẳng được nữa; cần anh ghi lý do ngoại lệ.
   const saved = getProject(data, 'kenh-thu', p.id);
-  const no = approveScript(ctx, saved, {now: 5});
+  // Closeout R-P0A-C2.1: lệch nhiều so với brief → lỗi chặn (không còn duyệt bằng lý do); sửa bằng brief bản mới.
+  const no = approveScript(ctx, saved, {now: 5, exceptions: {length: 'Làm lại video mẫu ngắn'}});
   assert.equal(no.ok, false);
-  assert.ok(no.needException.some((x) => x.code === 'length'));
-  const r = approveScript(ctx, saved, {now: 5, exceptions: {length: 'Làm lại video mẫu ngắn'}});
+  assert.ok(no.blockers.some((x) => x.code === 'length-major'));
+  const nb = reviseBrief(saved, {length: no.fix.find((f) => f.action === 'revise-brief').suggest}, {reason: 'Video mẫu ngắn, làm bản ngắn tương ứng', now: 4}).project;
+  const r = approveScript(ctx, nb, {now: 5, exceptions: {length: 'Làm lại video mẫu ngắn'}});
   assert.equal(r.ok, true);
   assert.equal(r.project.step, 7);
   assert.equal(r.project.script.scenes.length, 4);

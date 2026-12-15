@@ -161,9 +161,40 @@ function chapterCalls(ctx, p) {
       sec: c.sec,
       model: ctx.models.script,
       schema: CHAPTER_SCHEMA,
-      prompt: chapterPrompt({brief: channelBrief(ctx.channel), option: opt, length: L, chapter: c, segments: segmentsForPrompt(segs), thumbSegments: segmentsForPrompt(thumbs), survey: surveyText(p.survey), khung: khungOf(p)}),
+      prompt: chapterPrompt({brief: channelBrief(ctx.channel), option: opt, length: L, chapter: c, segments: segmentsForPrompt(segs), thumbSegments: segmentsForPrompt(thumbs), survey: surveyText(p.survey), khung: khungOf(p)}) + redoNote(p, c),
     };
   });
+}
+
+// Viết lại một chương vì lệch thời lượng: ghi rõ lần trước dài bao nhiêu, cần bao nhiêu (không bảo AI độn chữ vô nghĩa).
+const redoNote = (p, c) => {
+  const r = p.chapterRedo?.[c.i];
+  return r ? `\n\nVIẾT LẠI CHƯƠNG NÀY: bản trước chỉ khoảng ${r.was} giây, chương cần khoảng ${c.sec} giây. Thêm nội dung THẬT từ footage của chương (bước, chi tiết, giải thích), không lặp ý, không độn chữ.` : '';
+};
+
+// Thời lượng ước tính từng chương so với mục tiêu chương (để biết chương nào cần viết lại).
+export function chapterSecs(p) {
+  const scenes = p?.script?.scenes || [];
+  const secOf = (sc) => sc.beats.reduce((a, b) => a + Math.max(1.5, speechSec(b.say)), 0);
+  const L = lengthOf(p);
+  const marks = (p?.script?.chapters || []).filter((c) => Number.isInteger(c.scene));
+  const starts = marks.length >= 2 ? marks.map((c) => c.scene) : [0];
+  const target = Math.round(L.targetSec / starts.length);
+  return starts.map((st, i) => ({i, target, sec: Math.round(scenes.slice(st, starts[i + 1] ?? scenes.length).reduce((a, sc) => a + secOf(sc), 0))}));
+}
+
+// Mở lại đúng một chương để viết lại (các chương khác giữ nguyên, không tốn lượt AI). Kịch bản cũ giữ tới khi viết xong.
+export function reopenChapter(ctx, p, i) {
+  const calls = chapterCalls(ctx, p);
+  const parts = {...(p.scriptDraft?.parts || {})};
+  if (!calls[i]) return {ok: false, error: `Không có chương ${i + 1}.`};
+  if (!calls.every((c, k) => k === i || parts[callKey(c)])) return {ok: false, error: 'Brief hoặc footage đã đổi so với lúc viết, các chương khác cũng phải viết lại. Anh bấm Viết kịch bản để viết lại toàn bộ.'};
+  delete parts[callKey(calls[i])];
+  const was = chapterSecs(p)[i]?.sec ?? 0;
+  const q = {...p, chapterRedo: {...(p.chapterRedo || {}), [i]: {was, at: Date.now()}}};
+  const next = {...q, scriptDraft: {open: true, parts}};
+  // Lời nhắc viết lại làm đổi đề bài chương i nên khóa của chương đó đổi; các chương khác giữ khóa cũ.
+  return {ok: true, project: addLog(next, 'Anh Bin', `Mở lại chương ${i + 1} để viết lại (bản trước khoảng ${fmtTime(was)}).`)};
 }
 
 // Chương đã viết xong được giữ trong bản nháp (theo dấu đề bài). Lượt trước bị ngắt (hết hạn mức) thì chạy lại
@@ -177,6 +208,8 @@ export function planScript(ctx, p) {
 export async function runScript(ctx, p) {
   if (!p.options[p.chosen]) return {...p, error: 'Anh chọn một phương án trước.'};
   if (!ctx.segments.length) return {...p, error: 'Dự án chưa có footage. Anh chọn footage ở bước 2 trước.'};
+  // Viết lại toàn bộ thì bỏ ghi chú "viết lại chương" cũ.
+  if (!Object.keys(draftOf(p)).length && p.chapterRedo) p = {...p, chapterRedo: undefined};
   const all = chapterCalls(ctx, p);
   let draft = {...draftOf(p)};
   for (const c of all) {
@@ -216,7 +249,7 @@ export function withChapters(script, sceneCounts) {
   let k = 0;
   script.scenes.forEach((sc, si) => {
     if (si === k) {
-      starts.push({start: Math.round(t), title: sc.text});
+      starts.push({start: Math.round(t), title: sc.text, scene: si});
       k += sceneCounts[starts.length - 1] || 1;
     }
     t += sc.beats.reduce((a, b) => a + Math.max(1.5, speechSec(b.say)), 0);
@@ -271,9 +304,10 @@ export function editScript(ctx, p, script) {
 export function approveScript(ctx, p, {now = Date.now(), exceptions = {}} = {}) {
   if (!p.script || !p.script.scenes.length) return {ok: false, project: p, error: 'Chưa có kịch bản để duyệt.'};
   const a = analyze(p.script, {project: p});
-  const issues = scriptIssues(p, {segments: ctx?.segments?.length ? ctx.segments : null, totalSec: a.totalSec, lengthOk: a.length.ok, lengthText: a.length.text});
+  const budget = ctx?.segments?.length ? durationBudget(p, ctx.segments) : null;
+  const issues = scriptIssues(p, {segments: ctx?.segments?.length ? ctx.segments : null, totalSec: a.totalSec, chapters: chapterSecs(p), budget});
   const r = approveScope(p, 'script', issues, {hash: scriptHash(p), exceptions, now});
-  if (!r.ok) return {...r, project: p};
+  if (!r.ok) return {...r, project: p, fix: issues.find((x) => x.fix)?.fix || []};
   const note = (r.project.exceptions || []).filter((x) => x.scope === 'script' && x.at === now).map((x) => ` Ngoại lệ "${x.label}": ${x.reason}.`).join('');
   return {ok: true, project: {...addLog(r.project, 'Anh Bin', 'Duyệt kịch bản trên giấy.' + note), approvedAt: now, step: Math.max(p.step, 7)}};
 }

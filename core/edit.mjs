@@ -3,6 +3,8 @@
 import crypto from 'node:crypto';
 import {speechSec} from './script.mjs';
 import {lengthVerdict, lengthOf} from './settings.mjs';
+import {briefOf} from './brief.mjs';
+import {lengthIssues} from './gates.mjs';
 
 const r2 = (x) => Math.round(x * 100) / 100;
 const MIN_CLIP = 0.3;
@@ -204,25 +206,40 @@ export function editSub(tl, k, {t, s, e}) {
 // ---- Bước 11: kiểm luật trước khi render ----
 export function reviewChecks(tl, {segIndex, voice, script, logo = '', project = {}}) {
   const items = [];
-  // kind: blocker (không vượt được) | exception (anh duyệt được kèm lý do) | warning (chỉ nhắc). Xem core/gates.mjs.
-  const add = (ok, label, detail = '', code = '', kind = 'blocker') => items.push({ok, label, detail, code, kind});
+  // kind: blocker (không vượt được) | exception (anh duyệt được kèm lý do) | warning (chỉ nhắc) | observation (ghi nhận).
+  // Thành phần nào bắt buộc là do BRIEF quyết định (core/brief.mjs), không cứng trong code: video cinematic không lời là hợp lệ
+  // nếu brief ghi voice: none.
+  const add = (ok, label, detail = '', code = '', kind = 'blocker', extra = {}) => items.push({ok, label, detail, code, kind, ...extra});
+  const C = briefOf(project).components;
   const vt = videoTotal(tl);
   const at = audioTotal(tl);
   const n = beatsOf(script).length;
-  const voiced = (voice?.beats || []).filter((v, i) => v?.file && v.say === beatsOf(script)[i]?.say).length;
-  add(voiced === n && n > 0, 'Giọng đọc đủ mọi câu', `${voiced}/${n} câu có giọng`, 'voice-missing', 'blocker');
-  add(Math.abs(vt - at) < 0.6, 'Hình khớp độ dài lời', `hình ${vt}s, lời ${at}s`, 'av-mismatch', 'blocker');
+  if (C.voice === 'required') {
+    const voiced = (voice?.beats || []).filter((v, i) => v?.file && v.say === beatsOf(script)[i]?.say).length;
+    add(voiced === n && n > 0, 'Giọng đọc đủ mọi câu', `${voiced}/${n} câu có giọng`, 'voice-missing', 'blocker');
+    // Chỉ so THỜI LƯỢNG hình và lời trên timeline. Không kiểm hình có đúng nghĩa lời (xem mục quan sát bên dưới).
+    add(Math.abs(vt - at) < 0.6, 'Thời lượng hình khớp thời lượng lời (chỉ so độ dài)', `hình ${vt}s, lời ${at}s`, 'av-duration-mismatch', 'blocker');
+  }
   const empty = tl.beats.filter((b) => !tl.clips.some((c) => c.beat === b.i));
-  add(!empty.length, 'Câu nào cũng có hình (hình khớp lời)', empty.length ? 'Thiếu hình ở câu ' + empty.map((b) => b.i + 1).join(', ') : '', 'beat-no-footage', 'blocker');
+  add(!empty.length, 'Câu nào cũng có hình', empty.length ? 'Thiếu hình ở câu ' + empty.map((b) => b.i + 1).join(', ') : '', 'beat-no-footage', 'blocker');
+  // Khớp NGHĨA hình–lời chưa được máy kiểm: chỉ biết đoạn footage do kịch bản gán cho câu. Ghi rõ để không ai hiểu nhầm.
+  add(false, 'Hình có đúng nội dung lời không: máy CHƯA kiểm (anh xem bản nháp)', 'Máy chỉ biết đoạn footage được gán cho câu, không so nội dung hình với nghĩa lời. Kiểm nghĩa thuộc P1B.', 'av-semantic-unchecked', 'observation');
   const pl = placed(tl);
-  const early = pl.filter((c) => segIndex.get(c.seg)?.result && c.start < at * 0.5);
+  const early = pl.filter((c) => segIndex.get(c.seg)?.result && c.start < Math.max(at, vt) * 0.5);
   add(!early.length, 'Không lộ kết quả trước (không spoil)', early.length ? `${early.length} đoạn kết quả nằm ở nửa đầu video` : '', 'spoiler', 'exception');
-  const multi = tl.subs.filter((s) => /\s/.test(s.t.trim()));
-  add(!multi.length && tl.subs.length > 0, 'Sub từng chữ', multi.length ? `${multi.length} sub có nhiều chữ` : `${tl.subs.length} chữ`, 'sub-style', 'exception');
-  add(!!tl.music?.file, 'Có nhạc nền (beat mạnh)', tl.music?.file ? tl.music.file.split(/[\\/]/).pop() : 'chưa chọn nhạc', 'no-music', 'warning');
-  add(!!logo, 'Có logo ở hook', logo ? '' : 'chưa có file logo', 'no-logo', 'warning');
-  const lv = lengthVerdict(project, Math.max(at, vt));
-  add(lv.ok, `Đúng độ dài anh đặt (${lengthOf(project).label})`, lv.text, 'length', 'exception');
+  if (C.subs !== 'none') {
+    const multi = tl.subs.filter((s) => /\s/.test(s.t.trim()));
+    if (!tl.subs.length) add(false, 'Có sub', 'chưa có sub', 'subs-missing', C.subs === 'required' ? 'blocker' : 'observation');
+    else add(!multi.length, 'Sub từng chữ', multi.length ? `${multi.length} sub có nhiều chữ` : `${tl.subs.length} chữ`, 'sub-style', 'exception');
+  }
+  const lvl = {required: 'blocker', recommended: 'warning'};
+  if (C.music !== 'none') add(!!tl.music?.file, 'Có nhạc nền (beat mạnh)', tl.music?.file ? tl.music.file.split(/[\\/]/).pop() : 'chưa chọn nhạc', 'no-music', lvl[C.music]);
+  if (C.logo !== 'none') add(!!logo, 'Có logo ở hook', logo ? '' : 'chưa có file logo', 'no-logo', lvl[C.logo]);
+  // Độ dài: lệch nhẹ = ngoại lệ có lý do; lệch nhiều = lỗi chặn kèm đường sửa (core/brief.mjs LENGTH_POLICY).
+  const lenLabel = `Đúng độ dài anh đặt (${lengthOf(project).label})`;
+  const li = lengthIssues(project, Math.max(at, vt))[0];
+  if (!li) add(true, lenLabel, lengthVerdict(project, Math.max(at, vt)).text, 'length', 'exception');
+  else add(false, lenLabel, li.detail, li.code, li.kind, li.fix ? {fix: li.fix} : {});
   // Lặp hình: hai clip lấy chồng lên cùng một khúc của cùng một clip gốc (tách clip thì không chồng nên không tính).
   const bySeg = new Map();
   for (const c of pl) {
@@ -356,6 +373,8 @@ export function renderJobs(tl, {fileOf, fpOf = () => '', voiceFiles = [], logo =
     parts.push({
       file,
       len,
+      src,
+      fp: fpOf(src),
       args: ['-hide_banner', '-loglevel', 'error', '-y', '-ss', String(r2(c.in)), '-t', String(r2(c.out - c.in + 0.5)), '-i', src, '-filter_complex', vf, '-map', '[v]', '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', String(crf), '-r', String(fps), '-video_track_timescale', '90000', tmpName(file)],
     });
   }

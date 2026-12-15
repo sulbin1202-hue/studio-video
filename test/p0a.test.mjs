@@ -29,10 +29,11 @@ const proj = (script, len = {min: 10, max: 15}) => ({id: 'p', step: 6, settings:
 const SHORT = {title: 't', scenes: [{text: 'a', beats: Array.from({length: 11}, () => beat(words(45)))}]};
 
 // ---------- F01: cổng độ dài ----------
-test('T-P0A-01 F01: kịch bản 2:45 khi brief 10–15 phút KHÔNG được duyệt nếu không có ngoại lệ', () => {
+test('T-P0A-01 F01: kịch bản 2:45 khi brief 10–15 phút KHÔNG được duyệt', () => {
   const r = approveScript({}, proj(SHORT));
   assert.equal(r.ok, false, 'phải từ chối');
-  assert.ok((r.needException || []).some((x) => x.code === 'length'), 'phải báo cần ngoại lệ độ dài');
+  // Closeout R-P0A-C2.1 (đổi kỳ vọng, chặt hơn): lệch 7:15 so với brief là lỗi chặn length-major, không phải ngoại lệ hỏi lý do.
+  assert.ok((r.blockers || []).some((x) => x.code === 'length-major'), 'lệch nhiều phải là lỗi chặn');
   assert.ok(!r.project?.approvedAt, 'không được đánh dấu đã duyệt');
 });
 
@@ -41,14 +42,21 @@ test('T-P0A-02 F01: anh chủ động đặt 2,5–3 phút thì 2:45 duyệt bì
   assert.equal(r.ok, true);
 });
 
-test('T-P0A-03 F01: ngoại lệ độ dài có lý do thì duyệt, lý do được ghi và gắn với đúng nội dung', () => {
-  const r = approveScript({}, proj(SHORT), {now: 5, exceptions: {length: 'Anh muốn bản ngắn thử'}});
+test('T-P0A-03 F01: ngoại lệ độ dài có lý do chỉ dùng cho lệch NHẸ; lý do được ghi và gắn với đúng nội dung', () => {
+  // Closeout R-P0A-C2.1 (đổi kỳ vọng, chặt hơn): trước đây 2:45/10–15 phút + lý do → duyệt. Nay lệch nhiều thì lý do không vượt được.
+  const major = approveScript({}, proj(SHORT), {now: 5, exceptions: {length: 'Anh muốn bản ngắn thử', 'length-major': 'kệ'}});
+  assert.equal(major.ok, false, 'lệch 7 phút không được duyệt bằng lý do');
+  // Lệch nhẹ: 2:45 so với 3–3,5 phút (ngắn hơn mốc dưới-sai số 0:00:00–0:00:15) → ngoại lệ, cần lý do.
+  const near = proj(SHORT, {min: 3.3, max: 3.5});
+  assert.equal(approveScript({}, near).ok, false);
+  assert.ok(approveScript({}, near).needException.some((x) => x.code === 'length'));
+  const r = approveScript({}, near, {now: 5, exceptions: {length: 'Anh muốn bản ngắn thử'}});
   assert.equal(r.ok, true);
   const ex = (r.project.exceptions || []).find((x) => x.code === 'length');
   assert.ok(ex && ex.reason === 'Anh muốn bản ngắn thử' && ex.hash, 'ngoại lệ phải có lý do + dấu nội dung');
   assert.ok(r.project.approval?.script?.hash, 'duyệt phải gắn dấu nội dung');
   // Lý do rỗng không tính.
-  assert.equal(approveScript({}, proj(SHORT), {exceptions: {length: '   '}}).ok, false);
+  assert.equal(approveScript({}, near, {exceptions: {length: '   '}}).ok, false);
 });
 
 test('T-P0A-06 F11: đổi độ dài (brief) sau khi duyệt kịch bản → duyệt hết hiệu lực', async () => {

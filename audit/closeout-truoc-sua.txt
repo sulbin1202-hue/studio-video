@@ -1,0 +1,18 @@
+# P0A closeout: test 2.2/2.3 chạy trên code TRƯỚC closeout (c15e3d3), 2026-12-15T10:05:18Z
+# (2.1/2.4 dùng API mới brief/reopenChapter/acceptGaps theo khoảng nên không import được trên code cũ = FAIL theo định nghĩa)
+not ok 1 - C2.2-b: so hình–lời chỉ là so ĐỘ DÀI; luôn có dòng quan sát "chưa kiểm nghĩa"; quan sát không chặn duyệt
+  error: "Cannot read properties of undefined (reading 'label')"
+not ok 2 - C2.3-a: đoạn cache KHÔNG rỗng nhưng hỏng, hoặc bị cắt cụt → render lại, không dùng lại
+  error: 'có sổ đoạn đã kiểm'
+ok 3 - C2.3-b: đổi cấu hình khung/fps/engine → tên đoạn đổi (cache cũ không dùng)
+not ok 4 - C2.3-c: file nguồn bị thay trong lúc render → không ra thành phẩm, báo lỗi rõ
+  error: 'nguồn đổi giữa chừng mà vẫn ra thành phẩm'
+not ok 5 - C2.3-d: job trễ: dự án đổi phiên bản trong lúc render → bản render không thành bản chính, không ghi đè trạng thái mới
+  error: 'bản render của phiên bản cũ không được thành bản chính'
+# pass 1
+# fail 4
+not ok 1 - C2.3-a: đoạn cache KHÔNG rỗng nhưng hỏng, hoặc bị cắt cụt → render lại, không dùng lại
+  error: |-
+# pass 0
+# fail 1
+# C2.3-a chi tiết lỗi trên code cũ: đoạn rác được dùng lại → 'Render lỗi khi nối đoạn: moov atom not found' (kẹt tới khi xóa tay)

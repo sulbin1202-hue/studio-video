@@ -1,0 +1,15 @@
+ok 1 - C2.1-a: lệch nhiều → lỗi chặn kèm đường sửa; app KHÔNG tự độn kịch bản
+ok 2 - C2.1-b: chính sách lệch nhẹ: ≤ max(15 s, 10% mốc) là ngoại lệ, quá đó là chặn
+ok 3 - C2.1-c: brief bản mới: cần lý do, giữ lịch sử, duyệt kịch bản cũ hết hiệu lực
+ok 4 - C2.1-d: đổi thành phần hậu kỳ (nhạc) chỉ làm mất Duyệt tổng, KHÔNG mất duyệt kịch bản (vô hiệu có chọn lọc)
+ok 5 - C2.1-e: viết lại ĐÚNG một chương thiếu; các chương khác giữ nguyên, không tốn lượt AI
+ok 6 - C2.2-a: brief mặc định giữ hành vi cũ (giọng bắt buộc); brief cinematic không lời thì KHÔNG đòi giọng/nhạc/sub
+ok 7 - C2.2-b: so hình–lời chỉ là so ĐỘ DÀI; luôn có dòng quan sát "chưa kiểm nghĩa"; quan sát không chặn duyệt
+ok 8 - C2.2-c: mọi đường render đi qua cổng backend (không có đường IPC nào gọi ffmpeg render trực tiếp)
+ok 9 - C2.3-a: đoạn cache KHÔNG rỗng nhưng hỏng, hoặc bị cắt cụt → render lại, không dùng lại
+ok 10 - C2.3-b: đổi cấu hình khung/fps/engine → tên đoạn đổi (cache cũ không dùng)
+ok 11 - C2.3-c: file nguồn bị thay trong lúc render → không ra thành phẩm, báo lỗi rõ
+ok 12 - C2.3-d: job trễ: dự án đổi phiên bản trong lúc render → bản render không thành bản chính, không ghi đè trạng thái mới
+ok 13 - C2.4: mỗi khoảng chưa đọc cần lý do riêng; lý do chung bị từ chối; khoảng mới sau đọc lại phải xử lý lại
+# pass 13
+# fail 0

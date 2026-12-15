@@ -6,11 +6,12 @@
 // dấu không khớp, duyệt hết hiệu lực. Duyệt của bản cũ chưa có dấu cũng coi là phải duyệt lại (không tự coi là hợp lệ).
 import crypto from 'node:crypto';
 import {lengthOf} from './settings.mjs';
+import {briefScriptKey, briefReviewKey, lengthDeviation, lengthResolutions} from './brief.mjs';
 
 export const KIND = Object.freeze({BLOCKER: 'blocker', EXCEPTION: 'exception', WARNING: 'warning', OBSERVATION: 'observation'});
 const sha = (x) => crypto.createHash('sha1').update(JSON.stringify(x)).digest('hex').slice(0, 20);
 
-export const issue = (code, kind, label, detail = '') => ({code, kind, label, detail});
+export const issue = (code, kind, label, detail = '', extra = {}) => ({code, kind, label, detail, ...extra});
 
 // Nội dung kịch bản anh duyệt ở bước 6: lời + đoạn footage từng câu + độ dài brief. Điểm cắt (in/out) không tính:
 // anh chỉnh điểm cắt ở bước 7 sau khi duyệt, phần đó do Duyệt tổng bảo vệ.
@@ -18,8 +19,9 @@ export function scriptHash(p) {
   const s = p?.script;
   const L = lengthOf(p);
   return sha({
-    v: 1,
+    v: 2,
     len: [L.min, L.max],
+    brief: briefScriptKey(p),
     title: s?.title || '',
     scenes: (s?.scenes || []).map((sc) => (sc.beats || []).map((b) => ({say: b.say, f: (b.footage || []).map((f) => f.id)}))),
   });
@@ -29,8 +31,9 @@ export function scriptHash(p) {
 export function reviewHash(p, {logo = ''} = {}) {
   const tl = p?.tl;
   return sha({
-    v: 1,
+    v: 2,
     script: scriptHash(p),
+    parts: briefReviewKey(p),
     cuts: (p?.script?.scenes || []).map((sc) => (sc.beats || []).map((b) => (b.footage || []).map((f) => [f.in, f.out]))),
     clips: (tl?.clips || []).map((c) => [c.seg, c.in, c.out, c.speed || 1, c.beat]),
     beats: (tl?.beats || []).map((b) => [b.start, b.dur]),
@@ -68,16 +71,33 @@ export function approveScope(p, scope, issues, {hash, exceptions = {}, now = Dat
 }
 
 // ---- Cổng tiền sản xuất: độ phủ source trước khi viết kịch bản ----
-export function sourceGapIssues(p) {
+// Mỗi khoảng trống phải được xử lý RIÊNG (đọc lại, hoặc anh ghi lý do cho đúng khoảng đó). Không có một lý do chung
+// chấp nhận hết. Khoảng đổi (đọc lại ra khoảng mới) thì phải xử lý lại.
+export const gapId = (g) => `${g.key}@${Math.round(g.from)}-${Math.round(g.to)}`;
+export function openGaps(p) {
   const cov = p?.read?.coverage;
-  if (!cov || !cov.gaps?.length) return [];
-  if (p.read.gapAck?.hash === coverageHash(cov) && String(p.read.gapAck.reason || '').trim()) return [];
-  return [issue('source-gap', KIND.EXCEPTION, 'Source còn khoảng trống chưa đọc', `${cov.gaps.length} khoảng, tổng ${Math.round(cov.gapSec)} giây chưa đọc`)];
+  if (!cov?.gaps?.length) return [];
+  const items = p.read.gapAck?.items || {};
+  return cov.gaps.filter((g) => !String(items[gapId(g)]?.reason || '').trim());
+}
+export function sourceGapIssues(p) {
+  const open = openGaps(p);
+  if (!open.length) return [];
+  const sec = open.reduce((a, g) => a + (g.to - g.from), 0);
+  return [issue('source-gap', KIND.EXCEPTION, 'Source còn khoảng trống chưa đọc', `${open.length} khoảng, tổng ${Math.round(sec)} giây chưa đọc và chưa có lý do riêng`)];
 }
 export const coverageHash = (cov) => sha({g: (cov?.gaps || []).map((g) => [g.key, g.from, g.to])});
 
 // ---- Cổng duyệt kịch bản (tiền sản xuất) ----
-export function scriptIssues(p, {segments = null, totalSec = 0, lengthOk = true, lengthText = ''} = {}) {
+// Độ dài: lệch nhỏ = ngoại lệ có lý do; lệch nhiều = lỗi chặn kèm đường sửa (xem core/brief.mjs LENGTH_POLICY).
+export function lengthIssues(p, sec, {chapters = [], budget = null} = {}) {
+  const d = lengthDeviation(p, sec);
+  if (d.ok) return [];
+  if (d.small) return [issue('length', KIND.EXCEPTION, `Độ dài lệch nhẹ khỏi khoảng anh đặt (${lengthOf(p).label})`, `${d.text} Cho phép ngoại lệ có lý do khi lệch ≤ ${d.allowSec} giây.`)];
+  return [issue('length-major', KIND.BLOCKER, `Độ dài lệch nhiều so với brief (${lengthOf(p).label})`, `${d.text} Lệch quá ${d.allowSec} giây nên không duyệt bằng lý do được: anh viết lại chương, thêm source, hoặc tạo brief mới.`, {fix: lengthResolutions(p, sec, {chapters, budget})})];
+}
+
+export function scriptIssues(p, {segments = null, totalSec = 0, chapters = [], budget = null} = {}) {
   const out = [];
   if (!p?.script?.scenes?.length) out.push(issue('no-script', KIND.BLOCKER, 'Chưa có kịch bản'));
   if (segments) {
@@ -85,7 +105,7 @@ export function scriptIssues(p, {segments = null, totalSec = 0, lengthOk = true,
     const bad = [...new Set((p.script?.scenes || []).flatMap((sc) => sc.beats.flatMap((b) => (b.footage || []).map((f) => f.id))))].filter((id) => !ids.has(id));
     if (bad.length) out.push(issue('foreign-footage', KIND.BLOCKER, 'Kịch bản trỏ tới footage không thuộc dự án', bad.slice(0, 5).join(', ')));
   }
-  if (!lengthOk) out.push(issue('length', KIND.EXCEPTION, `Độ dài ngoài khoảng anh đặt (${lengthOf(p).label})`, lengthText || `khoảng ${Math.round(totalSec)} giây`));
+  if (p?.script?.scenes?.length) out.push(...lengthIssues(p, totalSec, {chapters, budget}));
   out.push(...sourceGapIssues(p));
   return out;
 }

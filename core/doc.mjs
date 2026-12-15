@@ -256,12 +256,23 @@ export function applyRead(p, results, {now = Date.now()} = {}) {
 }
 
 // Anh chấp nhận các khoảng chưa đọc (ngoại lệ biên tập, phải có lý do). Lý do gắn với đúng danh sách khoảng hiện tại.
-export function acceptGaps(p, reason, {now = Date.now(), hashOf}) {
-  const r = String(reason || '').trim().slice(0, 500);
+// Anh chấp nhận TỪNG khoảng chưa đọc, mỗi khoảng một lý do (reasons: {gapId: lý do}). Một chuỗi lý do chung cho tất cả
+// không còn được nhận (P0A closeout 2.4). Khoảng không có lý do thì vẫn mở, vẫn chặn viết kịch bản.
+export function acceptGaps(p, reasons, {now = Date.now(), idOf}) {
   const cov = p.read?.coverage;
   if (!cov?.gaps?.length) return {...p, error: 'Không có khoảng trống nào cần chấp nhận.'};
-  if (!r) return {...p, error: 'Anh ghi lý do chấp nhận bỏ qua các khoảng chưa đọc.'};
-  return {...addLog(p, 'Anh Bin', `Chấp nhận ${cov.gaps.length} khoảng chưa đọc (${Math.round(cov.gapSec)} giây). Lý do: ${r}`), read: {...p.read, gapAck: {reason: r, hash: hashOf(cov), at: now}}, error: ''};
+  if (!reasons || typeof reasons !== 'object') return {...p, error: 'Anh ghi lý do cho TỪNG khoảng chưa đọc (không dùng một lý do chung cho tất cả).'};
+  const valid = new Set(cov.gaps.map(idOf));
+  const items = {...(p.read.gapAck?.items || {})};
+  const added = [];
+  for (const [id, why] of Object.entries(reasons)) {
+    const r = String(why || '').trim().slice(0, 500);
+    if (!valid.has(id) || !r) continue;
+    items[id] = {reason: r, at: now};
+    added.push(`${id}: ${r}`);
+  }
+  if (!added.length) return {...p, error: 'Chưa có lý do nào hợp lệ cho các khoảng chưa đọc.'};
+  return {...addLog(p, 'Anh Bin', `Chấp nhận ${added.length}/${cov.gaps.length} khoảng chưa đọc. ${added.join('; ')}`), read: {...p.read, gapAck: {items}}, error: ''};
 }
 
 // Bỏ qua bước đọc (chỉ dùng clip kho đã có mô tả, hoặc anh muốn tự đánh dấu).

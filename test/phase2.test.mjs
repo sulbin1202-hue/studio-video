@@ -9,6 +9,7 @@ import vm from 'node:vm';
 import {loadSegments, rankSegments, tokens, segmentsForPrompt, coverageSummary, thumbPath} from '../core/kho.mjs';
 import {indexSegments, normalizeScript, analyze, buildTimeline} from '../core/script.mjs';
 import {createProject, getProject, saveProject, listProjects} from '../core/projects.mjs';
+import {reviseBrief} from '../core/brief.mjs';
 import {runSurvey, runMeeting, chooseOption, runScript, reviseScript, editScript, approveScript} from '../core/pipeline.mjs';
 import {blankChannel} from '../core/channels.mjs';
 
@@ -177,8 +178,15 @@ test('các bước AI: khảo sát → họp → chọn → kịch bản → s�
   p = editScript(ctx, p, sc);
   assert.equal(p.script.scenes[0].beats[0].say, 'Lời mới');
   assert.equal(ctx.calls.length, 4);
-  // P0A (F01): kịch bản thử ngắn hơn khoảng anh đặt → phải có lý do ngoại lệ mới duyệt (trước P0A duyệt thẳng: lỗi F01).
+  // P0A (F01) + closeout R-P0A-C2.1: kịch bản thử ngắn hơn NHIỀU so với khoảng anh đặt → lỗi chặn, lý do không vượt được
+  // (trước P0A duyệt thẳng: lỗi F01; P0A bản đầu cho vượt bằng lý do: closeout 2.1 không cho nữa). Đường sửa: brief bản mới.
   assert.equal(approveScript(ctx, p, {now: 9}).ok, false);
+  const why = approveScript(ctx, p, {now: 9, exceptions: {length: 'kịch bản thử ngắn', 'length-major': 'kệ'}});
+  assert.equal(why.ok, false);
+  assert.ok(why.blockers.some((b) => b.code === 'length-major'));
+  assert.ok(why.fix.some((f) => f.action === 'revise-brief'));
+  const sug = why.fix.find((f) => f.action === 'revise-brief').suggest;
+  p = reviseBrief(p, {length: sug}, {reason: 'Bản thử ngắn, đổi brief cho đúng nội dung có', now: 8}).project;
   const r = approveScript(ctx, p, {now: 9, exceptions: {length: 'kịch bản thử ngắn'}});
   assert.equal(r.ok, true);
   assert.equal(r.project.step, 7);

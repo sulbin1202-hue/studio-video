@@ -13,7 +13,7 @@ import {khoClips, scanFolder, addKhoClips, addFiles, removeSource, setFileInfo, 
 import {planStep, runPlanned, runMeeting, chooseOption, editOption} from '../core/pipeline.mjs';
 import {estimateCalls, estimateText, pastOf} from '../core/estimate.mjs';
 import {planRead, applyRead, defaultOrder, setMarks, confirmOrder, framesDir, acceptGaps} from '../core/doc.mjs';
-import {coverageHash} from '../core/gates.mjs';
+import {gapId} from '../core/gates.mjs';
 import {parseProbe, frameArgs, listFrames, thumbAt, runFfmpeg, resolveFfmpeg, previewArgs, probe} from '../core/media.mjs';
 import * as ED from '../core/edit.mjs';
 import {parseEnv, voiceConfig, voicePlan, voiceEstimate, runVoice, wordsFromAlignment} from '../core/voice.mjs';
@@ -181,7 +181,14 @@ test('đọc source: tấm ảnh ghép, AI chia đoạn và gắn giai đoạn, 
   assert.equal(p.step, 5);
   // Còn khoảng chưa đọc: chưa được họp/viết kịch bản tới khi anh đọc lại hoặc ghi lý do chấp nhận.
   assert.equal(planStep(ctxOf(p), p, 'hop').ok, false);
-  p = acceptGaps(p, 'đoạn giữa chỉ là chờ cài driver', {hashOf: coverageHash});
+  // R-P0A-C2.4 (closeout 2.4): một lý do chung cho mọi khoảng không còn được nhận; mỗi khoảng phải có lý do riêng.
+  const generic = acceptGaps(p, 'đoạn giữa chỉ là chờ cài driver', {idOf: gapId});
+  assert.ok(generic.error, 'lý do chung cho tất cả phải bị từ chối');
+  assert.equal(planStep(ctxOf(generic), generic, 'hop').ok, false);
+  const gaps = p.read.coverage.gaps;
+  const first = acceptGaps(p, {[gapId(gaps[0])]: 'đoạn đầu chỉ là chờ cài driver'}, {idOf: gapId});
+  if (gaps.length > 1) assert.equal(planStep(ctxOf(first), first, 'hop').ok, false, 'còn khoảng chưa có lý do thì vẫn chặn');
+  p = acceptGaps(p, Object.fromEntries(gaps.map((g, k) => [gapId(g), `khoảng ${k + 1} chỉ là chờ cài driver`])), {idOf: gapId});
   const plan = planStep(ctxOf(p), p, 'hop');
   assert.match(plan.calls[0].prompt, /Footage anh đã chọn/);
 });
@@ -320,7 +327,8 @@ test('giọng: ước tính credit, đọc mỗi cảnh một mạch, giữ cả
   const checks = ED.reviewChecks(tl, {segIndex: new Map([...idx].map(([k, s]) => [k, k === 'pc#02' ? {...s, result: true} : s])), voice, script, logo: 'logo.png'});
   const by = Object.fromEntries(checks.map((c) => [c.label, c.ok]));
   assert.equal(by['Giọng đọc đủ mọi câu'], true);
-  assert.equal(by['Hình khớp độ dài lời'], true);
+  // R-P0A-C2.2: mục này đổi tên/mã thành "chỉ so độ dài" (av-duration-mismatch) để không hiểu nhầm là kiểm nghĩa hình–lời.
+  assert.equal(checks.find((c) => c.code === 'av-duration-mismatch').ok, true);
   assert.equal(by['Sub từng chữ'], true);
   assert.equal(by['Không lộ kết quả trước (không spoil)'], true);
   const moved = ED.moveClip(tl, tl.clips.at(-1).uid, 0);

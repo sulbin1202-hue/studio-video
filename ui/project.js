@@ -351,8 +351,13 @@
         .join('') || '<tr><td colspan="4" class="muted">Không có clip mới (chỉ dùng kho cũ).</td></tr>'}</table>
       ${p.read?.story ? `<div class="box sub"><b>Trình tự Phòng Hình ảnh đọc được</b><p>${esc(p.read.story)}</p></div>` : ''}
       ${v.coverage?.gaps?.length ? `<div class="box sub budget ${v.gapAccepted ? 'vua' : 'thieu-hinh'}"><b>Độ phủ source: còn ${v.coverage.gaps.length} khoảng chưa đọc (${fmt(v.coverage.gapSec)} / ${fmt(v.coverage.total)})</b>
-        <ul>${v.coverage.gaps.slice(0, 12).map((g) => `<li>${esc(g.name)}: giây ${Math.round(g.from)}–${Math.round(g.to)}</li>`).join('')}</ul>
-        ${v.gapAccepted ? `<p class="ok-line">Anh đã chấp nhận: ${esc(p.read.gapAck.reason)}</p>` : `<p class="muted small">Footage ở các khoảng này vẫn giữ (đánh dấu “chưa đọc được”). Trước khi viết kịch bản, anh bấm “Đọc lại bằng AI”, hoặc ghi lý do chấp nhận bỏ qua.</p><textarea id="gapWhy" rows="2" placeholder="Lý do chấp nhận (vd: đoạn này chỉ là chờ cài driver)"></textarea><button class="ghost" id="gapOk" ${dis()}>Chấp nhận khoảng trống</button>`}</div>` : ''}
+        <p class="muted small">Footage ở các khoảng này vẫn giữ (đánh dấu “chưa đọc được”). Trước khi viết kịch bản, với TỪNG khoảng anh bấm “Đọc lại bằng AI”, hoặc ghi lý do riêng cho khoảng đó.</p>
+        <ul>${v.coverage.gaps.slice(0, 40).map((g, k) => {
+          const gid = v.gapIds?.[k] || '';
+          const ok = p.read?.gapAck?.items?.[gid]?.reason;
+          return `<li>${esc(g.name)}: giây ${Math.round(g.from)}–${Math.round(g.to)} ${ok ? `<span class="ok-line">đã chấp nhận: ${esc(ok)}</span>` : `<textarea data-gap="${esc(gid)}" rows="1" placeholder="Lý do bỏ qua khoảng này (vd: chỉ là chờ cài driver)"></textarea>`}</li>`;
+        }).join('')}</ul>
+        ${v.gapAccepted ? '<p class="ok-line">Mọi khoảng đã có lý do.</p>' : `<button class="ghost" id="gapOk" ${dis()}>Lưu lý do các khoảng đã ghi</button>`}</div>` : ''}
       ${p.read ? `<div class="box sub budget ${v.budget.status}"><b>Ngân sách thời lượng</b><p>${esc(v.budget.text)}</p>${v.budget.choices.length ? `<ul>${v.budget.choices.map((c) => `<li>${esc(c.label)}</li>`).join('')}</ul><p class="muted small">Anh chọn cách xử lý: thêm clip ở bước 2, hoặc sửa độ dài ở thanh trên cùng. App không tự đổi.</p>` : ''}</div>` : ''}
       ${raw.length && ready ? `<p class="ok-line">Đã đo và trích ảnh xong ${st.ok} clip${st.fail ? `, ${st.fail} clip không trích được` : ''}.</p>` : ''}
       <div class="row">${raw.length && !ready ? `<button class="primary" id="docPrep" ${dis()}>Đo và trích ảnh (máy làm, miễn phí)</button>` : ''}
@@ -590,9 +595,12 @@
       $('#docRun')?.addEventListener('click', () => runAi('doc'));
       $('#docSkip')?.addEventListener('click', () => call(window.bs.docSkip(...C())));
       $('#gapOk')?.addEventListener('click', () => {
-        const why = $('#gapWhy')?.value.trim();
-        if (!why) return alert('Anh ghi lý do chấp nhận trước.');
-        call(window.bs.gapAccept(...C(), why));
+        const reasons = {};
+        $$('[data-gap]').forEach((t) => {
+          if (t.value.trim()) reasons[t.dataset.gap] = t.value.trim();
+        });
+        if (!Object.keys(reasons).length) return alert('Anh ghi lý do cho ít nhất một khoảng (mỗi khoảng một lý do riêng).');
+        call(window.bs.gapAccept(...C(), reasons));
       });
     }
     if (n === 4) wireOrder(v);

@@ -7,6 +7,7 @@
 //     Lõi không giữ hàm gọi AI ở chỗ nào khác, nên không bước nào lén gọi được.
 //  3. Độ dài anh đặt (settings.length) chỉ đổi khi anh bấm sửa. AI chỉ đề xuất.
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {getChannel} from './channels.mjs';
@@ -14,10 +15,10 @@ import {projectSystemPrompt} from './assistant.mjs';
 import {writeJson} from './store.mjs';
 import {loadSegments, rankSegments, thumbPath, videoPath} from './kho.mjs';
 import {STEPS, createProject, getProject, saveProject, listProjects, projectPath, markPosted, addLog} from './projects.mjs';
-import {chooseOption, editOption, editScript, approveScript, loadModel, pasteModel, planStep, runPlanned} from './pipeline.mjs';
+import {chooseOption, editOption, editScript, approveScript, loadModel, pasteModel, planStep, runPlanned, reopenChapter, chapterSecs} from './pipeline.mjs';
 import {khoClips, addKhoClips, addFiles, removeSource, setFileInfo, confirmNguon, projectSegments, librarySegments, nguonOf, VIDEO_EXT} from './nguon.mjs';
 import {STAGES, framesDir, prepareSource, mergePrepared, pendingReads, runReads, skipRead, defaultOrder, setMarks, confirmOrder, acceptGaps} from './doc.mjs';
-import {approvalState, approveScope, reviewHash, preRenderIssues, coverageHash, KIND} from './gates.mjs';
+import {approvalState, approveScope, reviewHash, preRenderIssues, gapId, openGaps, KIND} from './gates.mjs';
 import {fingerprint} from './vantay.mjs';
 import {runFfmpeg, listFrames, thumbAt, probe, previewArgs} from './media.mjs';
 import * as ED from './edit.mjs';
@@ -29,6 +30,7 @@ import {buildPostText, PLATFORMS, accountUrl} from './platforms.mjs';
 import {loadLog, summarize} from './quota.mjs';
 import {createGate} from './gate.mjs';
 import {setLength, lengthOf} from './settings.mjs';
+import {reviseBrief, briefOf} from './brief.mjs';
 import {durationBudget} from './budget.mjs';
 
 export const AI_STEPS = ['doc', 'hop', 'kich-ban', 'sua'];
@@ -275,8 +277,11 @@ export function createStudio(deps) {
       progress: progress.get(keyOf(p.channelId, p.id)) || null,
       spendTotal: spendSummary(p),
       approval: approvalState(p, {logo}),
+      brief: briefOf(p),
+      chapterSecs: p.script ? chapterSecs(p) : [],
       coverage: p.read?.coverage || null,
-      gapAccepted: !!(p.read?.gapAck && p.read.coverage && p.read.gapAck.hash === coverageHash(p.read.coverage)),
+      gapAccepted: !!p.read?.coverage?.gaps?.length && !openGaps(p).length,
+      gapIds: (p.read?.coverage?.gaps || []).map(gapId),
     };
   }
 
@@ -458,11 +463,38 @@ export function createStudio(deps) {
         return false;
       }
     };
+    // Sổ đoạn đã kiểm (commit manifest): chỉ ghi SAU khi đoạn render xong và kiểm độ dài đạt. Dùng lại một đoạn chỉ khi
+    // file trên đĩa đúng kích thước VÀ đúng sha1 đã ghi. File có tên đúng nhưng hỏng/cụt/bị ghi đè/không có trong sổ → render lại.
+    const manFile = path.join(partDir, 'so-doan.json');
+    let man = {};
+    try {
+      man = JSON.parse(fs.readFileSync(manFile, 'utf8')) || {};
+    } catch {
+      man = {};
+    }
+    const saveMan = () => {
+      fs.writeFileSync(manFile + '.dang', JSON.stringify(man));
+      fs.renameSync(manFile + '.dang', manFile);
+    };
+    const sha1Of = (f) => crypto.createHash('sha1').update(fs.readFileSync(f)).digest('hex');
+    const verified = (file, name) => {
+      const m = man[name];
+      if (!m || !goodFile(file)) return false;
+      try {
+        return fs.statSync(file).size === m.size && sha1Of(file) === m.sha1;
+      } catch {
+        return false;
+      }
+    };
+    const srcFp = new Map(plan.parts.map((x) => [x.src, x.fp]));
+    const srcChanged = () => [...srcFp].filter(([src, fp]) => fp && fingerprint(src) !== fp).map(([src]) => src);
+    const made = [];
     for (const [k, part] of plan.parts.entries()) {
       const final = path.join(partDir, part.file);
-      // Chỉ dùng lại đoạn đã render xong và đã kiểm (file tạm .dang.mp4 không bao giờ được dùng lại).
-      if (!goodFile(final)) {
+      // Chỉ dùng lại đoạn đã render xong, đã kiểm và còn nguyên (file tạm .dang.mp4 không bao giờ được dùng lại).
+      if (!verified(final, part.file)) {
         fs.rmSync(final, {force: true});
+        delete man[part.file];
         setProgress(p, `Dựng đoạn ${k + 1}/${plan.parts.length}`, Math.round((doneLen / totalLen) * 80));
         const tmp = path.join(partDir, ED.tmpName(part.file));
         const run = runFfmpeg({bin, args: part.args, cwd: partDir});
@@ -474,7 +506,15 @@ export function createStudio(deps) {
           fs.rmSync(tmp, {force: true});
           return {...p, error: `Render lỗi ở đoạn ${k + 1}: ${r.ok ? `file đoạn không đạt (dài ${info?.dur || 0}s, cần ${part.len}s)` : r.stderr.slice(-400)}`};
         }
+        // Nguồn đổi trong lúc đang dựng đoạn này → đoạn không đáng tin, bỏ.
+        if (part.fp && fingerprint(part.src) !== part.fp) {
+          fs.rmSync(tmp, {force: true});
+          return {...p, error: `File nguồn ${path.basename(part.src)} bị thay đổi trong lúc render. Các đoạn dựng từ bản cũ không được dùng; anh bấm render lại.`};
+        }
         fs.renameSync(tmp, final);
+        man[part.file] = {size: fs.statSync(final).size, sha1: sha1Of(final), dur: info.dur, src: part.src, fp: part.fp, at: now()};
+        saveMan();
+        made.push(part.file);
       }
       doneLen += part.len;
     }
@@ -505,10 +545,36 @@ export function createStudio(deps) {
       fs.rmSync(outTmp, {force: true});
       return {...p, error: `Render ra file không đạt (dài ${done?.dur || 0}s, cần ${Math.round(plan.total)}s). Bản cũ được giữ nguyên.`};
     }
+    // Nguồn đổi trong lúc render (sau khi dựng đoạn) → thành phẩm không đáng tin: không thay bản cũ, bỏ đoạn của lượt này.
+    const changed = srcChanged();
+    if (changed.length) {
+      fs.rmSync(outTmp, {force: true});
+      for (const f of made) {
+        fs.rmSync(path.join(partDir, f), {force: true});
+        delete man[f];
+      }
+      saveMan();
+      return {...p, error: `File nguồn ${changed.map((x) => path.basename(x)).join(', ')} bị thay đổi trong lúc render. Bản cũ được giữ nguyên; anh bấm render lại.`};
+    }
+    // Job trễ: trong lúc render, dự án trên đĩa đã thành phiên bản khác (dấu Duyệt tổng khác) → KHÔNG đặt làm bản chính,
+    // KHÔNG ghi đè trạng thái mới bằng trạng thái cũ. File giữ lại trong lịch sử, ghi rõ là của phiên bản cũ.
+    const fresh = get(p.channelId, p.id);
+    const startHash = reviewHash(p, {logo: logoOf(ctx)});
+    if (fresh && reviewHash(fresh, {logo: logoOf(ctx)}) !== startHash) {
+      const old = path.join(outDir, `${p.id}-ban-cu-${startHash.slice(0, 8)}.mp4`);
+      fs.renameSync(outTmp, old);
+      return {
+        ...addLog(fresh, 'Phòng Dựng phim', `Render xong nhưng dự án đã đổi trong lúc render; bản này (${path.basename(old)}) chỉ lưu vào lịch sử, không phải bản chính.`),
+        renders: [...(fresh.renders || []), {at: now(), file: old, stale: true, hash: startHash}].slice(-20),
+        error: 'Dự án đã thay đổi trong lúc render. Bản vừa render thuộc phiên bản cũ nên không được dùng làm bản chính; anh duyệt lại và render lại.',
+      };
+    }
     fs.renameSync(outTmp, out);
     // Giữ 300 đoạn mới nhất, xóa đoạn cũ không còn dùng.
-    const keep = new Set([...plan.parts.map((x) => x.file), 'danh-sach.txt']);
+    const keep = new Set([...plan.parts.map((x) => x.file), 'danh-sach.txt', 'so-doan.json']);
     for (const f of fs.readdirSync(partDir)) if (!keep.has(f)) fs.rmSync(path.join(partDir, f), {force: true});
+    for (const f of Object.keys(man)) if (!keep.has(f)) delete man[f];
+    saveMan();
     const thumb = await renderThumb(ctx, p, outDir, bin, idx);
     const info = await probe({bin, file: out});
     return {
@@ -542,7 +608,7 @@ export function createStudio(deps) {
   function reviewIssues(ctx, p) {
     const idx = indexSegments(ctx.library);
     const checks = p.tl && p.script ? ED.reviewChecks(p.tl, {segIndex: idx, voice: p.voice, script: p.script, logo: logoOf(ctx), project: p}) : [];
-    const fromChecks = checks.filter((c) => !c.ok).map((c) => ({code: c.code || 'check', kind: c.kind || KIND.BLOCKER, label: c.label, detail: c.detail}));
+    const fromChecks = checks.filter((c) => !c.ok).map((c) => ({code: c.code || 'check', kind: c.kind || KIND.BLOCKER, label: c.label, detail: c.detail, ...(c.fix ? {fix: c.fix} : {})}));
     return [...fromChecks, ...renderIssues(ctx, p).filter((x) => x.code !== 'review-approval')];
   }
   // Timeline cũ chưa ghi thời lượng nguồn: gắn vào để mọi thao tác kẹp trong biên.
@@ -588,7 +654,32 @@ export function createStudio(deps) {
       if (r.ok) notify(channelId, r.project.id);
       return r;
     },
-    setLength: ({channelId, id, min, max}) => mutate(channelId, id, (p) => setLength(p, {min, max}, {now: now()})),
+    // Đổi độ dài = tạo brief bản mới (bản cũ giữ trong lịch sử). Duyệt cũ tự hết hiệu lực vì dấu nội dung có brief.
+    setLength: ({channelId, id, min, max, reason}) =>
+      mutate(channelId, id, (p) => {
+        const r = reviseBrief(p, {length: {min, max}}, {reason: String(reason || '').trim() || 'Anh đổi độ dài trong cài đặt dự án', now: now()});
+        return r.ok ? r.project : setLength(p, {min, max}, {now: now()});
+      }),
+    // Brief bản mới: độ dài, mục tiêu, định dạng, thành phần (giọng/sub/nhạc/logo). Bắt buộc có lý do.
+    briefRevise: ({channelId, id, length, goal, format, components, reason}) => {
+      let err = '';
+      const v = mutate(channelId, id, (p) => {
+        const r = reviseBrief(p, {length, goal, format, components}, {reason, now: now()});
+        if (!r.ok) err = r.error;
+        return r.ok ? r.project : null;
+      });
+      return v ? {...v, ok: true} : {ok: false, error: err || 'Dự án đang bận hoặc không thấy.'};
+    },
+    // Lệch thời lượng nhiều: mở lại đúng một chương để viết lại (chương khác giữ nguyên).
+    chapterReopen: ({channelId, id, chapter}) => {
+      let err = '';
+      const v = mutate(channelId, id, (p, ctx) => {
+        const r = reopenChapter(ctx, p, Number(chapter));
+        if (!r.ok) err = r.error;
+        return r.ok ? r.project : null;
+      });
+      return v ? {...v, ok: true} : {ok: false, error: err || 'Dự án đang bận hoặc không thấy.'};
+    },
 
     // Bước 2: chọn source (chỉ clip anh chọn).
     kho: ({channelId, id}) => {
@@ -693,13 +784,13 @@ export function createStudio(deps) {
       const r = approveScope(p, 'review', reviewIssues(ctx, p), {hash: reviewHash(p, {logo: logoOf(ctx)}), exceptions, now: t});
       if (!r.ok) {
         const bad = save({...p, error: r.error, needException: r.needException || []});
-        return {...viewOf(ctxFor(channelId, bad), bad), ok: false, error: r.error, needException: r.needException || [], blockers: r.blockers || []};
+        return {...viewOf(ctxFor(channelId, bad), bad), ok: false, error: r.error, needException: r.needException || [], blockers: r.blockers || [], fix: (r.blockers || []).find((b) => b.fix)?.fix || []};
       }
       const note = (r.project.exceptions || []).filter((x) => x.scope === 'review' && x.at === t).map((x) => ` Ngoại lệ "${x.label}": ${x.reason}.`).join('');
       const next = save({...addLogP(r.project, 'Duyệt tổng: sub, giọng, ý tưởng, kịch bản.' + note), reviewAt: t, step: Math.max(p.step, 12), error: '', needException: []});
       return {...viewOf(ctxFor(channelId, next), next), ok: true};
     },
-    gapAccept: ({channelId, id, reason}) => mutate(channelId, id, (p) => acceptGaps(p, reason, {now: now(), hashOf: coverageHash})),
+    gapAccept: ({channelId, id, reasons}) => mutate(channelId, id, (p) => acceptGaps(p, reasons, {now: now(), idOf: gapId})),
 
     // Bước 12: render (máy làm, hỏi lại trước khi chạy vì tốn thời gian).
     render: ({channelId, id, confirmed}) => {
