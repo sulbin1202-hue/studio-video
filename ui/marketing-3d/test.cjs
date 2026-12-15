@@ -24,7 +24,13 @@ function run(n,r){while(n--){
  assert(walkers.every(w=>Number.isFinite(w.x+w.z)));
  for(let i=0;i<8;i++)for(let j=i+1;j<8;j++)assert(Math.hypot(walkers[i].x-walkers[j].x,walkers[i].z-walkers[j].z)>.46);
 }}
+assert(!safeStep(0,seats[0][2],.53));assert(!safeStep(0,7,4.82));assert(!safeStep(1,walkers[0].x,walkers[0].z));
 run(1200,on);assert(walkers[0].stand===1&&walkers[4].stand===1&&moving===-1);
 run(1400,off);assert(walkers.every(w=>w.stand===0&&!w.path));
+for(let i=0;i<8;i+=2){
+ const team=off.map((r,k)=>({...r,state:k===i||k===i+1?'COLLABORATING':'IDLE'}));
+ run(1400,team);assert(walkers[i].stand===1&&walkers[i+1].stand===1&&moving===-1);
+ run(1400,off);assert(walkers.every(w=>w.stand===0&&!w.path));
+}
 run(120,on);run(500,off);assert(walkers.every(w=>!w.path));`,{assert});
 console.log('PASS state mapping, late events, cancellation, routing, separation and return');

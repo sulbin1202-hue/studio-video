@@ -63,16 +63,12 @@ function employee(x,bob){
   e(k*.106,.08,.275,.059,.05,.129,0x241f23);
  }
  joint=1;
- e(0,.62,-.22,.18,.16,.14,coat,3);
- stick([0,.6,-.2],[0,.98,-.175],.156,coat,.178);
- e(0,.98,-.175,.208,.08,.127,coat,3);
+ garment(x,person,coat);
  for(const side of [-1,1]){
   e(side*.173,.972,-.171,.073,.077,.078,coat,3);
-  e(side*.227,.78,.016,.053,.05,.057,coat,3);
-  e(side*.215,.79,.006,.054,.059,.054,coat,3);
   e(side*.16,.994,-.149,.073,.064,.075,coat,3);
  }
- for(const y of [.746,.81])e(0,y,.023,.008,.008,.004,gold,4);
+
  stick([0,1,-.18],[0,1.169,-.148],.048,skin,.041);
  const tailored=[1,4,5,7].includes(person);
  const fabric=tailored?(person===1?0x263349:0xede7da):coat;
@@ -87,14 +83,12 @@ function employee(x,bob){
   }else if(person===2||person===8)quad([x+k*.058,1.06,.01],[x+k*.008,1.036,.019],[x+k*.058,.969,.019],[x+k*.088,1.01,.013],person===2?0xb7cce0:0x303b54,3);
   joint=k<0?3:4;
   const hand=k*(bob&&k===1?.215:.105);
-  stick([k*.18,.984,-.166],[k*.235,.764,.011],.063,coat,.045);
-  stick([k*.235,.764,.011],[hand,.81,.297],.05,coat,.033);
-  e(hand,.798,.34,.037,.021,.054,skin);
-   for(let j=-2;j<=2;j++)stick([hand+j*.013,.795,.36],[hand+j*.014,.79,.426-Math.abs(j)*.012],.007,skin,.005);
+  const elbow=[k*.229,.779,-.009];
+  stick([k*.18,.986,-.166],elbow,.066,coat,.046);
+  e(...elbow,.047,.05,.048,coat,3);
+  stick(elbow,[hand,.815,.285],.047,coat,.034);
+  hands(x,k,hand,skin,bob&&k===1,coat);
  }
- joint=bob?4:3;
- if(bob)stick([.234,.782,.392],[.20,.928,.326],.006,ink);
- else e(-.109,.839,.297,.029,.009,.026,gold,4);
  joint=2;
  portraitMesh(x,bob,skin,hair);
 }
@@ -103,8 +97,8 @@ function desk(x,bob){
  joint=0;box(x,.724,.966,1.64,.018,.012,0xb69969,16);person=0;
  for(const a of [-.9,.9])for(const z of [.18,.88])box(x+a,.365,z,.052,.7,.052,ink,4);
  shade(x,.76,.565,1.28,.46);box(x,.725,.53,2.16,.066,.86,oak,1);shade(x,.024,.53,1.38,.87);
- box(x,.766,.354,.41,.016,.138,ink);
- for(let i=-6;i<=6;i++)for(let j=0;j<4;j++)box(x+i*.029,.778,.302+j*.032,.025,.008,.025,0x647080);
+ box(x,.766,.354,.404,.016,.163,ink);
+ for(let i=-6;i<=6;i++)for(let j=0;j<4;j++)box(x+i*.029,.778,.311+j*.035,.025,.008,.025,0x647080);
  for(const a of bob?[-.592,.592]:[-.5]){
   box(x+a,.773,.81,.24,.026,.14,ink);box(x+a,.91,.825,.044,.31,.041,ink);
   box(x+a,1.083,.819,.744,.429,.035,ink);panel(x+a,1.083,.799,.72,.403,4+Math.round((x+3.53)/2.35));

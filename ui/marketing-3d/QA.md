@@ -1,4 +1,7 @@
-# OFFICE-B1 · READY_FOR_ARCHITECT · 15/12/2026
+# OFFICE-203 · Kiểm tra bản thử trong app
+Bin cho phép merge lên main để tự trải nghiệm. Đã kiểm tra node test.cjs cho 4 cặp đi và về, hủy, khoảng cách với bàn, ghế và đồng nghiệp, trạng thái và sai project. Electron e2e/source-office.cjs kiểm trang app với mock IPC, SQLite tạm, chọn Gia Hân, giữ nháp khi đổi người, gửi đúng role 5, nạp lại sau giao việc, chuyển về bản nhẹ và 2D. Không dùng dữ liệu thật. Bảng benchmark dưới đây thuộc B.1 trước chỉnh trang phục, không phải phép đo bản phát hành.
+
+# Lịch sử · OFFICE-B1 · READY_FOR_ARCHITECT · 15/12/2026
 Codex → Claude và Technical Reviewer. Chỉ cho phép review module. Bin duyệt riêng trước khi tích hợp hoặc merge. Không đổi schema, engine, pipeline, dữ liệu dự án, không chạy API trả phí.
 
 - PASS node test.cjs. Ánh xạ trạng thái, ưu tiên job, hủy, sai dự án, gói trễ, đi họp 2 vai và quay về, khoảng cách tâm người >0,46 m trong kịch bản, ngắt đường đi. Chưa kiểm từng tam giác của vật cản.

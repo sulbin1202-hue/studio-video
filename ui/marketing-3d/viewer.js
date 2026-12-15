@@ -7,11 +7,11 @@ const $=s=>document.querySelector(s),views=[
  ...seats.flatMap(([name,,x,z],i)=>i===0||i===4?[]:[[name,[x,1.14,z-.08],0,.22,1.52,i+1]])];
 let selected=0,pose=[...views[0][1],...views[0].slice(2)],target=pose.slice(),night=0,nowNight=0,drag,screen=[],dirty=true;
 function choose(i){
- selected=i;selectedRole=views[i][5]||0;target=[...views[i][1],...views[i].slice(2,5)];
+ selected=i;selectedRole=views[i][5]||0;if(selectedRole)window.officeSelection?.(selectedRole);target=[...views[i][1],...views[i].slice(2,5)];
  if(i===4)$('#sheet').hidden=false;
  if(!$('#sheet').hidden)redrawBoard();
  document.querySelectorAll('nav button').forEach((el,k)=>el.classList.toggle('on',k===i));
- $('#card').innerHTML='<small>PHASE B.1　/　0'+(i+1)+'</small><h2>'+views[i][0]+'</h2>'+(selectedRole?seats[selectedRole-1][1]+' · '+stateNames[office.rows[selectedRole-1].state]:['8 vị trí · Bình minh và hoàng hôn','Đá sáng · Gỗ óc chó','','','Điều phối','Hai đảo làm việc','Phòng chiến lược','Đào tạo và nghiên cứu','Duyệt sản phẩm','Mặt bằng'][i]);
+ $('#card').innerHTML='<small>BIN STUDIO　/　0'+(i+1)+'</small><h2>'+views[i][0]+'</h2>'+(selectedRole?seats[selectedRole-1][1]+' · '+stateNames[office.rows[selectedRole-1].state]:['8 vị trí · Bình minh và hoàng hôn','Đá sáng · Gỗ óc chó','','','Điều phối','Hai đảo làm việc','Phòng chiến lược','Đào tạo và nghiên cứu','Duyệt sản phẩm','Mặt bằng'][i]);
 }
 views.slice(0,10).forEach(([name],i)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>choose(i);$('#views').append(b)});choose(0);
 $('#light').onclick=()=>{night=1-night;$('#light').textContent=night?'Ban ngày':'Buổi tối'};

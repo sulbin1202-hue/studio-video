@@ -15,4 +15,4 @@ Toàn bộ tài sản nằm trong ui/marketing-3d. Không sử dụng avatar, fo
 
 Bốn PNG được tạo mới bằng công cụ tạo ảnh trong phiên làm việc của chủ dự án. Không có giấy phép stock kèm theo. Không coi các ảnh là CC0 hoặc cam kết độc quyền. Chủ dự án cần xác nhận điều khoản áp dụng cho tài khoản tại thời điểm tạo, phạm vi phân phối và quyền thương mại trước khi phát hành. Không cấp lại giấy phép mã dự án trong module này. Font Segoe UI/Georgia dùng từ máy và có fallback, không phân phối file font. Không thêm thư viện bên thứ ba. Electron chỉ dùng trong kiểm tra, không đóng gói runtime vào ZIP.
 
-Khi đổi PNG: giữ đúng tỷ lệ lưới, trục mũi ở giữa, mắt khoảng 49% chiều cao và cằm 96%. Sửa models.js nếu hình khác tỷ lệ. Chạy lại node build.cjs. assets.js chỉ là bản mã hóa để mở file cục bộ, không chỉnh thủ công.
+Khi đổi PNG: giữ đúng tỷ lệ lưới, trục mũi ở giữa, mắt khoảng 49% chiều cao và cằm 96%. Sửa models.js nếu hình khác tỷ lệ. Chạy lại node build.cjs. textures.js nạp PNG gốc trong Electron. build.cjs nhúng PNG vào bản độc lập. tailor.js chứa thân áo, cổ tay và ngón tay.

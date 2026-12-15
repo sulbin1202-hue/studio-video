@@ -2,10 +2,24 @@
 const walkers=seats.map(([, ,x,z])=>({x,z:z-.14,stand:0,yaw:0,step:0,walk:0,at:0,path:null,session:null}));
 let moving=-1,navTime=0;
 const lane=new Float32Array(32),stride=new Float32Array(32);
+// X/Z rectangles. Chair exclusion is released only by its own occupant.
+const bounds=[
+ ...seats.flatMap(([,,x,z],i)=>[[x,z+.53,1.08,.43,-1],[x,z-.24,.265,.27,i]]),
+ [-6.95,3.4,1.88,2.06,-1],[6.95,1.5,1.80,1.58,-1],
+ [7.05,3.66,1.82,.25,-1],[7,4.82,1.37,.5,-1],[-6.8,-.43,1.5,.415,-1]
+];
+function safeStep(i,x,z){
+ const radius=.222;
+ if(Math.abs(x)>8.72||z< -4.1||z>6.4)return false;
+ for(const [cx,cz,dx,dz,owner] of bounds){
+  if(i!==owner&&Math.hypot(Math.max(0,Math.abs(x-cx)-dx),Math.max(0,Math.abs(z-cz)-dz))<radius)return false;
+ }
+ return !walkers.some((w,j)=>j!==i&&Math.hypot(x-w.x,z-w.z)<.51);
+}
 function pathTo(i,slot){
- const [,,x,z]=seats[i],a=x-.59,b=z+1.26;
+ const [,,x,z]=seats[i],a=x-.59;
  return [[x,z-.14],[a,z-.14],[a,z-.92],
-  [4.84,z-.92],[4.84,5.94],[-8.43+slot*.77,5.94]];
+  [4.855,z-.92],[4.855,5.94],[-8.43+slot*.77,5.94]];
 }
 function rotateTo(a,b,s){return a+Math.max(-s,Math.min(s,Math.atan2(Math.sin(b-a),Math.cos(b-a))))}
 function navigate(t,rows){
@@ -40,31 +54,37 @@ function navigate(t,rows){
      }else w.at=forward?n:Math.max(0,w.at-1);
     }else{
      w.yaw=rotateTo(w.yaw,Math.atan2(dx,dz),dt*5);
-     const speed=Math.min(d,dt*1.44);
-     w.x+=dx*speed/d;w.z+=dz*speed/d;w.step+=speed*6;w.walk=1;
+     const angle=Math.atan2(dx,dz);
+     const speed=Math.min(d,dt*1.32*Math.max(0,Math.cos(angle-w.yaw)));
+     if(speed<.0001)w.walk=0;
+     const nextX=w.x+dx*speed/d,nextZ=w.z+dz*speed/d;
+     if(safeStep(i,nextX,nextZ)){
+      w.x=nextX;w.z=nextZ;w.step+=speed*5.45;w.walk=Number(speed>.0001);
+     }
     }
    }
   }
-  lane.set([w.x,w.z,w.stand,w.yaw],i*4);stride.set([w.walk*Math.sin(w.step),w.walk*Math.abs(Math.cos(w.step)),0,0],i*4)
+  lane.set([w.x,w.z,w.stand,w.yaw],i*4);stride.set([w.walk*Math.sin(w.step),w.walk*Math.cos(w.step),0,0],i*4)
  });
 }
 const travelShader=`
 uniform vec4 route[8],stride[8];
 vec3 moveRig(vec3 P,int id,int bone){
- vec4 R=route[id];float s=R.z;
+ vec4 R=route[id];float s=smoothstep(0.,1.,R.z);
  if(bone==0)return P;
  float side=sign(pos.x-normAnchor.x),stepPhase=stride[id].x*side;
+ float lift=max(0.,stride[id].y*side);
  vec3 q=P-vec3(normAnchor.x,0.,normAnchor.y);
  if(bone==5||bone==6){
   float u=bone==5?clamp((.57-pos.y)*2.+q.z*2.3,0.,1.):1.;
   float leg=bone==5?.94-.44*u:pos.y;
-  q.z=mix(q.z,stepPhase*(1.-leg)*.295+.012+max(0.,q.z-.365),s);
-  q.y=mix(q.y,leg+max(stepPhase,0.)*.073,s);
+  q.z=mix(q.z,stepPhase*(1.-leg)*.245+.012+max(0.,q.z-.365),s);
+  q.y=mix(q.y,max(.023,leg+lift*.071),s);
  }else{
-  q.y+=s*(.37+.012*stride[id].y);
+  q.y+=s*(.37+.012*abs(stride[id].y));
   if(bone==3||bone==4){
    float a=clamp((q.z+.03)*2.,0.,1.);
-   q.z=mix(q.z,q.z*(1.-a)-stepPhase*a*.16,s);q.y-=.265*s*a;
+   q.z=mix(q.z,q.z*(1.-a)-stepPhase*a*.16,s);q.y-=.265*s*a;q.x+=sign(q.x)*.092*s*a;
   }
  }
  q.xz=mat2(cos(R.w),-sin(R.w),sin(R.w),cos(R.w))*q.xz+R.xy;

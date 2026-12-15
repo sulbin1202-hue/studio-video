@@ -28,3 +28,5 @@
 .bs2 .crew-list small{display:block;color:#c2d6df}
 .bs2 .crew-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px;color:#96f0da}
 @media(max-width:920px){.bs2 .crew-list{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+.bs2 #ws-studio{display:block;width:100%;height:clamp(420px,65vh,800px);border:0;border-radius:9px;background:#171f29}

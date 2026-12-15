@@ -35,16 +35,25 @@ vec3 posePoint(vec3 P){
  vec4 A=action[personID-1];float s=clockSec+rig.x*1.74;
  float breath=.003*sin(s*2.1)*animate;
  int joint=int(rig.y);
+ if(joint>=7){
+  float digit=mod(float(joint-7),4.);
+  float tap=smoothstep(.36,.42,P.z-normAnchor.y-.14);
+  P.y+=animate*tap*A.x*.011*(.5+.5*sin(s*18.+digit*2.1+float(personID)));
+  joint=joint<11?3:4;
+ }
  if(joint==1)P.y+=breath*smoothstep(.68,1.,P.y);
  if(joint==2){
-  float yaw=animate*(.04*sin(s*.79)+A.z*.24*sin(s*1.4));
+  float yaw=animate*(.043*sin(s*.79)+A.z*.19*sin(s*1.4));
+  float pitch=animate*(.048*A.x+.043*A.y+.026*A.z*(1.+cos(2.1*s)));
+  vec2 neck=vec2(1.103,normAnchor.y);
+  P.yz=neck+mat2(cos(pitch),sin(pitch),-sin(pitch),cos(pitch))*(P.yz-neck);
   vec2 pivot=vec2(normAnchor.x,normAnchor.y);
   P.xz=pivot+mat2(cos(yaw),sin(yaw),-sin(yaw),cos(yaw))*(P.xz-pivot);
   P.y+=breath;
  }
  if(joint==3||joint==4){
   float w=smoothstep(.02,.32,P.z-normAnchor.y-.14);
-  P.y+=animate*w*A.x*.009*(.5+.5*sin(s*19.+float(joint)*3.));
+  P.y+=animate*w*A.x*.004*(.5+.5*sin(s*12.+float(joint)*3.));
   if(joint==4){P.x+=animate*w*A.y*.024*sin(5.*s);P.z+=animate*w*A.y*.021*cos(4.*s);}
  }
  return moveRig(P,personID-1,joint);
