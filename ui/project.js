@@ -65,6 +65,38 @@
     return out;
   }
 
+  // Lệch thời lượng nhiều (lỗi chặn length-major): không duyệt bằng lý do được. Anh chọn MỘT đường sửa:
+  // viết lại đúng chương thiếu/thừa, thêm source (bước 2), hoặc tạo brief mới (đổi độ dài/mục tiêu, có lý do).
+  async function fixFlow(fix) {
+    const html = `<p>${esc('Video lệch nhiều so với brief nên không duyệt bằng lý do được. Anh chọn một cách sửa (app không tự độn cho đủ):')}</p>${fix
+      .map((f, k) => `<p><label><input type="radio" name="fixPick" value="${k}" ${k ? '' : 'checked'}> ${esc(f.label)}</label></p>`)
+      .join('')}${fix.some((f) => f.action === 'revise-brief') ? `<p class="muted small">Nếu tạo brief mới: độ dài mới (phút) và lý do</p><input id="fixMin" type="number" step="0.5" value="${fix.find((f) => f.action === 'revise-brief').suggest?.min ?? ''}"> – <input id="fixMax" type="number" step="0.5" value="${fix.find((f) => f.action === 'revise-brief').suggest?.max ?? ''}"><textarea id="fixWhy" rows="2" placeholder="Lý do đổi brief"></textarea>` : ''}`;
+    if (!(await E().confirmBox({title: 'Sửa độ dài video', html, ok: 'Làm theo cách này'}))) return;
+    const k = Number(document.querySelector('#confirm .cf-body input[name=fixPick]:checked')?.value || 0);
+    const f = fix[k];
+    if (f.action === 'add-source') {
+      cur.sel = 2;
+      return render();
+    }
+    if (f.action === 'rewrite-chapter') {
+      if (!f.chapters?.length) return alert('Không chỉ ra được chương nào; anh sửa kịch bản tay hoặc viết lại toàn bộ.');
+      for (const c of f.chapters) {
+        const r = await window.bs.chapterReopen(...C(), c);
+        if (!r?.ok) return alert(r?.error || 'Không mở lại được chương.');
+      }
+      alert(`Đã mở lại chương ${f.chapters.map((c) => c + 1).join(', ')}. Anh bấm Viết kịch bản (có ước tính trước), chỉ các chương này được viết lại.`);
+      return P.reload();
+    }
+    const why = document.querySelector('#confirm .cf-body #fixWhy')?.value.trim();
+    const min = Number(document.querySelector('#confirm .cf-body #fixMin')?.value);
+    const max = Number(document.querySelector('#confirm .cf-body #fixMax')?.value);
+    if (!why) return alert('Anh ghi lý do đổi brief.');
+    const r = await window.bs.briefRevise(...C(), {length: {min, max}, reason: why});
+    if (!r?.ok) return alert(r?.error || 'Không tạo được brief mới.');
+    alert('Đã tạo brief bản mới. Duyệt cũ hết hiệu lực, anh duyệt lại theo brief mới.');
+    return P.reload();
+  }
+
   // Bước nào anh mở được: đã tới, và các bước sau kịch bản cần kịch bản đã duyệt.
   function reachable(p, n) {
     if (n > p.step) return false;
@@ -645,6 +677,7 @@
       // Không còn nút "Vẫn duyệt" chung: lỗi chặn phải sửa; ngoại lệ sáng tạo cần anh ghi lý do; cảnh báo chỉ nhắc.
       $('#revOk')?.addEventListener('click', async () => {
         let r = await window.bs.reviewApprove(...C(), {});
+        if (r && !r.ok && r.fix?.length) return fixFlow(r.fix);
         if (r && !r.ok && r.needException?.length && !r.blockers?.length) {
           const why = await reasonBox('Duyệt tổng có ngoại lệ', r.needException);
           if (!why) return P.reload();
@@ -799,6 +832,7 @@
     }));
     $('#approveBtn')?.addEventListener('click', async () => {
       let r = await window.bs.projectApprove(...C(), {});
+      if (!r.ok && r.fix?.length) return fixFlow(r.fix);
       if (!r.ok && r.needException?.length) {
         const why = await reasonBox('Kịch bản có ngoại lệ', r.needException);
         if (!why) return;
