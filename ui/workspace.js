@@ -9,10 +9,26 @@
  window.BSWorkspace=async(v,P)=>{
  let p=v.project,scene,receiving=false;
  const c=p.channelId,id=p.id,names=window.BSCrew.names;
+ let modern=true,sequence=0;
  const drafts=new Map();
+ function syncStudio(online=true){
+  if(!scene?.receive)return;
+  const projectId=JSON.stringify([c,id]);
+  scene.receive({projectId,sequence:++sequence,online:online&&!info.legacy,title:p.title,rev:p.rev,
+   objective:p.settings?.creative?.goal,audience:p.settings?.creative?.audience,
+   jobs:info.jobs||[],tasks:(info.tasks||[]).map(t=>({...t,output:p.employeeResults?.[t.id]?.proposal})),
+   events:info.events||[]});
+ }
+ function changeRecipient(n){
+  if(!Number.isInteger(n)||n<1||n>8||!dlg.open||tab!==0||locked)return;
+  remember();role=n;
+  if(el('recipient'))el('recipient').innerHTML=recipient();
+  if(el('talk'))el('talk').textContent=describe();
+ }
  function remember(){if(el('text'))drafts.set(role,val('text'))}
  function room(){
-  return `<canvas id="ws-room" width="1080" height="500" aria-label="Văn phòng 3D. Chọn nhân viên bằng các nút bên dưới."></canvas>
+  if(modern)return `<div class="ws-row">${b('compact','Dùng bản nhẹ')} <span id="ws-talk">Đang mở phòng…</span></div><iframe title="Văn phòng Marketing" id="ws-studio"></iframe>`;
+  return `${b('compact','Mở phòng Marketing')}<canvas id="ws-room" width="1080" height="500" aria-label="Văn phòng 3D. Chọn nhân viên bằng các nút bên dưới."></canvas>
   <div class="crew-list">${names.map((n,i)=>`<button data-op="role" data-id="${i+1}" class="${i+1===role?'chosen':''}">${n}<small>${esc(info.roles[i])}</small></button>`).join('')}</div>
   <div class="crew-actions">${b('hello','Vẫy tay')} ${b('motion','Dừng hoạt cảnh')} <span id="ws-talk" aria-live="polite"></span></div>
   <small>Chuyển hồ sơ và trò chuyện là hoạt cảnh minh họa. Chỉ nút đưa vào hàng đợi mới tạo việc.</small>`;
@@ -23,6 +39,23 @@
   return names[role-1]+' · '+info.roles[role-1]+' · '+(info.legacy?'Xem trước':job?job.type+' · '+job.status:count?count+' việc chờ duyệt':'Đang nghỉ');
  }
  function mount(){
+  const frame=el('studio');
+  if(frame){
+   frame.onload=async()=>{
+    try{
+     const child =frame.contentWindow;
+     if(!child.readyScene)throw Error('WebGL2');
+     await child.readyScene;
+     if(frame!==el('studio')||!dlg.open)return;
+     const port=child.BinOffice.connect(JSON.stringify([c,id]),null);
+     scene={stop:()=>port.close(),receive:port.receive};
+     child.officeSelection=changeRecipient;
+     syncStudio();el('talk').textContent=describe();
+     if(role!==1)child.focusPerson(role);
+    }catch{if(frame===el('studio'))el('talk').textContent='Không tải được WebGL2. Chọn Dùng bản nhẹ.'}
+   };
+   frame.src='marketing-3d/index.html';return;
+  }
   if(!el('room'))return;
   scene=window.BSCrew.mount(el('room'),info,role,n=>dlg.querySelector('.crew-list [data-id="'+n+'"]').click());
   el('talk').textContent=describe();
@@ -54,7 +87,8 @@
  }
  const office=()=>`<div class="ws-row"><b>Bảng việc · ${esc(p.title)}</b> ${b('toggle',view3?'Xem 2D':'Xem 3D')}</div>
  ${view3?room():'<div class="floor" id="ws-floor">'+desks()+'</div>'}
- <h3>Giao việc · ${names[role-1]} · ${esc(info.roles[role-1])}</h3>
+ <div id="ws-recipient">${recipient()}</div>`;
+ const recipient=()=>`<h3>Giao việc · ${names[role-1]} · ${esc(info.roles[role-1])}</h3>
  ${field('text','Yêu cầu cụ thể',drafts.get(role))} ${b('assign','Đưa vào hàng đợi')}${b('broll','Lập đề bài B-roll')}
  ${field('origin','Nguồn / công cụ tạo video AI')}${b('brollFile','Nhập B-roll có nhãn AI')}
  <p>Việc chờ chỉ chạy khi ông duyệt ước tính. Lượt giao cho Claude gồm brief, lời, bản mô tả cảnh và tối đa 5 ghi chú của vai. Không gửi video ở bước giao việc.</p>
@@ -111,7 +145,7 @@
    if(!next?.project||next.project.rev!==fresh.rev)throw Error('Dự án đang thay đổi. Thử lại sau.');
    v=next;p=v.project;
  }
- scene?.stop();info=fresh;
+ scene?.stop();scene=null;info=fresh;
  if(info.legacy){
    const x=info.legacy;
    dlg.innerHTML=`<header><b>Văn phòng 3D · Xem trước</b>${b('close','Đóng')}</header><article>${room()}<h3>Tạo bản sao 2.0 để giao việc</h3>Đọc thử · ${x.sources} nguồn, ${x.heads} cảnh. Tệp thiếu · ${esc(x.missing.join(', ')||'không có')}. Bản sao mới dùng chung đường dẫn nguồn và giọng, giữ bản gốc. Cần duyệt lại và render mới. ${x.missing.length?'Cần nối lại nguồn trước.':b('clone','Tạo bản sao 2.0')}</article>`;mount();return;
@@ -129,6 +163,7 @@
  if(op==='close')return dlg.close();
  locked=true;button.disabled=true;
  try{
+ if(op==='compact'){remember();modern=!modern;await draw();return}
  if(op==='hello'){el('talk').textContent=names[role-1]+': '+scene.greet();return}
  if(op==='motion'){button.textContent=scene.pause()?'Chạy hoạt cảnh':'Dừng hoạt cảnh';return}
  remember();
@@ -209,10 +244,10 @@
     try{remember();await draw()}finally{locked=false}
     return;
   }
-  Object.assign(info,r);
+  Object.assign(info,r);syncStudio();
   if(el('floor'))el('floor').innerHTML=desks();
   if(el('talk')&&!el('talk').textContent.includes(': '))el('talk').textContent=describe();
- }catch{if(el('talk'))el('talk').textContent='Chưa đồng bộ được trạng thái dự án.'}
+ }catch{syncStudio(false);if(el('talk'))el('talk').textContent='Chưa đồng bộ được trạng thái dự án.'}
  finally{receiving=false}
  },2000);
  };

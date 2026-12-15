@@ -3,7 +3,7 @@ const {app,BrowserWindow}=require('electron');
 const fs=require('node:fs'),path=require('node:path');
 const dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'bin-ui-'));
 app.setPath('userData',dir);
-app.disableHardwareAcceleration();
+// Use hardware WebGL2 when available.
 fs.cpSync(path.join(__dirname,'../ui'),path.join(dir,'ui'),{recursive:true});
 const file=path.join(dir,'ui/app.js');
 fs.writeFileSync(file,fs.readFileSync(file,'utf8').split('refresh().then(() =>')[0]+
@@ -15,7 +15,7 @@ window.onunhandledrejection=e=>errors.push(String(e.reason));
 window.alert=m=>errors.push(m);
 window.saved=[];
 const fixture={project:{id:'p',channelId:'ch',title:'QA',employeeResults:{demo:{proposal:'Draft'}},step:2,log:[],nguon:{clips:[]},rev:'a'},
-steps:[{n:1},{n:2}],length:{},budget:{},nguon:{clips:[],khoTotal:2}};
+steps:[{n:1},{n:2}],length:{min:10,max:15},budget:{},nguon:{clips:[],khoTotal:2}};
 const files={files:[{name:'a.mp4',file:'a.mp4',size:10}]};
 window.bs={onProjectChanged(){},onChatEvent(){},projects:async()=>[fixture.project],project:async()=>fixture,
 nguonPickFolder:async()=>({...files,dir:'fake'}),nguonPickFiles:async()=>files,
@@ -34,7 +34,24 @@ async function check(){
    q(s).click();await new Promise(r=>setTimeout(r,25));
  };
  await click('[data-tool=office]');await click('#toolProjects button');
- const desks=()=>{if(document.querySelectorAll('dialog[open] .crew-list button').length!==8)throw Error('office '+errors)};
+ for(let n=0;n<120&&!q('#ws-studio')?.contentWindow?.officeSelection;n++)await new Promise(r=>setTimeout(r,100));
+ const frame=q('#ws-studio')?.contentWindow;
+ if(!frame?.officeSelection)throw Error('Missing embedded office '+q('#ws-talk')?.textContent+' '+errors);
+ frame.document.querySelectorAll('nav button')[3].click();
+ if(!q('#ws-recipient h3').textContent.includes('Gia Hân'))throw Error('recipient');
+ q('#ws-text').value='test-Gia-Han';
+ frame.document.querySelectorAll('nav button')[2].click();
+ if(q('#ws-text').value)throw Error('draft leak');
+ frame.document.querySelectorAll('nav button')[3].click();
+ if(q('#ws-text').value!=='test-Gia-Han')throw Error('lost draft');
+ await click('[data-op=assign]');
+ if(window.assigned?.[0]!==5||window.assigned[1]!=='test-Gia-Han')throw Error('wrong role');
+ window.assigned=null;
+ for(let n=0;n<120&&!q('#ws-studio')?.contentWindow?.officeSelection;n++)await new Promise(r=>setTimeout(r,100));
+ if(!q('#ws-studio')?.contentWindow?.officeSelection)throw Error('office remount');
+ console.log('PASS modern office, recipient, drafts, assignment and remount');
+ await click('[data-op=compact]');
+ const desks=()=>{if(document.querySelectorAll('dialog[open] .crew-list button').length!==8)throw Error('office '+errors+' '+[...document.querySelectorAll('dialog')].map(d=>d.open+':'+d.innerText.slice(0,140)))};
  desks();
  const room=q('#ws-room'),rect=room.getBoundingClientRect();
  window.snapshot=room.toDataURL();
@@ -57,7 +74,7 @@ async function check(){
  if(!q('#ws-talk')?.textContent.includes('RUNNING'))throw Error('job refresh '+errors);
  const start=q('#ws-room').toDataURL();
  window.jobSnapshot=start;
- await new Promise(r=>setTimeout(r,400));
+ await new Promise(r=>setTimeout(r,1200));
  if(start===q('#ws-room').toDataURL())throw Error('animation');
  window.active=[];fixture.project.rev='c';
  await new Promise(r=>setTimeout(r,2200));
@@ -69,7 +86,7 @@ async function check(){
  q('#modalSearch').value='two';q('#modalSearch').dispatchEvent(new Event('input'));
  await click('[data-k=two]');await click('#kOk');
  if(saved.join()!=='a.mp4,a.mp4,one,two')throw Error('selection '+saved);
- window.old=true;await click('#openStudio');desks();
+ window.old=true;await click('#openStudio');await click('dialog[open] [data-op=compact]');desks();
  if(errors.length)throw Error(errors.join());
  return 'PASS office, folder, files, filtered library, legacy preview';
 }
@@ -90,7 +107,8 @@ app.whenReady().then(async()=>{
  const after=await operate({data:dir,studio},{op:'info',channelId,id,rev});
  if(!after.tasks.some(t=>t.role===3&&t.text==='Test draft'&&t.status==='PENDING'))throw Error('real queue');
  console.log('PASS SQLite office and folder scan');
- const w=new BrowserWindow({show:false,webPreferences:{backgroundThrottling:false}});
+ const w=new BrowserWindow({show:false,width:1440,height:900,webPreferences:{backgroundThrottling:false,offscreen:true}});
+ w.webContents.on('console-message',e=>console.log(e.message?.slice(0,220)));
  await w.loadFile(html);
  console.log(await w.webContents.executeJavaScript('('+check.toString()+')()'));
  if(process.argv.includes('--snapshot')){

@@ -1,0 +1,75 @@
+{
+  "baselineMB": 989.71875,
+  "device": [
+    "AMD Radeon(TM) Graphics",
+    "Microsoft Basic Render Driver"
+  ],
+  "webgl": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "tests": [
+    {
+      "resolution": [
+        960,
+        550
+      ],
+      "frames": 160,
+      "fps": 20.04,
+      "p95": 50.100000000000364,
+      "error": 0,
+      "started": "17:51:54 GMT+0700 (Indochina Time)",
+      "cpu": 2.282649400538278,
+      "peakMB": 1045.8828125
+    },
+    {
+      "resolution": [
+        1280,
+        733
+      ],
+      "frames": 192,
+      "fps": 24.05,
+      "p95": 50.099999999998545,
+      "error": 0,
+      "started": "17:52:02 GMT+0700 (Indochina Time)",
+      "cpu": 1.8589531075921322,
+      "peakMB": 1082.03125
+    },
+    {
+      "resolution": [
+        1600,
+        916
+      ],
+      "frames": 240,
+      "fps": 30.06,
+      "p95": 33.400000000001455,
+      "error": 0,
+      "started": "17:52:10 GMT+0700 (Indochina Time)",
+      "cpu": 2.114125110957841,
+      "peakMB": 1230.6015625
+    },
+    {
+      "resolution": [
+        1920,
+        1100
+      ],
+      "frames": 479,
+      "fps": 59.75,
+      "p95": 16.80000000000291,
+      "error": 0,
+      "started": "17:52:18 GMT+0700 (Indochina Time)",
+      "cpu": 6.987108403839239,
+      "peakMB": 1391.74609375
+    },
+    {
+      "resolution": [
+        960,
+        550
+      ],
+      "frames": 160,
+      "fps": 20,
+      "p95": 50.10000000000582,
+      "error": 0,
+      "started": "17:52:26 GMT+0700 (Indochina Time)",
+      "cpu": 1.8946133480251066,
+      "peakMB": 1622.48046875
+    }
+  ]
+}
