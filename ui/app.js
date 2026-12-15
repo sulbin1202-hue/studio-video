@@ -65,6 +65,12 @@ document.querySelectorAll('.nav').forEach(b => b.addEventListener('click', async
     const ch = S && activeChannel();
     const box = $('#toolProjects');
     box.innerHTML = '<h2>' + esc(b.textContent) + ' · Chọn dự án</h2>';
+    // Văn phòng 3D mở được cả khi chưa có kênh/dự án: phòng rảnh (ngoại tuyến, không có việc thật) hoặc demo mô phỏng.
+    if (tool === 'office') {
+      box.insertAdjacentHTML('beforeend', '<div class="row"><button class="primary" id="officeIdle">Mở phòng làm việc (chế độ rảnh)</button><button class="ghost" id="officeDemo">▶ Chạy demo</button></div><p class="muted small">Chế độ rảnh và demo chỉ để xem văn phòng, nhân viên không làm việc thật và không tốn AI hay credit. Muốn giao việc thật thì chọn một dự án bên dưới.</p>');
+      $('#officeIdle').onclick = () => openOffice(false);
+      $('#officeDemo').onclick = () => openOffice(true);
+    }
     const list = ch ? await window.bs.projects(ch.id) : [];
     if (!b.classList.contains('on') || !$('#view-tools').classList.contains('on')) return;
     if (!list.length) box.insertAdjacentHTML('beforeend','<p>Vào Trang chủ tạo dự án trước.</p>');
@@ -80,6 +86,16 @@ document.querySelectorAll('.nav').forEach(b => b.addEventListener('click', async
     }
   } catch (err) { alert(err.message); }
 }));
+// Phòng 3D không gắn dự án: chỉ hiển thị, nhãn rõ là ngoại tuyến/demo (không giả tiến độ thật).
+function openOffice(demo) {
+  const modal = document.createElement('dialog');
+  modal.className = 'bs2 bs-tour';
+  modal.innerHTML = `<header><b>${demo ? 'DEMO · MÔ PHỎNG, KHÔNG PHẢI VIỆC THẬT' : 'PHÒNG LÀM VIỆC · CHẾ ĐỘ RẢNH (chưa mở dự án)'}</b><button type="button">Đóng ×</button></header><iframe title="${demo ? 'Demo văn phòng' : 'Văn phòng chế độ rảnh'}" src="marketing-3d/index.html${demo ? '#demo' : ''}"></iframe>`;
+  document.body.append(modal);
+  modal.querySelector('button').onclick = () => modal.close();
+  modal.onclose = () => modal.remove();
+  modal.showModal();
+}
 $('#toggleChat').addEventListener('click', () => $('#app').classList.toggle('nochat'));
 $$('[data-action]').forEach((b) => b.addEventListener('click', () => window.bs.action(b.dataset.action)));
 $('#chanSel').addEventListener('change', async (e) => {
