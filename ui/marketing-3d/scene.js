@@ -10,7 +10,7 @@ const seats=[
  ['Long','Xuất bản',3.3,2.55,7,0x202e42,'Lịch kênh và quyền sử dụng']
 ];
 const levels=[['Low',960,20],['Medium',1280,24],['High',1600,30],['Cinematic',1920,60]];
-const preferences='bin.office3d.preferences.v1';
+const preferences='bin.office3d.preferences.v1',motionKey='bin.office3d.motion.v1';
 // H7-ANIM-01 · Places characters can use. yaw 0 faces +Z. h = seat top in metres.
 // Seat targets sit inside furniture: agents walk to `near` on the grid, then step in.
 const deskSeat=i=>{const [,,x,z]=seats[i];return {id:'desk'+i,x,z:z-.17,yaw:0,h:.45,near:[x-.5,z-.2],step:[x-.27,z-.17]}};

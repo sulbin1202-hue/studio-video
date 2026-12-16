@@ -25,7 +25,9 @@ const quality=$('#quality');
  function applyQuality(){resize();due=0;try{localStorage.setItem(preferences,quality.value)}catch{}}
  try{quality.value=localStorage.getItem(preferences)||'Medium'}catch{quality.value='Medium'}
  if(quality.selectedIndex<0)quality.value='Medium';
- motion=!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ // H7: the office is a live view, so movement is ON by default. Windows "Animation effects: off"
+ // (prefers-reduced-motion) used to freeze all 8 employees silently. Only bin's own toggle turns it off.
+ try{motion=localStorage.getItem(motionKey)!=='off'}catch{motion=true}
 window.onresize=resize;quality.onchange=applyQuality;resize();
  $('#defaults').onclick=()=>{quality.value='Medium';applyQuality()};
  $('#directory').onclick=()=>{$('#sheet').hidden=false;redrawBoard()};

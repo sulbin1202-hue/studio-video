@@ -11,6 +11,11 @@ Nhánh `claude/project-thread-vn9qev`, base main 646d7ff (2.0.6), tiếp từ `c
 - **Cảnh**: phòng họp 8 ghế + cửa, nới lối đi giữa đảo bàn, ghế bàn làm việc, cây nước, ghế thư viện.
 - **Hiệu năng**: giữ cơ chế dừng của Codex (2D, cửa sổ ẩn, đang render, `suspendOffice`); thêm dừng vòng vẽ khi máy không có WebGL2 (trước đó lặp lỗi mỗi khung hình).
 
+## Lỗi anh Bin báo 15/12: "không thấy nhân viên di chuyển"
+- Tái hiện: Electron với `prefers-reduced-motion: reduce` (Windows tắt Animation effects) → `motion=false`, 0/8 người di chuyển sau 25 s, đồng hồ "Tĩnh · Dừng vẽ".
+- Nguyên nhân: `viewer.js` (từ bản Codex) lấy cử động mặc định theo cài đặt Windows.
+- Sửa: cử động mặc định BẬT, chỉ nút "Dừng cử động" của anh tắt và được nhớ (`bin.office3d.motion.v1`). Regression: `e2e/office-life.mjs` chạy ở chế độ reduce, phải có ≥2 người di chuyển.
+
 ## Test đã chạy (trên máy cloud, Linux)
 | Test | Kết quả |
 |---|---|

@@ -18,6 +18,8 @@ const win = await app.firstWindow();
 const errors = [];
 win.on('pageerror', e => errors.push(e.message));
 await win.setViewportSize({width: 1440, height: 900});
+// Máy anh Bin tắt hiệu ứng Windows (prefers-reduced-motion) từng làm cả 8 người đứng yên: test luôn chạy ở chế độ đó.
+await win.emulateMedia({reducedMotion: 'reduce'});
 await win.waitForLoadState('domcontentloaded');
 await win.waitForTimeout(1500);
 await win.click('.nav[data-tool="office"]');
@@ -30,6 +32,11 @@ const state = () => frame.evaluate(() => ({n: walkers.length, moving: walkers.ma
 const s1 = await state();
 ok(s1.n === 8, `8 nhân viên (${s1.n})`);
 ok(!s1.hidden && /MÔ PHỎNG/.test(s1.chip), `nhãn mô phỏng: ${s1.chip}`);
+const p0 = await frame.evaluate(() => walkers.map(w => [w.x, w.z]));
+await win.waitForTimeout(25000);
+const p1 = await frame.evaluate(() => walkers.map(w => [w.x, w.z]));
+const moved = p0.filter((q, i) => Math.hypot(q[0] - p1[i][0], q[1] - p1[i][1]) > .05).length;
+ok(moved >= 2, `Windows tắt hiệu ứng vẫn có người đi lại (${moved}/8 đã di chuyển sau 25 s)`);
 await win.screenshot({path: path.join(shots, '1-ranh.png')});
 await frame.click('text=Bảng việc');
 await frame.click('text=Gọi họp (demo)');

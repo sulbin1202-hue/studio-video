@@ -55,7 +55,7 @@ function redrawBoard(){
   const meet=block(panel,'button',demoMeetingActive()?'Kết thúc họp (demo)':'Gọi họp (demo)',()=>{const r=toggleDemoMeeting();dirty=true;redrawBoard();if(r==='few')block($('#sheet'),'p','Cần ít nhất 2 nhân viên đang rảnh để họp demo.');if(r==='busy')block($('#sheet'),'p','Đang có cuộc họp khác, chờ kết thúc.')});
   meet.disabled=!!tourMode;
  block(panel,'small','DEMO / mô phỏng · hoạt cảnh không tạo công việc hoặc chi phí');
- block(panel,'button',motion?'Dừng cử động':'Bật cử động',()=>{motion=!motion;dirty=true;redrawBoard()});
+ block(panel,'button',motion?'Dừng cử động':'Bật cử động',()=>{motion=!motion;try{localStorage.setItem(motionKey,motion?'on':'off')}catch{};dirty=true;redrawBoard()});
 }
 function focusPerson(id){choose(views.findIndex(v=>v[5]===id));$('#sheet').hidden=false;redrawBoard()}
 function request(op,task){
