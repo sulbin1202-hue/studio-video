@@ -3,7 +3,8 @@
 import path from 'node:path';
 import {probe, fingerprint, FrameReader} from './ffmpeg.mjs';
 
-export const ANALYSIS_VERSION = 'subin-footage@1.0.0';
+export const ANALYSIS_VERSION = 'subin-footage@1.1.0';
+const BINS = 24; // hồ sơ trọng số theo hàng/cột để chọn khung cận (interest band)
 const SAMPLE_FPS = 4;
 const LONG = 96; // cạnh dài ảnh phân tích
 
@@ -39,7 +40,18 @@ export function analyzeFrame(buf, w, h) {
       weight[i] += (gx + gy) / 1020;
     }
   const n = w * h;
-  return {luma: luma / n, sat: sat / n, vivid: vivid / n, weight};
+  const rows = new Array(BINS).fill(0);
+  const cols = new Array(BINS).fill(0);
+  let tot = 0;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const v = weight[y * w + x];
+      rows[Math.min(BINS - 1, Math.floor((y / h) * BINS))] += v;
+      cols[Math.min(BINS - 1, Math.floor((x / w) * BINS))] += v;
+      tot += v;
+    }
+  const norm = (a) => a.map((v) => Math.round((v / (tot || 1)) * 1000) / 1000);
+  return {luma: luma / n, sat: sat / n, vivid: vivid / n, weight, rows: norm(rows), cols: norm(cols)};
 }
 
 // Khung chứa `mass` (mặc định 92%) trọng số, theo phân vị trên trục x và y. Trả chuẩn hóa 0..1.
@@ -86,7 +98,7 @@ export async function analyzeSource(file, {labels = null, labelSource = null} = 
       motion /= (buf.length / 3) * 255;
     }
     prev = buf;
-    samples.push({t: k / SAMPLE_FPS, luma: a.luma, sat: a.sat, vivid: a.vivid, motion, box: massBox(a.weight, aw, ah)});
+    samples.push({t: k / SAMPLE_FPS, luma: a.luma, sat: a.sat, vivid: a.vivid, motion, box: massBox(a.weight, aw, ah), rows: a.rows, cols: a.cols});
   }
   if (!samples.length) throw new Error(`Không giải mã được hình: ${file}`);
   const avg = (k) => samples.reduce((s, x) => s + x[k], 0) / samples.length;
@@ -114,7 +126,7 @@ export async function analyzeSource(file, {labels = null, labelSource = null} = 
     labels: final,
     labelSource: labels ? labelSource || 'owner' : 'machine',
     safeRegion: {x: round3(union.x0), y: round3(union.y0), w: round3(union.x1 - union.x0), h: round3(union.y1 - union.y0), source: 'machine', confidence: 0.6},
-    track: samples.map((s) => ({t: s.t, luma: round3(s.luma), motion: round3(s.motion), box: Object.fromEntries(Object.entries(s.box).map(([k, v]) => [k, round3(v)]))})),
+    track: samples.map((s) => ({t: s.t, luma: round3(s.luma), motion: round3(s.motion), box: Object.fromEntries(Object.entries(s.box).map(([k, v]) => [k, round3(v)])), rows: s.rows, cols: s.cols})),
     sceneCuts: scenes,
     hdr: info.video.transfer !== 'sdr',
   };
@@ -134,4 +146,27 @@ export function eligibility(assets, brief) {
     else eligible.push(a);
   }
   return {eligible, rejected};
+}
+
+// Vị trí tâm (0..1, theo trục `axis` = 'y' | 'x') của dải dài `span` chứa nhiều "điểm nhìn" nhất (trọng số màu/biên)
+// trong khoảng thời gian nguồn [t0, t1]. Dùng cho khung cận chi tiết thay vì đặt ngẫu nhiên.
+export function interestCenter(asset, t0, t1, span, axis = 'y') {
+  const key = axis === 'y' ? 'rows' : 'cols';
+  const rows = asset.track.filter((s) => s.t >= t0 - 0.25 && s.t <= t1 + 0.25 && s[key]);
+  if (!rows.length || span >= 1) return null;
+  const prof = new Array(rows[0][key].length).fill(0);
+  for (const r of rows) r[key].forEach((v, i) => (prof[i] += v));
+  const n = prof.length;
+  const L = span * n;
+  let best = -1;
+  let bestC = 0.5;
+  for (let c = L / 2; c <= n - L / 2 + 1e-9; c += 0.25) {
+    let sum = 0;
+    for (let i = 0; i < n; i++) {
+      const ov = Math.max(0, Math.min(i + 1, c + L / 2) - Math.max(i, c - L / 2));
+      sum += prof[i] * ov;
+    }
+    if (sum > best) [best, bestC] = [sum, c / n];
+  }
+  return {center: bestC, share: Math.round((best / rows.length) * 1000) / 1000};
 }

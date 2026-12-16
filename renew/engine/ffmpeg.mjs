@@ -25,6 +25,7 @@ export function run(args, {cwd, timeoutMs = 2 * 3600e3, onProgress, stdio} = {})
   let err = '';
   const done = new Promise((resolve) => {
     const timer = setTimeout(() => child.kill('SIGKILL'), timeoutMs);
+    timer.unref(); // bộ hẹn giờ an toàn không được giữ tiến trình sống
     child.stderr?.on('data', (d) => (err = (err + d).slice(-40000)));
     if (onProgress)
       child.stdout?.on('data', (d) => {
@@ -146,7 +147,11 @@ export class FrameReader {
       this.flush();
     });
   }
+  // Đóng sớm: phải hủy stdout (đang pause vì backpressure), nếu không 'close' của tiến trình con không bao giờ phát
+  // và tiến trình Node treo (lỗi gặp khi test: ffmpeg <defunct>, test runner không thoát).
   close() {
     this.proc.cancel();
+    this.proc.child.stdout?.destroy();
+    this.proc.child.stderr?.destroy();
   }
 }

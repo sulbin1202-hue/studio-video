@@ -21,9 +21,11 @@ export function fitsSafe(asset, ro, pad = 0.02) {
 function placeCrop(S, m, cxWanted, cyWanted) {
   const cx = clamp(cxWanted ?? S.x + S.w / 2, m.w / 2, 1 - m.w / 2);
   const cy = clamp(cyWanted ?? S.y + S.h / 2, m.h / 2, 1 - m.h / 2);
-  // ép chứa S nếu có thể
-  const x = clamp(cx - m.w / 2, Math.max(0, S.x + S.w - m.w), Math.min(1 - m.w, S.x));
-  const y = clamp(cy - m.h / 2, Math.max(0, S.y + S.h - m.h), Math.min(1 - m.h, S.y));
+  // Khung lớn hơn S: ép chứa trọn S. Khung nhỏ hơn S (cận chi tiết): giữ khung NẰM TRONG S, theo tâm mong muốn.
+  // (Lỗi cũ: luôn dùng nhánh "chứa S" nên khi khung nhỏ hơn S, khung bị đẩy dính mép dưới/phải của S.)
+  const axis = (c, len, s0, sLen) => (len >= sLen ? clamp(c - len / 2, Math.max(0, s0 + sLen - len), Math.min(1 - len, s0)) : clamp(c - len / 2, Math.max(0, s0), Math.min(1 - len, s0 + sLen - len)));
+  const x = axis(cx, m.w, S.x, S.w);
+  const y = axis(cy, m.h, S.y, S.h);
   return {x, y, w: m.w, h: m.h};
 }
 
