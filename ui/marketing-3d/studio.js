@@ -50,45 +50,24 @@ function plant(x,y,z,r){
 plant(-8.48,0,.1,1.15);plant(7.8,.76,-1.68,.58);plant(-7.87,1,-.45,.35);
 box(0,.009,1.46,9.48,.016,5.6,0xb1b6b4,15);
 for(let j=-3;j<=3;j++)box(j*.85,.021,1.98,.81,.003,.016,cream);
-function employee(x,bob){
- const skin=0xffd5bd,hair=[0x392f45,0x884639,0x483665,0x293553,0x643541,0x33515a,0xa66840,0x513349][person-1],coat=seats[person-1][5],pants=bob?0x34353e:navy;
+// Office chair only. Characters are separate skinned meshes (characters.js).
+function chair(x){
  const e=(a,y,z,w,h,d,k,m=0,s=16)=>ball(x+a,y,z,w,h,d,k,m,s);
  const stick=(a,b,r,k,end=r)=>rod([x+a[0],a[1],a[2]],[x+b[0],b[1],b[2]],r,k,3,end,18);
- shade(x,.023,0,.88,.83);
- box(x,.45,-.23,.49,.095,.49,navy,3);box(x,.76,-.46,.46,.62,.07,navy,3);
- rod([x,.05,-.22],[x,.45,-.22],.043,ink,4);
- for(let j=0;j<5;j++){let a=j*pi*.4;stick([0,.11,-.22],[.3*sin(a),.065,-.22+.3*cos(a)],.022,ink);e(.3*sin(a),.05,-.22+.3*cos(a),.033,.035,.03,ink)}
- for(const k of [-1,1]){
-  joint=5;stick([k*.09,.56,-.24],[k*.102,.52,.18],.093,pants,.071);joint=6;stick([k*.102,.52,.18],[k*.106,.12,.22],.07,pants,.047);
-  e(k*.106,.08,.275,.059,.05,.129,0x241f23);
- }
- joint=1;
- garment(x,person,coat);
- stick([0,1,-.157],[0,1.18,-.141],.043,skin,.039);
- rod([x,1.026,-.157],[x,1.064,-.152],.072,cream,3,.055,28);
- for(const k of [-1,1]){
-  e(k*.16,.978,-.157,.066,.063,.071,coat,3);
-  joint=k<0?3:4;
-  const hand=k*(bob&&k===1?.215:.105);
-  const elbow=[k*.204,.779,-.009];
-  stick([k*.166,.978,-.157],elbow,.066,coat,.046);
-  e(...elbow,.047,.05,.048,coat,3);
-  stick(elbow,[hand,.815,.285],.047,coat,.034);
-  hands(x,k,hand,skin,bob&&k===1,coat);
- }
- joint=2;
- portraitMesh(x,bob,skin,hair);
+ shade(x,.023,-.17,.5,.46);
+ box(x,.415,-.17,.46,.07,.44,navy,3);box(x,.7,-.42,.44,.46,.065,navy,3);
+ rod([x,.05,-.17],[x,.38,-.17],.04,ink,4);rod([x,.45,-.40],[x,.5,-.41],.02,ink,4);
+ for(let j=0;j<5;j++){let a=j*pi*.4;stick([0,.1,-.17],[.27*sin(a),.06,-.17+.27*cos(a)],.02,ink);e(.27*sin(a),.045,-.17+.27*cos(a),.03,.03,.028,ink)}
 }
 function desk(x,bob){
- employee(x,bob);
- joint=0;box(x,.724,.966,1.64,.018,.012,0xb69969,16);person=0;
+ joint=0;chair(x);box(x,.724,.966,1.64,.018,.012,0xb69969,16);person=0;
  for(const a of [-.9,.9])for(const z of [.18,.88])box(x+a,.365,z,.052,.7,.052,ink,4);
  shade(x,.76,.565,1.28,.46);box(x,.725,.53,2.16,.066,.86,oak,1);shade(x,.024,.53,1.38,.87);
- box(x,.766,.354,.404,.016,.163,ink);
- for(let i=-6;i<=6;i++)for(let j=0;j<4;j++)box(x+i*.029,.778,.311+j*.035,.025,.008,.025,0x647080);
+ box(x,.766,.27,.404,.016,.163,ink);
+ for(let i=-6;i<=6;i++)for(let j=0;j<4;j++)box(x+i*.029,.778,.227+j*.035,.025,.008,.025,0x647080);
  for(const a of bob?[-.592,.592]:[-.5]){
   box(x+a,.773,.81,.24,.026,.14,ink);box(x+a,.91,.825,.044,.31,.041,ink);
-  box(x+a,1.083,.819,.744,.429,.035,ink);panel(x+a,1.083,.799,.72,.403,4+Math.round((x+3.53)/2.35));
+  box(x+a,1.083,.819,.744,.429,.035,ink);panel(x+a,1.083,.799,.72,.403,4+Math.round((x+3.3)/2.2));
   box(x+a,1.082,.844,.15,.022,.01,gold,4);
  }
  if(!bob){box(x+.47,.78,.455,.258,.035,.34,navy,3);box(x+.47,.8,.455,.249,.006,.33,cream);box(x+.49,.805,.455,.01,.01,.21,gold)}
