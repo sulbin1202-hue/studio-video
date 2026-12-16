@@ -3,6 +3,7 @@
 // để mỗi lượt AI chỉ viết 2-3 phút (một lượt viết liền 15 phút thường bị ngắn và thiếu ý).
 import {lengthOf, fmtTime} from './settings.mjs';
 import {SEC_PER_BEAT, readingBudget} from './script.mjs';
+import {productionOf, eligibleSegments, SOURCE_POLICIES, PROFILE_LABEL} from './production.mjs';
 
 export {SEC_PER_BEAT}; // giữ tên cũ; giá trị nằm ở script.mjs (một nguồn tốc độ đọc)
 export const CHAPTER_SEC = 150; // mỗi chương khoảng 2,5 phút
@@ -11,6 +12,7 @@ const usableOf = (segments) => segments.filter((s) => s.q !== 'C' && !s.skip);
 const sum = (xs) => xs.reduce((a, s) => a + (Number(s.dur) || 0), 0);
 
 export function durationBudget(p, segments) {
+  if (productionOf(p).profile !== 'NARRATION_DRIVEN' && productionOf(p).profile !== 'HYBRID') return visualBudget(p, segments);
   const L = lengthOf(p);
   const usable = usableOf(segments);
   const usableSec = Math.round(sum(usable));
@@ -36,6 +38,34 @@ export function durationBudget(p, segments) {
   };
 }
 
+// Video không lời: ngân sách là GIÂY HÌNH đúng chính sách nguồn của brief, không phải số chữ.
+// Thiếu thì báo thiếu bao nhiêu so với mức tối thiểu và mục tiêu, đưa phương án; app không tự đổi độ dài.
+function visualBudget(p, segments) {
+  const L = lengthOf(p);
+  const prod = productionOf(p);
+  const all = usableOf(segments);
+  const ok = eligibleSegments(p, segments);
+  const usableSec = Math.round(sum(ok));
+  const chapters = chapterCount(L.targetSec);
+  const policy = prod.sourcePolicy === 'all' ? '' : ` theo brief (${SOURCE_POLICIES[prod.sourcePolicy]}; ${fmtTime(sum(all))} footage đã chọn, ${fmtTime(usableSec)} đạt)`;
+  const base = {length: L, usableSec, selectedSec: Math.round(sum(all)), segCount: ok.length, words: 0, beats: Math.max(3, Math.round(L.targetSec / 4)), chapters, profile: prod.profile};
+  if (!ok.length) return {...base, status: 'trong', text: `Chưa có đoạn footage nào dùng được${policy}.`, choices: []};
+  const head = `${PROFILE_LABEL[prod.profile]}: footage dùng được${policy} là ${fmtTime(usableSec)}, video cần ${L.label} (mục tiêu ${fmtTime(L.targetSec)}).`;
+  if (usableSec >= L.targetSec) return {...base, status: 'du', text: `${head} Đủ hình, không cần lời đọc.`, choices: []};
+  const needMin = Math.max(0, L.minSec - usableSec);
+  const needTarget = L.targetSec - usableSec;
+  return {
+    ...base,
+    status: needMin > 0 ? 'thieu' : 'sat',
+    text: `${head} ${needMin > 0 ? `Thiếu ${fmtTime(needMin)} để đạt mức tối thiểu ${fmtTime(L.minSec)}, ` : 'Đạt mức tối thiểu nhưng '}thiếu ${fmtTime(needTarget)} so với mục tiêu.`,
+    choices: [
+      {id: 'quay-them', label: `Quay thêm khoảng ${Math.ceil(needTarget / 10) * 10} giây cảnh đúng brief rồi thêm vào source`},
+      {id: 'slow', label: 'Cho phép slow motion (0,5x) ở các shot đẹp: không lặp hình, không khung đứng'},
+      {id: 'giam', label: `Giảm độ dài (anh tự đổi ở ô Độ dài, app không tự đổi)`},
+    ],
+  };
+}
+
 export const chapterCount = (targetSec) => Math.max(1, Math.round(targetSec / CHAPTER_SEC));
 
 // Chia ý (outline) và footage (theo thứ tự anh đã chốt) thành các chương có số giây bằng nhau.
@@ -43,9 +73,12 @@ export const chapterCount = (targetSec) => Math.max(1, Math.round(targetSec / CH
 export function chapterPlan(p, segments, outline = []) {
   const L = lengthOf(p);
   const n = chapterCount(L.targetSec);
-  const usable = usableOf(segments);
+  const prod = productionOf(p);
+  const visual = prod.profile === 'VISUAL_DRIVEN' || prod.profile === 'MUSIC_DRIVEN';
+  const usable = visual ? eligibleSegments(p, segments) : usableOf(segments);
   const results = usable.filter((s) => s.result);
-  const main = usable.filter((s) => !s.result);
+  // Brief cho phép khoe sản phẩm từ đầu: đoạn kết quả đi theo đúng thứ tự, không bị dồn về chương cuối.
+  const main = prod.reveal ? usable : usable.filter((s) => !s.result);
   const total = sum(main);
   const groups = Array.from({length: n}, () => []);
   let acc = 0;
@@ -54,7 +87,7 @@ export function chapterPlan(p, segments, outline = []) {
     groups[k].push(s.id);
     acc += Number(s.dur) || 0;
   }
-  groups[n - 1].push(...results.map((s) => s.id));
+  if (!prod.reveal) groups[n - 1].push(...results.map((s) => s.id));
   const per = Math.round(L.targetSec / n);
   const ideas = outline.map(String).filter(Boolean);
   return groups.map((segIds, i) => ({

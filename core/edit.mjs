@@ -4,6 +4,7 @@ import {durationKind} from './gates.mjs';
 import crypto from 'node:crypto';
 import {speechSec} from './script.mjs';
 import {lengthVerdict, lengthOf} from './settings.mjs';
+import {productionOf, beatTiming, normSpeed, normTransition, clipLen as clipLenP, overlapsOf, timelineVideoSec, MIN_SPEECH_BEAT_SEC, eligibleSegments, capabilityNotices, SPEEDS} from './production.mjs';
 
 const r2 = (x) => Math.round(x * 100) / 100;
 const MIN_CLIP = 0.3;
@@ -16,6 +17,11 @@ export function beatsOf(script) {
   (script?.scenes || []).forEach((sc, si) => sc.beats.forEach((b, bi) => out.push({si, bi, say: b.say, speed: b.speed || 1, footage: b.footage})));
   return out;
 }
+// Kiểu tính thời lượng của từng beat theo hồ sơ sản xuất: 'speech' (theo lời) | 'visual' (theo hình).
+export const timingsOf = (script, project) => {
+  const prod = productionOf(project || {});
+  return beatsOf(script).map((b) => beatTiming(prod, b));
+};
 
 // ---- Bước 7: cắt đoạn ----
 // Mỗi đoạn footage trong kịch bản có điểm vào/ra (giây trong file gốc). Chưa cắt thì lấy từ đầu đoạn, đúng số giây kịch bản.
@@ -39,25 +45,52 @@ export function setCut(script, si, bi, fi, {in: a, out: b}) {
 }
 
 // ---- Bước 8: ghép timeline ----
-// beatDur: thời lượng từng câu (từ giọng thật nếu đã lồng tiếng, không thì ước tính theo số chữ).
-export function beatDurations(script, voice) {
+// beatDur: thời lượng từng câu. Beat tính theo lời: giọng thật nếu đã lồng tiếng, không thì ước tính theo số chữ.
+// Beat tính theo hình (video không lời, montage): tổng clip thật (giây nguồn / tốc độ) trừ phần chồng chuyển cảnh.
+export function beatDurations(script, voice, {timings = null, clips = null} = {}) {
+  const tm = timings || beatsOf(script).map(() => 'speech');
+  const vis = clips ? visualDurs({clips, beats: tm.map((timing, i) => ({i, timing}))}) : null;
   return beatsOf(script).map((b, i) => {
+    if (tm[i] === 'visual') return vis ? vis[i] || 0 : (b.footage || []).reduce((a, f) => a + (Number(f.sec) || 0) / normSpeed(f.speed, b.speed || 1), 0);
     const v = voice?.beats?.[i];
-    return v && v.dur > 0 && v.say === b.say ? v.dur : Math.max(1.5, speechSec(b.say));
+    return v && v.dur > 0 && v.say === b.say ? v.dur : Math.max(MIN_SPEECH_BEAT_SEC, speechSec(b.say));
   });
 }
+// Thời lượng các beat tính theo hình, từ clip thật trên timeline.
+function visualDurs(tl) {
+  const ov = overlapsOf(tl);
+  const out = [];
+  tl.clips.forEach((c, k) => {
+    out[c.beat] = (out[c.beat] || 0) + clipLen(c) - ov[k];
+  });
+  return out;
+}
 
-export function layoutBeats(script, durs) {
+export function layoutBeats(script, durs, timings = null) {
   let t = 0;
   return beatsOf(script).map((b, i) => {
-    const x = {i, si: b.si, bi: b.bi, say: b.say, start: r2(t), dur: r2(durs[i])};
+    const x = {i, si: b.si, bi: b.bi, say: b.say, start: r2(t), dur: r2(durs[i]), ...(timings ? {timing: timings[i]} : {})};
     t += durs[i];
     return x;
   });
 }
+// Sau thao tác trên timeline (tốc độ, cắt, chuyển cảnh...): beat tính theo hình đổi theo clip thật.
+// Timeline thuyết minh (không có beat 'visual') giữ nguyên từng số, để dấu duyệt cũ không đổi.
+export function relayout(tl) {
+  if (!tl?.beats?.some((b) => b.timing === 'visual')) return tl;
+  const vis = visualDurs(tl);
+  let t = 0;
+  const beats = tl.beats.map((b) => {
+    const dur = b.timing === 'visual' ? vis[b.i] || 0 : b.dur;
+    const x = {...b, start: r2(t), dur: r2(dur)};
+    t += dur;
+    return x;
+  });
+  return {...tl, beats};
+}
 
-export const clipLen = (c) => Math.max(0, (c.out - c.in) / (c.speed || 1));
-export const videoTotal = (tl) => r2(tl.clips.reduce((a, c) => a + clipLen(c), 0));
+export const clipLen = clipLenP;
+export const videoTotal = (tl) => timelineVideoSec(tl);
 export const audioTotal = (tl) => (tl.beats.length ? r2(tl.beats.at(-1).start + tl.beats.at(-1).dur) : 0);
 
 // Khớp hình theo lời: mỗi câu, tổng hình = thời lượng lời.
@@ -67,6 +100,7 @@ const srcOf = (c) => c.src || String(c.seg).split('#')[0];
 export function fitClips(clips, beats) {
   const want = new Map();
   for (const b of beats) {
+    if (b.timing === 'visual') continue; // beat không lời: hình là chuẩn, không co giãn hình theo lời rỗng
     const sum = clips.filter((c) => c.beat === b.i).reduce((a, c) => a + clipLen(c), 0);
     if (sum > 0) want.set(b.i, b.dur / sum);
   }
@@ -89,8 +123,10 @@ export function fitClips(clips, beats) {
   });
 }
 
-export function buildTimeline(script, segIndex, {voice = null, music = '', now = Date.now()} = {}) {
-  const beats = layoutBeats(script, beatDurations(script, voice));
+// project: để biết hồ sơ sản xuất. Không truyền = dự án thuyết minh như bản cũ.
+export function buildTimeline(script, segIndex, {voice = null, music = '', now = Date.now(), project = null} = {}) {
+  const prod = productionOf(project || {});
+  const timings = timingsOf(script, project);
   const clips = [];
   beatsOf(script).forEach((b, i) =>
     b.footage.forEach((f) => {
@@ -98,10 +134,14 @@ export function buildTimeline(script, segIndex, {voice = null, music = '', now =
       if (!seg) return;
       const c = cutOf(f, seg);
       const max = seg.srcDur > 0 ? seg.srcDur : 0;
-      clips.push({uid: uid(), seg: f.id, src: seg.clip, in: max ? Math.min(c.in, r2(max - MIN_CLIP)) : c.in, out: max ? Math.min(c.out, max) : c.out, speed: b.speed, beat: i, ...(max ? {max} : {})});
+      const visual = timings[i] === 'visual';
+      const tr = visual ? normTransition(f.transition).tr : null;
+      clips.push({uid: uid(), seg: f.id, src: seg.clip, in: max ? Math.min(c.in, r2(max - MIN_CLIP)) : c.in, out: max ? Math.min(c.out, max) : c.out, speed: visual ? normSpeed(f.speed, b.speed || 1) : b.speed, beat: i, ...(max ? {max} : {}), ...(tr ? {tr} : {}), ...(visual && f.effect ? {effect: f.effect} : {})});
     }),
   );
-  const tl = {beats, clips: fitClips(clips, beats), subs: [], music: {file: music, vol: 0.35}, builtAt: now};
+  const visualAny = timings.includes('visual');
+  const beats = layoutBeats(script, beatDurations(script, voice, {timings, clips}), visualAny ? timings : null);
+  const tl = {beats, clips: fitClips(clips, beats), subs: [], music: {file: music, vol: 0.35}, builtAt: now, ...(visualAny || prod.explicit ? {policy: prod.profile} : {})};
   return {...tl, subs: wordSubs(tl.beats, voice)};
 }
 
@@ -141,7 +181,14 @@ export function splitAt(tl, t) {
   return {...tl, clips};
 }
 export const deleteClip = (tl, id) => ({...tl, clips: tl.clips.filter((c) => c.uid !== id)});
-export const setClipSpeed = (tl, id, speed) => ({...tl, clips: tl.clips.map((c) => (c.uid === id ? {...c, speed: [0.5, 0.75, 1, 1.5, 2, 4].includes(Number(speed)) ? Number(speed) : 1} : c))});
+export const setClipSpeed = (tl, id, speed) => ({...tl, clips: tl.clips.map((c) => (c.uid === id ? {...c, speed: normSpeed(speed)} : c))});
+// Chuyển cảnh vào clip (chỉ loại engine render được; 'cut' = bỏ chuyển cảnh).
+export const setClipTransition = (tl, id, tr) => ({...tl, clips: tl.clips.map((c) => {
+  if (c.uid !== id) return c;
+  const {tr: t, ...rest} = c;
+  const n = normTransition(tr).tr;
+  return n ? {...rest, tr: n} : rest;
+})});
 export const setMusic = (tl, music) => ({...tl, music: {file: String(music?.file ?? tl.music.file), vol: Math.min(1, Math.max(0, Number(music?.vol ?? tl.music.vol)))}});
 
 // Thêm một đoạn vào cuối câu (hoặc vị trí chỉ định).
@@ -155,8 +202,10 @@ export function insertClip(tl, seg, {beat = 0, at = -1, sec = 3} = {}) {
 // Clip đang nằm ở đâu trên timeline: [{...c, start, len}]
 export function placed(tl) {
   let t = 0;
-  return tl.clips.map((c) => {
-    const x = {...c, start: r2(t), len: r2(clipLen(c))};
+  const ov = overlapsOf(tl);
+  return tl.clips.map((c, k) => {
+    t -= ov[k];
+    const x = {...c, start: r2(t), len: r2(clipLen(c)), ...(ov[k] ? {overlap: ov[k]} : {})};
     t += x.len;
     return x;
   });
@@ -175,6 +224,7 @@ export function wordSubs(beats, voice = null) {
       });
       return;
     }
+    if (b.timing === 'visual') return; // beat không lời: không có sub lời thoại
     const ws = String(b.say).split(/\s+/).filter(Boolean);
     ws.forEach((w, k) => out.push({s: r2(b.start + (k * b.dur) / ws.length), e: r2(b.start + ((k + 1) * b.dur) / ws.length), t: w, beat: i}));
   });
@@ -183,7 +233,9 @@ export function wordSubs(beats, voice = null) {
 
 // Sau khi lồng tiếng: đặt lại thời lượng câu theo giọng thật, co giãn hình, giữ chữ sub anh đã sửa (nếu số chữ không đổi).
 export function fitToVoice(tl, script, voice) {
-  const beats = layoutBeats(script, beatDurations(script, voice));
+  // Kiểu thời lượng từng beat lấy từ chính timeline (đã dựng theo hồ sơ); timeline cũ = toàn beat theo lời.
+  const timings = tl.beats?.some((b) => b.timing) ? tl.beats.map((b) => b.timing || 'speech') : null;
+  const beats = layoutBeats(script, beatDurations(script, voice, {timings, clips: tl.clips}), timings);
   const fresh = wordSubs(beats, voice);
   const old = new Map();
   for (const s of tl.subs) old.set(s.beat, [...(old.get(s.beat) || []), s.t]);
@@ -212,18 +264,30 @@ export function reviewChecks(tl, {segIndex, voice, script, logo = '', project = 
   const n = beatsOf(script).length;
   const voiced = (voice?.beats || []).filter((v, i) => v?.file && v.say === beatsOf(script)[i]?.say).length;
   const req=project.settings?.requirements||{};
-  const narrated=req.voice ?? (project.settings?.format!=='cinematic');
-  const drift=tl.beats.some(b=>Math.abs(tl.clips.filter(c=>c.beat===b.i).reduce((sum,c)=>sum+clipLen(c),0)-b.dur)>=0.6);
+  const prod=productionOf(project);
+  const narrated=prod.voice;
+  // Chỉ beat tính theo lời mới phải khớp hình với lời; beat không lời thì hình chính là thời lượng.
+  const drift=tl.beats.some(b=>b.timing!=='visual'&&Math.abs(tl.clips.filter(c=>c.beat===b.i).reduce((sum,c)=>sum+clipLen(c),0)-b.dur)>=0.6);
   // Không chặn render, nhưng KHÔNG được hiện như đã đạt: máy chưa kiểm hình có khớp lời không (R-H0-02).
   items.push({ok: true, unverified: true, label: 'Chưa kiểm chứng ngữ nghĩa lời và hình', detail: 'Máy chưa kiểm hình có khớp lời không, anh xem lại bằng mắt.', code: 'semantic-unverified', kind: 'observation'});
   if(req.subtitle) add(tl.subs.some(s=>s.t.trim()),'Thiếu phụ đề bắt buộc','','subtitle-required');
-  if(narrated) add(voiced === n && n > 0, 'Giọng đọc đủ mọi câu', `${voiced}/${n} câu có giọng`, 'voice-missing', 'blocker');
+  const spoken = tl.beats.filter((b) => b.timing !== 'visual').length;
+  if(narrated) add(spoken > 0 ? voiced >= spoken : n > 0, 'Giọng đọc đủ mọi câu', `${voiced}/${spoken} câu có giọng`, 'voice-missing', 'blocker');
   if(narrated||voiced) add(!drift && Math.abs(vt - at) < 0.6, 'So thời lượng hình và lời từng câu', `hình ${vt}s, lời ${at}s`, 'av-mismatch', 'blocker');
   const empty = tl.beats.filter((b) => !tl.clips.some((c) => c.beat === b.i));
   add(!empty.length, 'Câu nào cũng có hình (kiểm tra số lượng)', empty.length ? 'Thiếu hình ở câu ' + empty.map((b) => b.i + 1).join(', ') : '', 'beat-no-footage', 'blocker');
   const pl = placed(tl);
-  const early = pl.filter((c) => segIndex.get(c.seg)?.result && c.start < at * 0.5);
-  add(!early.length, 'Không lộ kết quả trước (không spoil)', early.length ? `${early.length} đoạn kết quả nằm ở nửa đầu video` : '', 'spoiler', 'exception');
+  // Brief cho phép khoe sản phẩm từ đầu (showcase) thì không áp luật giấu kết quả.
+  if (!prod.reveal) {
+    const early = pl.filter((c) => segIndex.get(c.seg)?.result && c.start < at * 0.5);
+    add(!early.length, 'Không lộ kết quả trước (không spoil)', early.length ? `${early.length} đoạn kết quả nằm ở nửa đầu video` : '', 'spoiler', 'exception');
+  }
+  if (prod.sourcePolicy !== 'all') {
+    const ok = new Set(eligibleSegments(project, [...new Set(pl.map((c) => c.seg))].map((id) => segIndex.get(id)).filter(Boolean)).map((s) => s.id));
+    const bad = [...new Set(pl.map((c) => c.seg))].filter((id) => !ok.has(id));
+    add(!bad.length, 'Đúng chính sách nguồn của brief', bad.length ? `${bad.length} đoạn ngoài chính sách: ${bad.slice(0, 5).join(', ')}` : '', 'source-policy', 'blocker');
+  }
+  for (const x of capabilityNotices(project)) add(false, x.label, x.detail, x.code, 'exception');
   const multi = tl.subs.filter((s) => /\s/.test(s.t.trim()));
   if(tl.subs.length) add(!multi.length, 'Sub từng chữ', multi.length ? `${multi.length} sub có nhiều chữ` : `${tl.subs.length} chữ`, 'sub-style', 'exception');
   add(!!tl.music?.file, 'Có nhạc nền (beat mạnh)', tl.music?.file ? tl.music.file.split(/[\\/]/).pop() : 'chưa chọn nhạc', 'no-music', req.music?'blocker':'warning');
@@ -332,6 +396,28 @@ export function renderPlan(tl, {fileOf, voiceFiles = [], logo = '', out = 'video
   return {ok: true, args, filter: f.join(';\n'), ass: assOf(tl.subs, {w, h}), total};
 }
 
+// Nối đoạn có chuyển cảnh: chuỗi xfade/concat trong một lệnh. offset của xfade = độ dài phần đã nối - số giây chồng.
+function xfadeConcat(parts, ovs, trs, {crf = 20} = {}) {
+  const args = ['-hide_banner', '-loglevel', 'error', '-y'];
+  for (const p of parts) args.push('-threads', '2', '-i', p.file);
+  const f = [];
+  let cur = '[0:v]';
+  let len = parts[0].len;
+  for (let k = 1; k < parts.length; k++) {
+    const out = `[x${k}]`;
+    if (ovs[k] > 0) {
+      f.push(`${cur}[${k}:v]xfade=transition=${trs[k].type}:duration=${ovs[k]}:offset=${r2(len - ovs[k])}${out}`);
+      len += parts[k].len - ovs[k];
+    } else {
+      f.push(`${cur}[${k}:v]concat=n=2:v=1:a=0${out}`);
+      len += parts[k].len;
+    }
+    cur = out;
+  }
+  args.push('-filter_complex', f.join(';'), '-map', cur, '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', String(crf), '-video_track_timescale', '90000', 'hinh-noi.dang.mp4');
+  return {file: 'hinh-noi.mp4', tmp: 'hinh-noi.dang.mp4', args, transitions: ovs.filter((x) => x > 0).length, total: r2(len)};
+}
+
 // ---- Render theo từng đoạn (bản 1.0) ----
 // Bản cũ mở MỌI clip cùng lúc trong một lệnh ffmpeg: video dài 10-15 phút có 150-200 clip 4K là đầy RAM.
 // Bản mới: (1) mỗi clip render riêng ra một file nhỏ cùng khung hình, (2) nối các file bằng concat (không nén lại),
@@ -351,10 +437,12 @@ export function renderJobs(tl, {mix={},audioSources=new Set(),fileOf, fpOf = () 
   // Clip không tìm được file thì báo lỗi, KHÔNG âm thầm bỏ (bỏ là video ngắn đi và lệch lời mà không ai biết).
   const lost = tl.clips.filter((c) => !fileOf(c.seg)).map((c) => c.seg);
   if (lost.length) return {ok: false, error: `Không tìm thấy file footage của ${lost.length} clip: ${[...new Set(lost)].slice(0, 5).join(', ')}.`};
+  const kept = [];
   for (const c of tl.clips) {
     const src = fileOf(c.seg);
     const len = r2(clipLen(c));
     if (len < 0.05) continue;
+    kept.push(c);
     const sp = c.speed || 1;
     const effect=({warm:'colorbalance=rs=.07:bs=-.05,',mono:'hue=s=0,',contrast:'eq=contrast=1.08:saturation=1.06,',fade:'fade=t=in:st=0:d=0.25,'})[c.effect]||'';
     const vf =
@@ -371,7 +459,12 @@ export function renderJobs(tl, {mix={},audioSources=new Set(),fileOf, fpOf = () 
   }
   if (!parts.length) return {ok: false, error: 'Timeline chưa có clip nào dùng được.'};
   const list = parts.map((p) => `file '${p.file}'`).join('\n') + '\n';
-  const concat = {file: 'hinh-noi.mp4', tmp: 'hinh-noi.dang.mp4', args: ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', 'danh-sach.txt', '-c', 'copy', 'hinh-noi.dang.mp4']};
+  // Không có chuyển cảnh: nối nguyên đoạn, không nén lại (như cũ). Có chuyển cảnh: ffmpeg xfade thật giữa các đoạn
+  // (chồng đúng số giây đã tính trong timeline), cắt thẳng thì concat; nén lại một lần.
+  const ovs = overlapsOf(tl).filter((_, k) => r2(clipLen(tl.clips[k])) >= 0.05);
+  const concat = ovs.some((x) => x > 0)
+    ? xfadeConcat(parts, ovs, kept.map((c) => c.tr), {crf})
+    : {file: 'hinh-noi.mp4', tmp: 'hinh-noi.dang.mp4', args: ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', 'danh-sach.txt', '-c', 'copy', 'hinh-noi.dang.mp4']};
 
   const args = ['-hide_banner', '-y', '-progress', 'pipe:1', '-nostats', '-i', 'hinh-noi.mp4'];
   const f = [];
