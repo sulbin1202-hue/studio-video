@@ -10,7 +10,7 @@ module.exports=function office(extra=''){
  ctx.window=ctx;vm.createContext(ctx);
  const src=FILES.map(f=>fs.readFileSync(path.join(__dirname,f),'utf8')).join('\n;\n')+`
 ;buildNav([opaque,transparent]);
-globalThis.api={NAV,walkers,directOffice,updateCharacters,toggleDemoMeeting,demoMeetingActive,director,RES,normalize,SPOTS,deskSeat,seedRandom,walkable,findPath,charVertices:()=>{const m=buildCharacters();return m.opaque.length/16}};
+globalThis.api={NAV,walkers,directOffice,updateCharacters,toggleDemoMeeting,demoMeetingActive,director,RES,normalize,SPOTS,deskSeat,seedRandom,walkable,findPath,charVertices:()=>{const m=buildCharacters();return (m.opaque.length+m.fur.length)/16}};
 `+extra;
  vm.runInContext(src,ctx,{filename:'office.js'});
  return ctx.api;
