@@ -54,4 +54,5 @@ NOT TESTED: Claude thật, ElevenLabs thật, footage thật, PC của anh, cras
 | T-VT-02 | cùng test sau sửa | PASS | 5/5 | PASS |
 | T-VT-03 | `npm test` toàn bộ | tất cả pass | 121/121 (116 cũ + 5 mới; 1 test cũ đổi kỳ vọng 'khac' → 'phu' do đổi tên) | PASS (AI giả) |
 | T-VT-04 | e2e/ui-ca-luong.mjs, AI giả trả mã giai đoạn CŨ | bước 4 hiện vai trò mới, có lọc, không còn "Bật máy" | đúng, ảnh 05-thu-tu.png | PASS (AI giả) |
+| T-VT-05 | e2e cả luồng 1–12 | chạy hết | lần 1: render hết giờ chờ 300 s của script (máy cloud 4 nhân chậm, không liên quan bước 4); lần 2 nới giờ chờ (bản tạm, không commit): chạy hết, video 10–15 phút | PASS |
 Chưa kiểm chứng: Claude thật gắn vai trò đúng trên footage thật (cần anh đọc lại 1 dự án, tốn hạn mức gói), Windows.
