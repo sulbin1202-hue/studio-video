@@ -175,13 +175,13 @@
         if (st.missing) return todo(`Còn ${st.missing} clip chưa trích ảnh. Bấm “Đo và trích ảnh” (máy làm, miễn phí).`, '#docPrep');
         if (p.step <= 3)
           return todo(
-            `Đã trích ảnh xong ${st.ok} clip${st.fail ? ` (${st.fail} clip không trích được, xem bảng)` : ''}. Giờ anh chọn 1 trong 2: “Đọc source bằng AI” để Phòng Hình ảnh xem ảnh, chia đoạn, mô tả và gắn giai đoạn (app hiện ước tính hạn mức trước khi chạy), hoặc “Bỏ qua, tự đánh dấu” để app chia đoạn 8 giây và anh tự xếp ở bước 4 (không tốn AI).`,
+            `Đã trích ảnh xong ${st.ok} clip${st.fail ? ` (${st.fail} clip không trích được, xem bảng)` : ''}. Giờ anh chọn 1 trong 2: “Đọc source bằng AI” để Phòng Hình ảnh xem ảnh, chia đoạn, mô tả và gắn vai trò cảnh (app hiện ước tính hạn mức trước khi chạy), hoặc “Bỏ qua, tự đánh dấu” để app chia đoạn 8 giây và anh tự xếp ở bước 4 (không tốn AI).`,
             '#docRun, #docSkip',
           );
         return done('Đã đọc source xong. Bước tiếp: kiểm tra và xếp thứ tự các đoạn.', 4);
       }
       case 4:
-        if (p.step <= 4) return todo('Kéo thả các đoạn cho đúng trình tự thật, gắn giai đoạn, tick “Kết quả” cho đoạn lộ thành phẩm, tick “Bỏ” đoạn không dùng. Xong bấm “Chốt thứ tự”.', '#ordOk');
+        if (p.step <= 4) return todo('Kéo thả các đoạn cho đúng trình tự thật, sửa vai trò cảnh nếu sai, tick “Lộ kết quả” cho đoạn để lộ điều video định tiết lộ cuối, tick “Bỏ” đoạn không dùng. Xong bấm “Chốt thứ tự”.', '#ordOk');
         return done('Thứ tự đã chốt (sửa rồi bấm “Chốt thứ tự” lại nếu cần). Bước tiếp: lên kịch bản khung.', 5);
       case 5:
         if (!p.options.length) return todo('Bấm “Họp đưa hướng”: các phòng đọc footage đã xếp và đưa 2 đến 3 hướng kịch bản (app hiện ước tính trước khi chạy).', '#hopRun');
@@ -363,7 +363,7 @@
     const st = prepState(p);
     const ready = !st.missing;
     const cell = (c) => (c.sheets ? `✓ ${c.sheets} tấm` : c.sheetsFail ? `<span class="bad-t" title="${esc(c.sheetsWhy || '')}">không trích được ảnh (clip hỏng hoặc định dạng lạ)</span>` : '<span class="warn">chưa trích</span>');
-    return `<p class="muted">Máy trích ảnh từ clip (miễn phí), rồi Phòng Hình ảnh nhìn ảnh để chia đoạn, mô tả và gắn giai đoạn (mở hộp, tháo, lắp, bật máy, kết quả). Clip kho cũ đã có mô tả sẵn.</p>
+    return `<p class="muted">Máy trích ảnh từ clip (miễn phí), rồi Phòng Hình ảnh nhìn ảnh để chia đoạn, mô tả và gắn vai trò cảnh (giới thiệu, chuẩn bị, thực hiện, cận cảnh, dùng thử, kết quả, cảnh phụ), dùng được cho mọi chủ đề. Clip kho cũ đã có mô tả sẵn.</p>
       <table class="khung"><tr><th>Clip</th><th>Độ dài</th><th>Ảnh</th><th>Đoạn</th></tr>${raw
         .map((c) => `<tr><td>${esc(c.name)}</td><td>${c.dur ? fmt(c.dur) : '-'}</td><td>${cell(c)}</td><td>${c.doan?.length || '-'}</td></tr>`)
         .join('') || '<tr><td colspan="4" class="muted">Không có clip mới (chỉ dùng kho cũ).</td></tr>'}</table>
@@ -379,21 +379,35 @@
   }
 
   // ---- 4. Thứ tự ----
+  // Lọc xem theo vai trò chỉ ẩn/hiện dòng, không đổi thứ tự (kéo thả vẫn tính trên toàn bộ danh sách).
+  let ordFilter = '';
   function orderPanel(v) {
-    const stages = v.stages.map((s) => `<option value="${s.id}">${esc(s.label)}</option>`).join('');
+    const label = new Map(v.stages.map((s) => [s.id, s.label]));
+    const opt = (s, cur) => `<option value="${esc(s.id)}" title="${esc(s.hint || '')}" ${s.id === cur ? 'selected' : ''}>${esc(s.label)}</option>`;
+    const shown = (s) => !ordFilter || (ordFilter === 'res' ? s.result : ordFilter === 'none' ? !s.stage : ordFilter === 'skip' ? s.skip : s.stage === ordFilter);
     const rows = v.library
       .map(
-        (s, i) => `<div class="ord ${s.skip ? 'skip' : ''} ${s.result ? 'res' : ''}" draggable="true" data-ord="${esc(s.id)}">
+        (s, i) => `<div class="ord ${s.skip ? 'skip' : ''} ${s.result ? 'res' : ''} ${shown(s) ? '' : 'hidden'}" draggable="true" data-ord="${esc(s.id)}">
           <span class="grip">⋮⋮</span><span class="muted small">${i + 1}</span>
           <img alt="" src="${esc(s.thumb)}" data-hover="${esc(s.video)}#t=${s.from}">
           <div class="ord-b"><div>${esc(s.mota)}</div><div class="muted small">${esc(s.clip)} · giây ${Math.round(s.from)}–${Math.round(s.to)} · ${s.dur.toFixed(1)}s · hạng ${s.q}</div></div>
-          <select data-stage="${esc(s.id)}"><option value="">(chưa gắn)</option>${stages.replace(`value="${s.stage}"`, `value="${s.stage}" selected`)}</select>
-          <label class="inline"><input type="checkbox" data-res="${esc(s.id)}" ${s.result ? 'checked' : ''}> Kết quả</label>
+          <select data-stage="${esc(s.id)}" title="${esc(v.stages.find((x) => x.id === s.stage)?.hint || 'Chưa gắn vai trò')}"><option value="">(chưa gắn)</option>${v.stages.map((x) => opt(x, s.stage)).join('')}</select>
+          <label class="inline" title="${s.stage === 'ket-qua' ? 'Vai trò Kết quả luôn là lộ kết quả. Đổi vai trò nếu đoạn này không lộ kết quả.' : 'Đoạn để lộ điều video định giữ tới cuối (thành phẩm, cảnh sau, số đo cuối). Kịch bản chỉ dùng ở cuối.'}"><input type="checkbox" data-res="${esc(s.id)}" ${s.result ? 'checked' : ''} ${s.stage === 'ket-qua' ? 'disabled' : ''}> Lộ kết quả</label>
           <label class="inline"><input type="checkbox" data-skip="${esc(s.id)}" ${s.skip ? 'checked' : ''}> Bỏ</label></div>`,
       )
       .join('');
-    return `<p class="muted">Kéo thả để xếp đúng trình tự thật (ví dụ mở hộp → tháo → lắp → bật máy → kết quả). Đánh dấu “Kết quả” cho đoạn lộ thành phẩm để kịch bản không spoil. “Bỏ” để các phòng không dùng đoạn đó.</p>
-      <div class="row"><button class="ghost" id="ordAuto" ${dis()}>Xếp tự động theo giai đoạn và giờ quay</button></div>
+    const count = (f) => v.library.filter(f).length;
+    const chip = (id, text, n) => `<button class="chip ${ordFilter === id ? 'on' : ''}" data-ofilter="${esc(id)}">${esc(text)} <b>${n}</b></button>`;
+    const chips = [
+      chip('', 'Tất cả', v.library.length),
+      ...v.stages.map((s) => chip(s.id, label.get(s.id), count((x) => x.stage === s.id))).filter((_, i) => count((x) => x.stage === v.stages[i].id) > 0),
+      count((x) => !x.stage) ? chip('none', 'Chưa gắn', count((x) => !x.stage)) : '',
+      chip('res', 'Lộ kết quả', count((x) => x.result)),
+      count((x) => x.skip) ? chip('skip', 'Đã bỏ', count((x) => x.skip)) : '',
+    ].join('');
+    return `<p class="muted">Kéo thả để xếp đúng trình tự thật của video. Mỗi đoạn có một vai trò cảnh (giới thiệu, chuẩn bị, thực hiện, cận cảnh, dùng thử, kết quả, cảnh phụ), dùng chung cho mọi chủ đề; rê chuột lên ô chọn để xem giải thích. Tick “Lộ kết quả” cho đoạn để lộ điều video định tiết lộ ở cuối, kịch bản sẽ không dùng sớm. Video review không có màn tiết lộ thì không cần tick. “Bỏ” để các phòng không dùng đoạn đó.</p>
+      <div class="row chips">${chips}</div>
+      <div class="row"><button class="ghost" id="ordAuto" ${dis()}>Xếp tự động theo vai trò cảnh và giờ quay</button></div>
       <div class="ords">${rows || '<p class="muted">Chưa có đoạn nào.</p>'}</div>
       <div class="next"><button class="primary" id="ordOk" ${dis()}>Chốt thứ tự →</button></div>`;
   }
@@ -792,6 +806,10 @@
     $$('[data-res]').forEach((s) => s.addEventListener('change', () => seg(s.dataset.res, {result: s.checked})));
     $$('[data-skip]').forEach((s) => s.addEventListener('change', () => seg(s.dataset.skip, {skip: s.checked})));
     $('#ordAuto')?.addEventListener('click', () => call(window.bs.orderAuto(...C())));
+    $$('[data-ofilter]').forEach((b) => b.addEventListener('click', () => {
+      ordFilter = b.dataset.ofilter;
+      render();
+    }));
     $('#ordOk')?.addEventListener('click', async () => {
       await call(window.bs.orderConfirm(...C()));
       cur.sel = 5;

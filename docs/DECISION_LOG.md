@@ -36,3 +36,10 @@
 - H1 làm trên `claude/h1-stabilization` từ main 05c7183 (2.0.3), không phải 61e2a32: main đã có PR #12 của Codex lúc tạo nhánh. Không đụng file 3D.
 - QA06: không sửa code, khóa `missing-track` của Codex đã đúng; chỉ thêm test.
 - Dừng render không truyền dự án thì không hủy gì (an toàn hơn hủy tất cả).
+
+## 2026-12-16 — Vai trò cảnh ở bước 4 (F07/R18)
+- Anh Bin: bộ lọc bước 4 "không hiệu quả, không đúng", phải hợp mọi video, không chỉ lắp máy.
+- Nguyên nhân: (1) danh sách giai đoạn viết cứng cho lắp máy (mở hộp, tháo, lắp, bật máy); (2) "Kết quả" có ở 2 chỗ (ô chọn giai đoạn `ket-qua` và ô tick `result`), AI gắn độc lập nên mâu thuẫn (ảnh anh gửi: đoạn 31–32 "Lắp" mà tick Kết quả, đoạn 33 "Bật máy" không tick); (3) lời dặn AI coi "lên đèn" là kết quả nên mọi cảnh có đèn RGB đều bị tính là kết quả.
+- Quyết định (Claude đề xuất, chờ anh nghiệm thu): thay bằng 7 VAI TRÒ CẢNH theo cấu trúc kể chuyện, không theo chủ đề: Mở đầu/giới thiệu, Chuẩn bị/trước khi làm, Thực hiện/thao tác, Cận cảnh/minh họa, Dùng thử/kiểm tra, Kết quả/thành phẩm, Cảnh phụ/chuyển cảnh. Vai trò Kết quả luôn là "lộ kết quả"; cảnh khác vẫn tick riêng được. Có tay đang thao tác = Thực hiện, kể cả khi đồ vật đã sáng đèn. Video review không có màn tiết lộ thì không tick lộ kết quả.
+- Tương thích: mã cũ (mo-dau, mo-hop, thao, lap, test, ket-qua, khac) đổi sang mã mới KHI ĐỌC, không ghi đè dự án đã lưu. Muốn AI gắn lại theo quy tắc mới thì anh bấm "Đọc lại bằng AI" (tốn hạn mức, có ước tính trước).
+- Không chọn: để AI tự đặt tên giai đoạn riêng cho từng dự án (khó xếp tự động, mỗi dự án một kiểu, tốn thêm token).

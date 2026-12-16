@@ -46,3 +46,12 @@ NOT TESTED: Claude thật, ElevenLabs thật, footage thật, PC của anh, cras
 | T-H1-01 | 2026-12-15 | claude/h1-stabilization | e2e/smoke-dev.mjs | không tạo thư mục Stable | 7/7 (main: 6/7) | PASS Linux, chờ Windows |
 | T-H1-03 | 2026-12-15 | claude/h1-stabilization | 2 dự án render, Dừng A | B vẫn xong, file lạ còn | đúng (main: hủy cả 2, xóa file lạ) | PASS |
 | T-H1-05 | 2026-12-15 | claude/h1-stabilization | job trễ STALE | lỗi lưu, không kẹt, không .dang.mp4 | đúng (main: không lưu) | PASS |
+
+## 2026-12-16 — Vai trò cảnh bước 4 (F07/R18), nhánh claude/project-thread-9ekpwk, base main 2.0.6
+| Test ID | Input | Kỳ vọng | Thực tế | Kết quả |
+|---|---|---|---|---|
+| T-VT-01 | test/vai-tro.test.mjs (5 test mới) trên code cũ | FAIL | không chạy được (chưa có vai trò chung, core/vai-tro.mjs) | FAIL trước sửa |
+| T-VT-02 | cùng test sau sửa | PASS | 5/5 | PASS |
+| T-VT-03 | `npm test` toàn bộ | tất cả pass | 121/121 (116 cũ + 5 mới; 1 test cũ đổi kỳ vọng 'khac' → 'phu' do đổi tên) | PASS (AI giả) |
+| T-VT-04 | e2e/ui-ca-luong.mjs, AI giả trả mã giai đoạn CŨ | bước 4 hiện vai trò mới, có lọc, không còn "Bật máy" | đúng, ảnh 05-thu-tu.png | PASS (AI giả) |
+Chưa kiểm chứng: Claude thật gắn vai trò đúng trên footage thật (cần anh đọc lại 1 dự án, tốn hạn mức gói), Windows.

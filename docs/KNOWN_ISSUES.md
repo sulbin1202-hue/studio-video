@@ -12,7 +12,7 @@
 | X6 | Major | Không có revision, ghi đè dữ liệu đã duyệt | P0 |
 | F08 | Major | Giọng/timeline gắn theo vị trí câu; tốc độ đọc trong prompt lệch | P0/P1 |
 | F03 | Major | Đổi nhạc → mã hóa lại cả video | P2 |
-| F07 | Major | Bước thứ tự gắn cứng chủ đề lắp PC | P1 |
+| F07 | Major | Bước thứ tự gắn cứng chủ đề lắp PC; "Kết quả" ở 2 chỗ mâu thuẫn | Tested 2026-12-16 (7 vai trò dùng chung, nhánh claude/project-thread-9ekpwk; chờ anh xem trên dự án thật) |
 | F09 | Major | Không có nhân viên/skill thật | P1 |
 | X1 | Major | Không QA kỹ thuật trên file render | P0A có kiểm đọc được + đủ dài; đen/đứng hình/âm thanh ở P2 |
 | X5 | Major | Không kiểm lời khớp hình | P1 |
