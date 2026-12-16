@@ -88,3 +88,25 @@ test('HỒI QUY lưới cắt: shot bắt đầu đúng đầu drop phải thu�
   assert.equal(first.section.label, 'drop');
   for (const s of shots) assert.ok(!(s.a < dropStart - 1 && s.b > dropStart + 1), `shot ${s.a}-${s.b} vắt qua ranh giới`);
 });
+
+test('shot highlight: intro/break giữ 2 ô nhịp; drop dài có 1 nhịp "thở" 2 ô nhịp ở ô thứ 7', async () => {
+  const {cutGrid} = await import('../engine/planner.mjs');
+  const beat = 60 / 140;
+  const beats = Array.from({length: 96}, (_, i) => ({t: 1 + i * beat}));
+  const downbeats = beats.filter((_, i) => i % 4 === 0).map((b, k) => ({t: b.t, bar: k}));
+  const sections = [
+    {label: 'intro', start: 1, end: 1 + 16 * beat, bars: 4},
+    {label: 'drop', start: 1 + 16 * beat, end: 1 + 80 * beat, bars: 16},
+    {label: 'break', start: 1 + 80 * beat, end: 1 + 96 * beat, bars: 4},
+  ];
+  const shots = cutGrid({beats, downbeats, sections}, {start: 1, end: 1 + 96 * beat}, 30);
+  const heroes = shots.filter((s) => s.hero);
+  const len = (s) => (s.b - s.a) / 30;
+  for (const h of heroes) assert.ok(Math.abs(len(h) - 8 * beat) < 0.05, `hero dài 2 ô nhịp (${len(h).toFixed(2)} s)`);
+  assert.equal(heroes.filter((h) => h.section.label === 'intro').length, 2);
+  assert.equal(heroes.filter((h) => h.section.label === 'break').length, 2);
+  const dropHero = heroes.filter((h) => h.section.label === 'drop');
+  assert.equal(dropHero.length, 1);
+  assert.equal(dropHero[0].a, Math.round((16 + 24) * beat * 30), 'nhịp thở bắt đầu đầu ô thứ 7 của drop');
+  for (const s of shots.filter((x) => x.section.label === 'drop' && !x.hero)) assert.ok(len(s) <= 2 * beat + 0.04, 'phần còn lại của drop vẫn cắt nhanh');
+});

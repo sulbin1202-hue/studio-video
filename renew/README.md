@@ -34,15 +34,15 @@ Nhạc  ─► Music Map (BPM, beat, downbeat, section, drop/build, độ tin c�
 |---|---|
 | `engine/ffmpeg.mjs` | ffmpeg-static, probe (không cần ffprobe), FrameReader có backpressure, fingerprint nguồn |
 | `engine/music.mjs` | STFT/mel flux, tempo comb + prior, beat DP + tinh chỉnh attack, downbeat (bass/kick), section 4 ô nhịp |
-| `engine/catalog.mjs` | phân tích nguồn 4 fps: độ sáng, LED, vùng sản phẩm, hồ sơ chi tiết hàng/cột, nhãn |
+| `engine/catalog.mjs` | phân tích nguồn 4 fps: độ sáng, LED, vùng sản phẩm, hồ sơ chi tiết hàng/cột, nhãn; **tách vật thể** (vùng liên thông trên bản đồ chi tiết) + **nối track theo thời gian** (IoU/khoảng cách tâm) |
 | `engine/brief.mjs`, `registry.mjs` | brief có cấu trúc, registry năng lực (verified/missing), preflight |
 | `engine/timeline.mjs` | Canonical Timeline: khung nguyên, keyframe + easing, speed curve (time remap Simpson), shake có seed, overlap chuyển cảnh, validator |
-| `engine/composition.mjs` | fill, reframe/cận chi tiết, pan-scan, split 3 ô, nền thiết kế (blur) — không pillarbox vô chủ đích, không kéo méo |
+| `engine/composition.mjs` | fill, reframe/cận chi tiết, pan-scan, split 3 ô, nền thiết kế (blur), **khung bám vật thể** `trackFraming` (cỡ khung cố định theo trung vị cỡ vật thể → tỉ lệ ổn định; vật thể đi hành trình thiết kế từ đường 1/3 về tâm; push-in chậm) — không pillarbox vô chủ đích, không kéo méo |
 | `engine/compositor.mjs` | lấy mẫu affine bilinear, motion blur thật (trộn khung nguồn), flash, glitch RGB, zoom blur, chuyển cảnh zoom/whip/flash/crossfade, grade + vignette |
 | `engine/render.mjs` | render song song theo đoạn (worker), concat, trộn âm, mux; true peak đo lại sau AAC |
 | `engine/audio.mjs` | SFX tổng hợp (whoosh/impact/riser), trộn theo CT, loudness 2 lượt −14 LUFS |
-| `engine/planner.mjs` | lưới cắt theo beat/section, speed ramp, punch, flash, chuyển cảnh, bố cục, SFX; thiếu nguồn → CHẶN + đề xuất quay thêm |
-| `engine/qa.mjs` | đo khung/cắt/flash/cột đen/loudness/parity trên file xuất |
+| `engine/planner.mjs` | lưới cắt theo beat/section, **shot highlight 2 ô nhịp** (intro/break/outro + 1 nhịp thở giữa drop dài) giữ 1 vật thể, speed ramp, punch, flash, chuyển cảnh, bố cục, SFX; thiếu nguồn → CHẶN + đề xuất quay thêm |
+| `engine/qa.mjs` | đo khung/cắt/flash/cột đen/loudness/parity trên file xuất; **hero-shots**: dò lại vật thể trên file xuất, so vị trí kỳ vọng và độ ổn định cỡ |
 | `app/` | Electron: `main.mjs` (hồ sơ riêng, protocol media chỉ phục vụ file được phép), `service.mjs` (dự án), `ui/` |
 
 ## Quyết định kỹ thuật R1 (có lý do)
@@ -59,9 +59,14 @@ Xem `out/benchmark-a/qa.json` sau khi chạy. Lần chạy gần nhất ghi tron
 
 Chưa làm (registry `missing`, preflight sẽ CHẶN nếu brief đòi MUST): giọng đọc, phụ đề, chữ tiêu đề, mask, LUT 3D, tua ngược, âm thanh gốc của clip. AI lập kế hoạch (R2) chưa có — không gọi API trả phí.
 
+## R1.1 (theo chấm điểm của Owner 16/12)
+
+- Footage mẫu `pc-fixture@2`: dựng lại case PC có cấu trúc đúng (khung nhôm + kính, rad 360 trên nóc, mainboard + VRM + M.2, AIO + pump, 4 thanh RAM, GPU nằm ngang có giá đỡ, 3 quạt trước, PSU shroud, bàn + tường). Mỗi clip có `subject` và đáp án vị trí bộ phận để kiểm tracker.
+- Bố cục rõ: shot highlight giữ 1 vật thể ~3,4 s (2 ô nhịp @140), cỡ vật thể ổn định, hành trình di chuyển có chủ đích. REQ-019 trong brief Benchmark A.
+
 ## Giới hạn đã biết
 
 - Nhạc ~170 BPM có thể bị nhận nửa nhịp (85): app CẢNH BÁO `tempo-half-double-ambiguous` kèm ứng viên, chưa tự sửa.
-- Vùng sản phẩm do máy đo (độ tin cậy 0.6), chưa có nhận dạng vật thể; "đã hoàn thiện" bắt buộc Owner xác nhận.
+- Vùng sản phẩm và vật thể do máy đo theo độ chi tiết/độ sáng (không phải nhận dạng ngữ nghĩa: chưa biết "đây là GPU"); footage thật nhiều chi tiết nền có thể tách vật thể kém hơn mẫu; "đã hoàn thiện" bắt buộc Owner xác nhận.
 - Cận chi tiết từ footage dọc 1080×1920 sang khung ngang 1080p phải phóng ~1.8× (mềm hơn). Footage ngang 4K sẽ nét hơn.
 - Chưa chạy trên Windows/footage thật của Owner; chưa đo RAM/tốc độ trên máy Owner.

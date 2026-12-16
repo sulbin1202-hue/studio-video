@@ -4,7 +4,8 @@ import path from 'node:path';
 import {probe, run, runOk, FrameReader} from './ffmpeg.mjs';
 import {measureLoudness} from './audio.mjs';
 import {containsRect} from './composition.mjs';
-import {cutFrames, sample, evaluate} from './timeline.mjs';
+import {cutFrames, sample, evaluate, srcTimeAt} from './timeline.mjs';
+import {analyzeFrame, findObjects, trackAt} from './catalog.mjs';
 
 const TW = 160;
 const TH = 90;
@@ -26,17 +27,21 @@ export async function measureFrames(file) {
     }
     luma.push(l / (TW * TH) / 255);
     diff.push(prev ? d / b.length / 255 : 0);
-    // cột đen: cột có độ sáng max < 12/255
-    let blackCols = 0;
-    for (let x = 0; x < TW; x++) {
+    // cột đen kiểu pillarbox: dải cột liền nhau TỪ MÉP trái/phải có độ sáng max < 12/255.
+    // (Vùng tối nằm giữa khung là nội dung cảnh — khe tối trong case — không phải viền đen; bản cũ đếm cả chúng.)
+    const dark = (x) => {
       let mx = 0;
       for (let y = 0; y < TH; y++) {
         const p = (y * TW + x) * 3;
         mx = Math.max(mx, b[p], b[p + 1], b[p + 2]);
       }
-      if (mx < 12) blackCols++;
-    }
-    edgeBlack.push(blackCols / TW);
+      return mx < 12;
+    };
+    let left = 0;
+    while (left < TW && dark(left)) left++;
+    let right = 0;
+    while (right < TW - left && dark(TW - 1 - right)) right++;
+    edgeBlack.push((left + right) / TW);
     thumbs.push(b);
     prev = b;
   }
@@ -157,7 +162,8 @@ export async function runQa({ct, brief, assets, finalFile, previewFile, outDir})
       } else if (typeof L.crop.x === 'object' || typeof L.crop.y === 'object') ok = true; // quét: phủ S theo thời gian
       else ok = containsRect(L.crop, S, 0.02);
       if (!ok) violations++;
-      const z = ((typeof L.crop.h === 'number' ? L.crop.h : 1) * a.video.h) / (L.dest.h * ct.output.height);
+      const hMin = typeof L.crop.h === 'number' ? L.crop.h : Math.min(...L.crop.h.keys.map((k) => k.v));
+      const z = (hMin * a.video.h) / (L.dest.h * ct.output.height);
       minZoom = Math.min(minZoom, z);
       comp.push(L.mode + (L.framing ? '/' + L.framing : ''));
     }
@@ -182,6 +188,65 @@ export async function runQa({ct, brief, assets, finalFile, previewFile, outDir})
     longest = Math.max(longest, run0);
   }
   add('no-filler', longest < 10 ? 'PASS' : 'FAIL', `Chuỗi khung đứng dài nhất ${longest} khung; không lặp khúc nguồn (validator CT chặn chồng nguồn)`);
+
+  // ---- shot highlight: đo trên FILE XUẤT vật thể có nằm đúng chỗ kế hoạch, tỉ lệ có ổn định ----
+  {
+    const heroes = ct.video.filter((c) => c.layers.some((L) => L.mode === 'track' && L.framing === 'hero'));
+    let hits = 0;
+    let tries = 0;
+    const scaleVar = [];
+    const per = [];
+    for (const c of heroes) {
+      const L = c.layers.find((x) => x.mode === 'track');
+      const a = byId.get(L.assetId);
+      const tr = a?.tracks?.find((x) => x.id === L.trackId);
+      if (!tr) continue;
+      const hs = [];
+      let h1 = 0;
+      let n1 = 0;
+      for (let f = 6; f < c.dur - 6; f += 6) {
+        const g = c.start + f;
+        const ev = evaluate(ct, g);
+        if (ev.transition) continue;
+        const o = trackAt(tr, srcTimeAt(L, c, f, fps));
+        if (!o) continue;
+        const cr = {x: sample(L.crop.x, f), y: sample(L.crop.y, f), w: sample(L.crop.w, f), h: sample(L.crop.h, f)};
+        const sc = sample(c.transform.scale ?? 1, f);
+        const ex = 0.5 + ((o.cx - cr.x) / cr.w - 0.5) * sc;
+        const ey = 0.5 + ((o.cy - cr.y) / cr.h - 0.5) * sc;
+        const fa = analyzeFrame(M.thumbs[g], TW, TH);
+        const objs = findObjects(fa.weight, TW, TH);
+        // Vị trí: đo trên file xuất — có khối nằm đúng chỗ kế hoạch (±10% khung).
+        // Cỡ: lấy cỡ KẾ HOẠCH trên màn hình (track nguồn qua khung cắt). Cỡ khối đo ở 160×90 không dùng được làm số
+        // đo cỡ: vật thể hay dính với bộ phận sát bên (quạt + khung case) nên nhảy 0,5 ↔ 1,0 dù hình thật ổn định.
+        const eh = (o.h / cr.h) * sc;
+        const ok = objs.some((b) => Math.hypot(b.cx - ex, (b.cy - ey) * (TH / TW)) < 0.1);
+        tries++;
+        n1++;
+        hs.push(eh);
+        if (ok) {
+          hits++;
+          h1++;
+        }
+      }
+      let v1 = null;
+      if (hs.length >= 3) {
+        // độ dao động bền vững (1,4826·MAD / trung vị): một khung tách/dính khối sai không làm hỏng số đo cả shot
+        const q = [...hs].sort((x, y) => x - y);
+        const m = q[q.length >> 1];
+        const dev = hs.map((x) => Math.abs(x - m)).sort((x, y) => x - y);
+        v1 = (1.4826 * dev[dev.length >> 1]) / m;
+        scaleVar.push(v1);
+      }
+      per.push({clip: c.id, sec: Math.round((c.dur / fps) * 10) / 10, track: L.trackId, asset: a.name, hit: n1 ? Math.round((h1 / n1) * 100) / 100 : null, sizeVar: v1 == null ? null : Math.round(v1 * 100) / 100, sizes: hs.map((x) => Math.round(x * 100) / 100), objectFill: L.framingInfo?.objectFill, path: L.framingInfo?.path});
+    }
+    const long = heroes.filter((c) => c.dur >= 2 * fps).length;
+    const hitRate = tries ? hits / tries : 0;
+    const sv = scaleVar.length ? Math.max(...scaleVar) : 1;
+    const need = Math.max(1, Math.round(ct.durationFrames / fps / 30)); // ~1 shot highlight mỗi 30 s (90 s → 3)
+    const ok = heroes.length >= need && long === heroes.length && hitRate >= 0.85 && sv <= 0.2;
+    add('hero-shots', ok ? 'PASS' : 'FAIL', `${heroes.length} shot highlight (cần ≥ ${need}; ${long} dài ≥ 2 s, ${heroes.map((c) => (c.dur / fps).toFixed(1) + ' s').join(', ')}). Vị trí đo trên file xuất: có vật thể đúng chỗ kế hoạch (±10% khung) ở ${pct(hits, tries)}% trong ${tries} khung mẫu (ngưỡng 85%). Cỡ vật thể trên màn hình THEO KẾ HOẠCH (track × khung cắt) dao động (MAD) lớn nhất ${(sv * 100).toFixed(0)}% (ngưỡng 20%); cỡ đo ở 160×90 không đủ tin cậy nên chưa dùng. Hành trình: từ đường 1/3 về giữa khung. Thẩm mỹ cần Owner chấm.`, {heroes: per, ownerReview: true});
+  }
   // ---- preview = render ----
   if (previewFile) {
     const P = await measureFrames(previewFile);

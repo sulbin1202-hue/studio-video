@@ -88,3 +88,15 @@ test('preflight: brief có MUST chưa có executor (giọng đọc) bị CHẶN 
 });
 
 test.after(() => fs.rmSync(dir, {recursive: true, force: true}));
+
+test('HỒI QUY đo cột đen: chỉ tính dải đen liền MÉP (pillarbox), vùng tối giữa cảnh không tính', async () => {
+  const f = path.join(dir, 'bars.mp4');
+  // khung 1-10: pillarbox 20% mỗi bên; khung 11-20: dải tối ở giữa (khe trong case), hai mép sáng
+  await runOk(['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=0x808080:size=320x180:rate=30:duration=0.34',
+    '-f', 'lavfi', '-i', 'color=c=0x808080:size=320x180:rate=30:duration=0.34', '-filter_complex',
+    '[0]drawbox=x=0:y=0:w=64:h=180:c=black:t=fill,drawbox=x=256:y=0:w=64:h=180:c=black:t=fill[a];[1]drawbox=x=120:y=0:w=80:h=180:c=black:t=fill[b];[a][b]concat=n=2:v=1[o]',
+    '-map', '[o]', '-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-crf', '10', f]);
+  const M = await measureFrames(f);
+  assert.ok(M.edgeBlack[3] > 0.3, `pillarbox đo được (${M.edgeBlack[3]})`);
+  assert.ok(M.edgeBlack[15] < 0.02, `dải tối giữa cảnh không bị tính là cột đen (${M.edgeBlack[15]})`);
+});
