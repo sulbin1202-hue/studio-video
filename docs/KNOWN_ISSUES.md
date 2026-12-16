@@ -33,3 +33,7 @@
 | QA11 | Minor | Prompt 4 chữ/giây vs timeline 3 | Tested H1-04 |
 | H2-brief | Major | Hai đường ghi brief (setLength vs op brief) | H2 |
 | H2-ledger | Major | Sổ chi phí chưa có số tiền; job chưa timeout/dedup | H2 |
+| P0DUR-beat | Major | Chưa phân tích nhịp nhạc (beat map); MUSIC_DRIVEN khớp nhịp phải chỉnh tay hoặc ghi ngoại lệ | Backlog, cần test trước khi tuyên bố |
+| P0DUR-fx | Minor | Chưa có speed ramp, zoom giật, glitch, SFX tự động (AI bị cấm ghi vào plan) | Backlog |
+| P0DUR-xfade-ram | Minor | Nối có chuyển cảnh mở mọi đoạn cùng lúc; chưa đo RAM với video dài | Theo dõi |
+| P0DUR-reapprove | Minor | Dự án cinematic/không lời đã duyệt ở bản cũ phải duyệt lại + dựng lại timeline | Theo thiết kế |

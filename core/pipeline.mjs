@@ -5,9 +5,10 @@
 // Độ dài video luôn lấy từ lengthOf(p) (cài đặt anh đặt). Không chỗ nào ở đây được ghi đè cài đặt đó.
 import {channelBrief} from './channels.mjs';
 import {rankSegments, segmentsForPrompt, coverageSummary} from './kho.mjs';
-import {SURVEY_SCHEMA, OPTIONS_SCHEMA, SCRIPT_SCHEMA, CHAPTER_SCHEMA, MAU_SCHEMA, surveyPrompt, optionsPrompt, chapterPrompt, revisePrompt, mauPrompt} from './prompts.mjs';
+import {SURVEY_SCHEMA, OPTIONS_SCHEMA, SCRIPT_SCHEMA, CHAPTER_SCHEMA, MAU_SCHEMA, EDIT_CHAPTER_SCHEMA, EDIT_SCRIPT_SCHEMA, silentOf, surveyPrompt, optionsPrompt, chapterPrompt, revisePrompt, mauPrompt} from './prompts.mjs';
+import {productionOf, planDuration, planIssues, eligibleSegments} from './production.mjs';
 import {fetchModel, parsePasted, modelDigest, khungText, copyCheck} from './mau.mjs';
-import {indexSegments, normalizeScript, analyze, speechSec} from './script.mjs';
+import {indexSegments, normalizeScript, analyze} from './script.mjs';
 import {addLog} from './projects.mjs';
 import {lengthOf, fmtTime} from './settings.mjs';
 import {durationBudget, chapterPlan} from './budget.mjs';
@@ -70,6 +71,12 @@ export function pasteModel(p, text) {
   return {...addLog(p, 'Anh Bin', `Dán lời video mẫu (${transcript.length} dòng).`), mau: {...p.mau, transcript, source: 'dan-tay', needPaste: false}, error: ''};
 }
 
+// Hồ sơ đưa vào đề bài. Dự án thuyết minh chưa đặt hồ sơ → null (đề bài y như bản cũ, vé và bản nháp cũ vẫn khớp).
+const briefProduction = (p) => {
+  const P = productionOf(p);
+  return P.explicit || P.profile !== 'NARRATION_DRIVEN' ? P : null;
+};
+
 // ---- Kịch bản khung: buổi họp đưa phương án ----
 // Số phút của phương án chỉ để hiện. Nằm ngoài khoảng anh đặt thì kéo về trong khoảng và ghi lại số AI đã nói.
 export function normalizeOptions(options, L) {
@@ -91,14 +98,17 @@ function planMauMeeting(ctx, p) {
   };
 }
 
+// Video không lời: chỉ đưa footage đúng chính sách nguồn của brief (ví dụ chỉ PC hoàn thiện).
+const briefCtx = (ctx, p) => (silentOf(briefProduction(p)) ? {...ctx, segments: eligibleSegments(p, ctx.segments)} : ctx);
+
 export function planMeeting(ctx, p) {
   if (p.mau?.url) return planMauMeeting(ctx, p);
-  const segs = pool(ctx, p.idea, MAX_PROMPT_SEGMENTS);
+  const segs = pool(briefCtx(ctx, p), p.idea, MAX_PROMPT_SEGMENTS);
   return {
     kind: 'hop',
     model: ctx.models.script,
     schema: OPTIONS_SCHEMA,
-    prompt: optionsPrompt({idea: p.idea, brief: channelBrief(ctx.channel), length: lengthOf(p), survey: surveyText(p.survey), coverage: coverageSummary(segs), segCount: segs.length, budget: durationBudget(p, ctx.segments).text}),
+    prompt: optionsPrompt({idea: p.idea, brief: channelBrief(ctx.channel), length: lengthOf(p), survey: surveyText(p.survey), coverage: coverageSummary(segs), segCount: segs.length, budget: durationBudget(p, ctx.segments).text, production: briefProduction(p)}),
   };
 }
 
@@ -160,8 +170,8 @@ function chapterCalls(ctx, p) {
       chapters: c.n,
       sec: c.sec,
       model: ctx.models.script,
-      schema: CHAPTER_SCHEMA,
-      prompt: chapterPrompt({brief: channelBrief(ctx.channel), option: opt, length: L, chapter: c, segments: segmentsForPrompt(segs), thumbSegments: segmentsForPrompt(thumbs), survey: surveyText(p.survey), khung: khungOf(p)}),
+      schema: silentOf(briefProduction(p)) ? EDIT_CHAPTER_SCHEMA : CHAPTER_SCHEMA,
+      prompt: chapterPrompt({brief: channelBrief(ctx.channel), option: opt, length: L, chapter: c, segments: segmentsForPrompt(segs), thumbSegments: segmentsForPrompt(thumbs), survey: surveyText(p.survey), khung: khungOf(p), production: briefProduction(p)}),
     };
   });
 }
@@ -190,7 +200,7 @@ export async function runScript(ctx, p) {
   const raws = all.map((c) => draft[callKey(c)]);
   const raw = mergeChapters(raws);
   const next = finishScript(ctx, {...p, scriptDraft: {open: false, parts: draft}}, raw, 'Phòng Biên kịch', `Viết kịch bản ${all.length} chương, ${raw.scenes.length} cảnh.`);
-  return {...next, script: withChapters(next.script, raws.map((r) => r.scenes?.length || 0))};
+  return {...next, script: withChapters(next.script, raws.map((r) => r.scenes?.length || 0), p)};
 }
 
 // Gộp các chương: cảnh nối tiếp; tiêu đề, mô tả, tag, thumbnail lấy từ chương 1.
@@ -209,17 +219,18 @@ export function mergeChapters(raws) {
 }
 
 // Mốc chương cho mô tả YouTube, tính từ thời gian đọc thật của từng cảnh.
-export function withChapters(script, sceneCounts) {
+export function withChapters(script, sceneCounts, project = null) {
   if (!script || sceneCounts.length < 2) return script;
   const starts = [];
-  let t = 0;
   let k = 0;
+  // Mốc cảnh lấy từ chính sách thời lượng chung (video không lời: theo hình; thuyết minh: theo lời).
+  const plan = planDuration(script, project || {});
+  const sceneStart = (si) => plan.beats.find((b) => b.si === si)?.start ?? plan.totalSec;
   script.scenes.forEach((sc, si) => {
     if (si === k) {
-      starts.push({start: Math.round(t), title: sc.text});
+      starts.push({start: Math.round(sceneStart(si)), title: sc.text});
       k += sceneCounts[starts.length - 1] || 1;
     }
-    t += sc.beats.reduce((a, b) => a + Math.max(1.5, speechSec(b.say)), 0);
   });
   const marks = starts.map((s, i) => `${fmtTime(i === 0 ? 0 : s.start)} ${s.title}`).join('\n');
   const description = /\n0:00 /.test(script.description) ? script.description : `${script.description}\n\n${marks}`.trim();
@@ -239,14 +250,14 @@ export function planRevise(ctx, p, request) {
   const req = String(request || '').trim().slice(0, 2000);
   if (!req || !p.script) return null;
   const used = p.script.scenes.flatMap((s) => s.beats.flatMap((b) => b.footage.map((f) => f.id)));
-  const list = pool(ctx, `${queryFor(p)} ${req}`, MAX_PROMPT_SEGMENTS);
+  const list = pool(briefCtx(ctx, p), `${queryFor(p)} ${req}`, MAX_PROMPT_SEGMENTS);
   const extra = ctx.segments.filter((s) => used.includes(s.id) && !list.includes(s));
   return {
     kind: 'sua-kich-ban',
     model: ctx.models.script,
-    schema: SCRIPT_SCHEMA,
+    schema: silentOf(briefProduction(p)) ? EDIT_SCRIPT_SCHEMA : SCRIPT_SCHEMA,
     outputHint: Math.max(4000, Math.ceil(JSON.stringify(p.script).length / 3) + 1000),
-    prompt: revisePrompt({brief: channelBrief(ctx.channel), script: p.script, request: req, segments: segmentsForPrompt([...extra, ...list]), khung: khungOf(p), length: lengthOf(p)}),
+    prompt: revisePrompt({brief: channelBrief(ctx.channel), script: p.script, request: req, segments: segmentsForPrompt([...extra, ...list]), khung: khungOf(p), length: lengthOf(p), production: briefProduction(p)}),
   };
 }
 
@@ -271,7 +282,7 @@ export function editScript(ctx, p, script) {
 export function approveScript(ctx, p, {now = Date.now(), exceptions = {}} = {}) {
   if (!p.script || !p.script.scenes.length) return {ok: false, project: p, error: 'Chưa có kịch bản để duyệt.'};
   const a = analyze(p.script, {project: p});
-  const issues = scriptIssues(p, {segments: ctx?.segments?.length ? ctx.segments : null, totalSec: a.totalSec, lengthOk: a.length.ok, lengthText: a.length.text});
+  const issues = [...scriptIssues(p, {segments: ctx?.segments?.length ? ctx.segments : null, totalSec: a.totalSec, lengthOk: a.length.ok, lengthText: a.length.text}), ...planIssues(p, ctx?.segments?.length ? ctx.segments : null)];
   const r = approveScope(p, 'script', issues, {hash: scriptHash(p), exceptions, now});
   if (!r.ok) return {...r, project: p};
   const note = (r.project.exceptions || []).filter((x) => x.scope === 'script' && x.at === now).map((x) => ` Ngoại lệ "${x.label}": ${x.reason}.`).join('');

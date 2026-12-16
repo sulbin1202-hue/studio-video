@@ -46,3 +46,8 @@ NOT TESTED: Claude thật, ElevenLabs thật, footage thật, PC của anh, cras
 | T-H1-01 | 2026-12-15 | claude/h1-stabilization | e2e/smoke-dev.mjs | không tạo thư mục Stable | 7/7 (main: 6/7) | PASS Linux, chờ Windows |
 | T-H1-03 | 2026-12-15 | claude/h1-stabilization | 2 dự án render, Dừng A | B vẫn xong, file lạ còn | đúng (main: hủy cả 2, xóa file lạ) | PASS |
 | T-H1-05 | 2026-12-15 | claude/h1-stabilization | job trễ STALE | lỗi lưu, không kẹt, không .dang.mp4 | đúng (main: không lưu) | PASS |
+| T-P0DUR-REPRO | 2026-12-16 | main aef1642 (2.0.7) | 7 cảnh × 2 câu lời rỗng, footage 90 s | 90 s | 21 s | FAIL (tái hiện lỗi) |
+| T-P0DUR-01..12 | 2026-12-16 | claude/fix-multiformat-duration | test/duration-policy.test.mjs (13 test, gồm render ffmpeg thật + ffprobe) | tất cả pass | 13/13 | PASS (mô phỏng, AI giả) |
+| T-P0DUR-ALL | 2026-12-16 | claude/fix-multiformat-duration | `npm test` | tất cả pass | 129/129 | PASS (mô phỏng) |
+| T-P0DUR-E2E | 2026-12-16 | claude/fix-multiformat-duration | e2e/ui-ca-luong.mjs (Electron thật, thuyết minh 10–15 phút, AI/ElevenLabs giả) | 12 bước, không hồi quy | render 776 s, kiểm ±0,5 s đạt | PASS (mô phỏng) |
+NOT TESTED (P0DUR): Windows, Claude thật, footage thật của anh, beat map (chưa có), dự án "Bật Lên Là Mê" thật.
