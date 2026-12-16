@@ -1,3 +1,7 @@
+# 15/12/2026 · H7-ANIM-01 Văn phòng 3D · TESTING
+
+Claude tiếp quản từ Codex (nhánh `codex/office-anim-01`, 3ed7f56). Làm trên `claude/project-thread-vn9qev` (base main 646d7ff, 2.0.6), chỉ đổi `ui/marketing-3d/` và `e2e/office-life.mjs`. 8 hamster có khung xương riêng, lưới dẫn đường, giờ rảnh ngẫu nhiên, họp demo 8 ghế, việc thật cắt ngang mô phỏng. Test giả lập 6/6, e2e Electron 8/8, `npm test` 116/116. CHƯA đo FPS thật trên Windows, chưa được Bin nghiệm thu. [Báo cáo](QA_REPORTS/H7_ANIM_01.md). Không merge main khi Bin chưa OK.
+
 # 15/12/2026 · H1 Critical Stabilization · READY_FOR_CODEX
 
 Claude là Lead Developer (bàn giao 15/12). Branch `claude/h1-stabilization` từ main 05c7183. H1-01…H1-05 xong, 116/116 test. Chờ Codex kiểm trên Windows theo [báo cáo H1](QA_REPORTS/H1_STABILIZATION.md). Không merge main khi Bin chưa OK. Codex vẫn giữ module văn phòng 3D.

@@ -25,8 +25,9 @@ const quality=$('#quality');
  function applyQuality(){resize();due=0;try{localStorage.setItem(preferences,quality.value)}catch{}}
  try{quality.value=localStorage.getItem(preferences)||'Medium'}catch{quality.value='Medium'}
  if(quality.selectedIndex<0)quality.value='Medium';
- motion=!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-navigate(0,office.rows);
+ // H7: the office is a live view, so movement is ON by default. Windows "Animation effects: off"
+ // (prefers-reduced-motion) used to freeze all 8 employees silently. Only bin's own toggle turns it off.
+ try{motion=localStorage.getItem(motionKey)!=='off'}catch{motion=true}
 window.onresize=resize;quality.onchange=applyQuality;resize();
  $('#defaults').onclick=()=>{quality.value='Medium';applyQuality()};
  $('#directory').onclick=()=>{$('#sheet').hidden=false;redrawBoard()};
@@ -45,28 +46,49 @@ window.onkeydown=e=>{if(e.key==='Escape'){if(document.body.classList.contains('f
 const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
 let due=0,last=-100,start=0,frames=0,times=[],bench=false;
 function tick(t){
+ if(!gl)return; // no WebGL2: engine.js already showed the message, stop the loop
  requestAnimationFrame(tick);
- if(!draw||window.suspendOffice||document.body.classList.contains('flat')||(document.hidden&&!bench))return;
- const limit=office.rendering||office.jobs?.some(j=>j.type==="render"&&j.status==="RUNNING")?8:levels[quality.selectedIndex][2];
+ if(!draw||window.suspendOffice||document.body.classList.contains('flat')||document.hidden||office.rendering||office.jobs?.some(j=>j.type==="render"&&['RUNNING','VALIDATING'].includes(j.status))){
+  navTime=t;lastPose=t;if(tourMode)tour.prev=null;last=-100;frames=0;start=t;return;
+ }
+ const limit=levels[quality.selectedIndex][2];
  if(t<due-1)return;
  due=Math.max(t-16,due)+1000/limit;
   if(bench){target[3]=.33*sin(t*.001);target[4]=.39+.18*cos(t*.001);night=Math.floor(t/6000)%2}
  if(!motion&&!dirty&&!bench&&Math.abs(night-nowNight)<.001&&target.every((v,i)=>Math.abs(v-pose[i])<.0001)){$('#meter').textContent='Tĩnh · Dừng vẽ';return}
  if(bench&&last>0)times.push(t-last);last=t;dirty=false;
- if(selectedRole){const w=walkers[selectedRole-1];target[0]=w.x;target[1]=1.14+.37*w.stand;target[2]=w.z+.06}
+ if(selectedRole){const w=walkers[selectedRole-1];target[0]=w.x;target[1]=(w.head?.[1]||1.05)-.08;target[2]=w.z+.04}
  if(tourMode)demoFrame(t);
  pose=pose.map((v,i)=>v+(target[i]-v)*.16);nowNight+=(night-nowNight)*.125;
  const [x,y,z,a,b,r]=pose,dir=[-sin(a)*cos(b),-sin(b),-cos(a)*cos(b)],eye=[x,y,z].map((v,i)=>v-dir[i]*r),right=[cos(a),0,-sin(a)],up=cross(right,dir);
  const aspect=canvas.width/canvas.height,Z=Math.min(2.04,aspect*1.46),zoom=[Z/aspect,Z];
- screen=walkers.map(walker=>{const d=sub([walker.x,1.19+walker.stand*.37,walker.z],eye),w=dot(d,dir);return [(1+dot(d,right)*zoom[0]/w)*canvas.clientWidth/2,(1-dot(d,up)*Z/w)*canvas.clientHeight/2,Math.max(20,canvas.clientHeight*.21*Z/w),w]});
+ screen=walkers.map(walker=>{const d=sub([walker.x,(walker.head?.[1]||1.05)-.02,walker.z],eye),w=dot(d,dir);return [(1+dot(d,right)*zoom[0]/w)*canvas.clientWidth/2,(1-dot(d,up)*Z/w)*canvas.clientHeight/2,Math.max(20,canvas.clientHeight*.21*Z/w),w]});
  poseRig(tourMode?tour.time*1000:t);draw(eye,dir,right,up,zoom,nowNight);
- if(tourMode)labels();
+ if(tourMode)labels();else lifeOverlay(eye,dir,right,up,Z);
  frames++;if(t-start>1000){$('#meter').textContent=canvas.width+' × '+canvas.height+' · '+Math.round(frames*1000/(t-start))+' FPS';frames=0;start=t}
+}
+// H7: speech/activity bubbles and DEMO / MÔ PHỎNG labels over the 3D view.
+function lifeOverlay(eye,dir,right,up,Z){
+ const layer=$('#life');if(!layer)return;
+ const project=p=>{const d=sub(p,eye),w=dot(d,dir);return w>.2?[(1+dot(d,right)*Z/(canvas.width/canvas.height)/w)*canvas.clientWidth/2,(1-dot(d,up)*Z/w)*canvas.clientHeight/2]:null};
+ let html='';
+ for(const a of walkers){
+  if(!a.bubble||!a.head)continue;
+  const s=project([a.head[0],a.head[1]+.28,a.head[2]]);if(!s)continue;
+  const sim=a.bubble==='💬'||a.bubble==='!';
+  html+='<i style="left:'+s[0].toFixed(0)+'px;top:'+s[1].toFixed(0)+'px">'+(a.talking&&a.bubble==='💬'?'💬…':a.bubble)+(sim?'<small>MÔ PHỎNG</small>':'')+'</i>';
+ }
+ const M=director.meeting;
+ if(M){const s=project([-6.95,2.35,3.4]);if(s)html+='<b class="'+(M.demo?'':'real')+'" style="left:'+s[0].toFixed(0)+'px;top:'+s[1].toFixed(0)+'px">'+(M.demo?(M.phase==='ending'?'HỌP DEMO · KẾT THÚC':'HỌP DEMO · MÔ PHỎNG'):'PHỐI HỢP · việc thật từ dự án')+'</b>'}
+ if(layer.innerHTML!==html)layer.innerHTML=html;
+ const busy=walkers.filter(a=>a.activity&&a.activity!=='work'&&a.activity!=='returning').length;
+ const chip=$('#simchip');chip.hidden=!busy&&!M;
+ chip.textContent='HOẠT CẢNH TỰ DO · MÔ PHỎNG · không tạo việc, không tốn chi phí';
 }
 // Start after tour controls have loaded.
 window.measure=async(seconds,q)=>{
  $('#quality').selectedIndex=q;resize();choose(0);bench=true;due=0;last=-100;times=[];
  await new Promise(r=>setTimeout(r,seconds*1000));bench=false;
- const fps=times.length*1000/times.reduce((a,b)=>a+b,0);
+ const fps=times.length?times.length*1000/times.reduce((a,b)=>a+b,0):0;
  return {resolution:[canvas.width,canvas.height],frames:times.length,fps:+fps.toFixed(2),p95:times.sort((a,b)=>a-b)[Math.floor(times.length*.95)],error:gl.getError()}
 };

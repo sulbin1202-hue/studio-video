@@ -1,49 +1,21 @@
-// Garment profile: hem, waist, chest, shoulder and collar. Continuous seams in local metres.
-function garment(x,id,coat){
- const wide=.98;
- const profile=[[.558,.179,.142],[.615,.183,.135],[.674,.167,.131],[.721,.139,.127],[.759,.136,.122],[.809,.156,.135],[.881,.173,.156],[.93,.176,.151],[.994,.192,.134],[1.024,.179,.112],[1.052,.086,.091]];
- const grid=profile.map(([y,w,d],j)=>Array.from({length:41},(_,i)=>{
-  const a=i*pi/20,fold=.004*sin(11*a+j*.34)*(.65+.35*cos(j*2.7));
-  return [[x+sin(a)*(wide*w+fold),y+.003*cos(4*a+j),-.157+(d+fold)*cos(a)],unit([sin(a),j>8?.68:.08,cos(a)]),coat,18,sin(a)*wide*w,y]
- }));
- for(let j=1;j<grid.length;j++)for(let i=0;i<40;i++){
-  const a=grid[j-1],b=grid[j];for(const p of [a[i],a[i+1],b[i],b[i],a[i+1],b[i+1]])vertex(...p)
- }
- {
-  // Seated drape follows the thigh rig.
-  joint=15;
-  for(let i=0;i<16;i++){
-   const at=(n,z)=>[x+.195*sin((n/16-.5)*pi),.552+.113*cos((n/16-.5)*pi)-z*.121+.003*cos(n*2.4),z];
-   const corners=[at(i,-.25),at(i+1,-.25),at(i+1,.182),at(i,.182)];
-   joint=15;quad(...corners,navy,3);
-   joint=16;quad(...corners.map(([x,y,z])=>[x,y-.002,z]),navy,3);
-  }
-  joint=1;
- }
-}
-function hands(x,k,h,skin,pen,coat){
- const wrist=[x+h,.816,.285],palm=[x+h,.806,.339];
- rod(wrist,palm,.025,skin,0,.03);
- ball(x+h,.811,.314,.028,.022,.032,skin);
- ball(...palm,.036,.019,.049,skin,0,20);
- const finger=(p,q,r,s)=>rod(p,q,r,skin,0,s,10);
- const thumb=[x+h-k*.048,.794,.38];
- finger([x+h-k*.021,.804,.324],[x+h-k*.04,.804,.355],.013,.01);
- finger([x+h-k*.04,.804,.355],thumb,.01,.008);
- ball(...thumb,.008,.008,.008,skin);
- for(let j=0;j<4;j++){
-  joint=(k<0?7:11)+j;
-  const dx=(j-1.5)*.016*k,length=[.065,.074,.068,.055][j],knuckle=[x+h+dx,.806,.361];
-  const mid=[x+h+dx*1.16,.804,.362+length*.55];
-  const tip=[x+h+dx*1.31,.791,.362+length];
-  finger(knuckle,mid,.008,.007);finger(mid,tip,.007,.0058);
-  ball(...mid,.007,.007,.008,skin,0,8);ball(...tip,.006,.006,.006,skin,0,8);
-  ball(tip[0],tip[1]+.004,tip[2]-.004,.004,.002,.006,0xefc7b2,0,8);
- }
- joint=k<0?3:4;
- const seam=[x+h,.815,.293];
- rod([x+h,.815,.274],seam,.036,coat,3,.033);
- rod(seam,[x+h,.815,.302],.031,cream,3,.03);
- if(pen)rod([x+h-.047,.786,.392],[x+h+.014,.925,.336],.004,ink,4);
- if(k<0){rod([x+h,.815,.261],[x+h,.815,.284],.037,ink,4);ball(x+h,.851,.272,.016,.005,.016,gold,4)}
-}
+// H7-ANIM-01 · Wardrobe and fur for the eight hamsters (index = role - 1).
+// fur: main coat, light: muzzle/cheek/belly, ear: inner ear, eye: iris tint.
+// jacket/shirt/pants/shoes + accent; extras are accessories added by models.js.
+const looks=[
+ {fur:0xd9a24e,light:0xfbefdc,ear:0xf1aaa6,jacket:0x2d3f5c,shirt:0xfdfaf3,pants:0x343a46,shoes:0x5a3726,accent:0xe0785a,
+  extras:['scarf','roundGlasses','pocketSquare'],note:'Áo blazer navy, khăn lụa san hô, kính tròn'},
+ {fur:0x9a6a43,light:0xf3e1c6,ear:0xe9a39c,jacket:0x5d7f9e,shirt:0xe9e6df,pants:0x2f3540,shoes:0x23262c,accent:0xd9a441,
+  extras:['cap','strap'],note:'Áo khoác denim, mũ lưỡi trai, dây máy ảnh'},
+ {fur:0xf6f1e8,light:0xffffff,ear:0xf5b2b4,jacket:0xc9a47c,shirt:0xfff8ef,pants:0x5b4a3e,shoes:0x7a4e35,accent:0xe58aa0,
+  extras:['cardigan','flowerClip','penEar'],note:'Cardigan be, kẹp hoa, bút sau tai'},
+ {fur:0x8f969e,light:0xe8eaec,ear:0xe7a7a6,jacket:0x1f2633,shirt:0x1f2633,pants:0x2a2f38,shoes:0x15171b,accent:0xb23b3b,
+  extras:['beret','turtleneck'],note:'Áo cổ lọ đen, mũ nồi đỏ'},
+ {fur:0xe8873f,light:0xfdeedd,ear:0xf0a29c,jacket:0x3b3f48,shirt:0xf2c14e,pants:0x2b2e35,shoes:0xf4f4f4,accent:0xf2c14e,
+  extras:['headphones','watch'],note:'Blazer than, sơ mi vàng, tai nghe'},
+ {fur:0xead3a8,light:0xfffaf0,ear:0xf2b0ab,jacket:0xb9a68a,shirt:0xb9d3ea,pants:0x4a4f58,shoes:0x6b4a33,accent:0x3e6fa3,
+  extras:['vest','bigHeadphonesNeck','bowtie'],note:'Gile be, sơ mi xanh nhạt, nơ'},
+ {fur:0x3f4148,light:0xf7f5f0,ear:0xd99a9a,jacket:0x4c6a8c,shirt:0xffffff,pants:0x333845,shoes:0x2a1f1a,accent:0x2f9e8f,
+  extras:['squareGlasses','lanyard'],note:'Blazer xanh đá, kính vuông, thẻ kiểm định'},
+ {fur:0x6a442f,light:0xf0dcc4,ear:0xe49c93,jacket:0x223450,shirt:0xffffff,pants:0x223450,shoes:0x3b2418,accent:0xc9a24a,
+  extras:['vest','bowtie','watch'],note:'Gile navy, nơ vàng, đồng hồ'}
+];

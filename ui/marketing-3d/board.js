@@ -40,7 +40,7 @@ function redrawBoard(){
    block(box,'small',[t.id,t.rev,t.artifactId].filter(Boolean).join(' / '));
    if(t.output)block(box,'p',t.output);
    for(const op of ['open','feedback','revision','pause','cancel','review']){
-    if(office.online&&send&&t.actions?.includes(op))block(box,'button',op,()=>request(op,t));
+    if(!office.demo&&office.online&&send&&t.actions?.includes(op))block(box,'button',op,()=>request(op,t));
    }
   }
   for(const k of ['skills','certifications','training','feedback','qa','inputs','limitations']){
@@ -48,12 +48,14 @@ function redrawBoard(){
    if(Array.isArray(values)&&values.length)block(panel,'p',k+' · '+values.join(' · '));
   }
   for(const e of r.history.slice(0,5))block(panel,'p',e.kind+' · '+e.rev);
-  if(send&&office.online)for(const op of ['assign','training'])if(office.actions?.includes(op))block(panel,'button',op,()=>request(op));
+  if(send&&office.online&&!office.demo)for(const op of ['assign','training'])if(office.actions?.includes(op))block(panel,'button',op,()=>request(op));
  }
  block(panel,'p','Hiệu quả chiến dịch · '+(office.metrics?.source&&office.metrics?.period?[office.metrics.source,office.metrics.period,office.metrics.summary].join(' · '):'Chưa kết nối'));
  block(panel,'button',office.demo?'Thoát dữ liệu thử':'Xem tình huống thử',()=>office.demo?disconnect():demo()).disabled=!!bridge;
-  if(!bridge)block(panel,'button','Thử lối đi họp',()=>demo(true));
- block(panel,'button',motion?'Dừng cử động':'Bật cử động',()=>{motion=!motion;dirty=true;redrawBoard()});
+  const meet=block(panel,'button',demoMeetingActive()?'Kết thúc họp (demo)':'Gọi họp (demo)',()=>{const r=toggleDemoMeeting();dirty=true;redrawBoard();if(r==='few')block($('#sheet'),'p','Cần ít nhất 2 nhân viên đang rảnh để họp demo.');if(r==='busy')block($('#sheet'),'p','Đang có cuộc họp khác, chờ kết thúc.')});
+  meet.disabled=!!tourMode;
+ block(panel,'small','DEMO / mô phỏng · hoạt cảnh không tạo công việc hoặc chi phí');
+ block(panel,'button',motion?'Dừng cử động':'Bật cử động',()=>{motion=!motion;try{localStorage.setItem(motionKey,motion?'on':'off')}catch{};dirty=true;redrawBoard()});
 }
 function focusPerson(id){choose(views.findIndex(v=>v[5]===id));$('#sheet').hidden=false;redrawBoard()}
 function request(op,task){
@@ -66,12 +68,12 @@ function request(op,task){
 function update(snapshot){
  office=snapshot;dirty=true;redrawBoard();
  if(selectedRole)$('#card').lastChild.textContent=seats[selectedRole-1][1]+' · '+stateNames[office.rows[selectedRole-1].state];
- $('#mode').textContent=office.demo?'MÔ PHỎNG':office.online?'ĐÃ KẾT NỐI':'NGOẠI TUYẾN';
+ $('#mode').textContent=office.demo?'DEMO / mô phỏng':office.online?'ĐÃ KẾT NỐI':'NGOẠI TUYẾN';
  if(typeof draw==='function')updateAtlas();
 }
 function disconnect(){
  bridge?.close();bridge=null;
- walkers.forEach((w,i)=>{Object.assign(w,{x:seats[i][2],z:seats[i][3]-.14,path:null,at:0,yaw:0,stand:0,walk:0,session:null})});moving=-1;blends.fill(0);send=null;update(normalize({online:false}));choose(0);
+ resetOffice();blends.fill(0);send=null;update(normalize({online:false}));choose(0);
 }
 window.BinOffice={
  connect(projectId,handler){
