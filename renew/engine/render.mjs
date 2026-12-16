@@ -9,7 +9,7 @@ import path from 'node:path';
 import os from 'node:os';
 import {ffmpegPath, runOk, probe} from './ffmpeg.mjs';
 import {evaluate, srcTimeAt} from './timeline.mjs';
-import {SourceStream, renderFrame, cropUnion} from './compositor.mjs';
+import {SourceStream, renderFrame, cropUnion, cropMin} from './compositor.mjs';
 import {mixAudio, measureLoudness} from './audio.mjs';
 
 // Kích thước bộ đệm làm việc của một layer: đủ nét cho khung ra (kể cả punch zoom ~1.3x), không lớn hơn cần.
@@ -17,8 +17,7 @@ function workSize(layer, clip, W, H) {
   const reg = cropUnion(layer.crop, clip.dur);
   const pxW = reg.w * layer.video.w;
   const pxH = reg.h * layer.video.h;
-  const crop0w = typeof layer.crop.w === 'number' ? layer.crop.w : 1;
-  const crop0h = typeof layer.crop.h === 'number' ? layer.crop.h : 1;
+  const {w: crop0w, h: crop0h} = cropMin(layer.crop, clip.dur);
   const destW = layer.dest.w * W * 1.35 * (reg.w / crop0w);
   const destH = layer.dest.h * H * 1.35 * (reg.h / crop0h);
   let k = Math.min(1, destW / pxW, destH / pxH);

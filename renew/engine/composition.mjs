@@ -94,3 +94,79 @@ export function effectiveZoom(asset, layer, output, extraScale = 1) {
   const ch = (typeof layer.crop.h === 'number' ? layer.crop.h : 1) * asset.video.h;
   return ch / (layer.dest.h * output.height * extraScale);
 }
+
+// ---------- khung bám vật thể (shot highlight / cận chi tiết) ----------
+// Khung ra luôn đúng tỉ lệ đầu ra; cỡ khung cố định theo CỠ TRUNG VỊ của vật thể trong shot (tỉ lệ vật thể ổn định),
+// đẩy máy chậm `push`; tâm khung bám vật thể (đã làm mượt) sao cho vật thể đi theo HÀNH TRÌNH thiết kế trên màn hình:
+// từ đường 1/3 (bên `dir`) về giữa khung. Trả crop có keyframe x, y, w, h (chuẩn hoá nguồn).
+const easeIO = (u) => u * u * (3 - 2 * u);
+export function trackFraming(asset, track, {dur, timeAt, output, trackAt, fill = 0.5, push = 0.06, drift = 0.14, dir = 1, py = 0.5, step = 3}) {
+  const W = asset.video.w;
+  const H = asset.video.h;
+  const ro = output.width / output.height;
+  const fs = [];
+  for (let f = 0; f < dur; f += step) fs.push(f);
+  fs.push(dur);
+  let last = null;
+  const raw = fs.map((f) => {
+    const o = trackAt(track, timeAt(f)) || last;
+    last = o || last;
+    return o;
+  });
+  if (!raw.some(Boolean)) return null;
+  const first = raw.find(Boolean);
+  for (let k = 0; k < raw.length; k++) raw[k] = raw[k] || (k ? raw[k - 1] : first);
+  // làm mượt tâm (trung bình trượt ~0,5 s) để khung không giật theo nhiễu đo
+  const half = Math.max(1, Math.round(15 / step / 2));
+  const avg = (k, key, hw) => {
+    let a = 0;
+    let n = 0;
+    for (let j = Math.max(0, k - hw); j <= Math.min(raw.length - 1, k + hw); j++) {
+      a += raw[j][key];
+      n++;
+    }
+    return a / n;
+  };
+  // cỡ vật thể làm mượt dài hơn (~1 s): khung co giãn theo vật thể (máy quay tiến/lùi) để tỉ lệ vật thể trên màn hình ổn định
+  const sm = raw.map((_, k) => ({cx: avg(k, 'cx', half), cy: avg(k, 'cy', half), w: avg(k, 'w', 2 * half), h: avg(k, 'h', 2 * half)}));
+  const med = (k) => raw.map((o) => o[k]).sort((a, b) => a - b)[raw.length >> 1];
+  const m0 = maxCrop(W, H, ro);
+  const minH = Math.min(m0.h, output.height / 2 / H); // không phóng quá 2× so với nguồn
+  const need = (o) => Math.min(Math.max(o.h / fill, (o.w * W) / (0.75 * H * ro), minH), m0.h); // chiều cao khung để vật thể chiếm ~fill
+  const h0 = need({h: med('h'), w: med('w')});
+  // Hành trình đi theo trục còn chỗ (nguồn dọc → khung ngang gần kín bề ngang: đi theo chiều dọc, từ dưới lên giữa)
+  const w0 = (h0 * ro * H) / W;
+  const axis = (1 - w0) / w0 >= (1 - h0) / h0 ? 'x' : 'y';
+  // Hướng hành trình: thử hướng được giao, nếu khung bị mép nguồn chặn (vật thể sát mép) thì đi hướng ngược lại
+  const a = path(dir);
+  const best = a.clamped > 0.1 * fs.length ? [a, path(-dir)].sort((p, q) => p.clamped - q.clamped)[0] : a;
+  return {
+    crop: {x: {keys: best.keys.x}, y: {keys: best.keys.y}, w: {keys: best.keys.w}, h: {keys: best.keys.h}},
+    info: {objectFill: Math.round((med('h') / h0) * 100) / 100, clampedShare: Math.round((best.clamped / fs.length) * 100) / 100, zoom: Math.round(((h0 * H) / output.height) * 100) / 100, path: {axis, from: axis === 'x' ? [0.5 + best.dir * drift, py] : [0.5, py + best.dir * drift], to: [0.5, py]}},
+  };
+
+  function path(dir) {
+    const keys = {x: [], y: [], w: [], h: []};
+    let clamped = 0;
+    fs.forEach((f, k) => {
+      const u = dur ? f / dur : 0;
+      const h = Math.max(minH, need(sm[k]) * (1 - push * easeIO(u)));
+      const w = (h * ro * H) / W;
+      const d = dir * drift * (1 - easeIO(u)); // vị trí vật thể trên màn hình: đường 1/3 → giữa
+      const px = axis === 'x' ? 0.5 + d : 0.5;
+      const pyy = axis === 'y' ? py + d : py;
+      let x = sm[k].cx - px * w;
+      let y = sm[k].cy - pyy * h;
+      const cx = Math.min(Math.max(x, 0), 1 - w);
+      const cy = Math.min(Math.max(y, 0), 1 - h);
+      if (Math.abs(cx - x) > 0.02 * w || Math.abs(cy - y) > 0.02 * h) clamped++;
+      x = cx;
+      y = cy;
+      keys.x.push({f, v: x, ease: 'linear'});
+      keys.y.push({f, v: y, ease: 'linear'});
+      keys.w.push({f, v: w, ease: 'linear'});
+      keys.h.push({f, v: h, ease: 'linear'});
+    });
+    return {keys, clamped, dir};
+  }
+}

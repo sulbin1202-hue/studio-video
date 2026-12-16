@@ -1,7 +1,7 @@
 // Capability Registry: danh sách thao tác engine THỰC THI được. Mỗi op có executor (hàm trong compositor/audio)
 // và test chứng minh. Không có trong registry = engine không làm được → planner không được dùng, preflight báo trước.
 // Thêm op mới: thêm executor + test golden, rồi mới thêm ở đây (status 'verified' chỉ khi test chạy thật PASS).
-export const REGISTRY_VERSION = '0.1.0';
+export const REGISTRY_VERSION = '0.2.0';
 
 export const OPS = Object.freeze({
   'clip.video': {status: 'verified', executor: 'compositor.drawLayer', test: 'test/render.test.mjs'},
@@ -11,6 +11,7 @@ export const OPS = Object.freeze({
   'composition.reframe': {status: 'verified', executor: 'composition.resolve', test: 'test/composition.test.mjs'},
   'composition.panscan': {status: 'verified', executor: 'composition.resolve + compositor.cropUnion', test: 'test/composition.test.mjs'},
   'composition.split': {status: 'verified', executor: 'composition.resolve', test: 'test/composition.test.mjs'},
+  'composition.track': {status: 'verified', executor: 'catalog.buildTracks + composition.trackFraming (khung bám vật thể, keyframe x/y/w/h)', test: 'test/tracking.test.mjs'},
   'composition.fit-background': {status: 'verified', executor: 'composition.resolve + compositor.background', test: 'test/composition.test.mjs'},
   'transform.keyframes': {status: 'verified', executor: 'timeline.sample', test: 'test/timeline.test.mjs'},
   'motion.punch': {status: 'verified', executor: 'planner→transform.keyframes', test: 'test/render.test.mjs'},

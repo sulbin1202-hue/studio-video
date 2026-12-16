@@ -92,19 +92,35 @@ export function boxBlur(src, w, h, radiusFrac) {
 
 // Vùng nguồn hợp mọi giá trị crop (crop có keyframe → quét).
 export function cropUnion(crop, dur) {
-  const xs = [];
-  const ys = [];
-  for (let f = 0; f <= dur; f += Math.max(1, Math.floor(dur / 24))) {
-    xs.push(val(crop.x, f));
-    ys.push(val(crop.y, f));
+  // Hợp mọi khung cắt trong clip (x, y, w, h đều có thể có keyframe: khung bám vật thể đổi cả vị trí lẫn cỡ).
+  let x0 = 1;
+  let y0 = 1;
+  let x1 = 0;
+  let y1 = 0;
+  const step = Math.max(1, Math.floor(dur / 48));
+  for (let f = 0; f <= dur + step - 1; f += step) {
+    const g = Math.min(f, dur);
+    const x = val(crop.x, g);
+    const y = val(crop.y, g);
+    x0 = Math.min(x0, x);
+    y0 = Math.min(y0, y);
+    x1 = Math.max(x1, x + val(crop.w, g));
+    y1 = Math.max(y1, y + val(crop.h, g));
   }
-  xs.push(val(crop.x, dur));
-  ys.push(val(crop.y, dur));
-  const w = val(crop.w, 0);
-  const h = val(crop.h, 0);
-  const x0 = Math.min(...xs);
-  const y0 = Math.min(...ys);
-  return {x: x0, y: y0, w: Math.min(1 - x0, Math.max(...xs) - x0 + w), h: Math.min(1 - y0, Math.max(...ys) - y0 + h)};
+  x0 = Math.max(0, x0);
+  y0 = Math.max(0, y0);
+  return {x: x0, y: y0, w: Math.min(1, x1) - x0, h: Math.min(1, y1) - y0};
+}
+// Khung cắt nhỏ nhất trong clip (độ phóng lớn nhất) — quyết định độ phân giải cần đọc nguồn.
+export function cropMin(crop, dur) {
+  let w = 1;
+  let h = 1;
+  const step = Math.max(1, Math.floor(dur / 48));
+  for (let f = 0; f <= dur + step - 1; f += step) {
+    w = Math.min(w, val(crop.w, Math.min(f, dur)));
+    h = Math.min(h, val(crop.h, Math.min(f, dur)));
+  }
+  return {w, h};
 }
 
 // ---------- vẽ ----------

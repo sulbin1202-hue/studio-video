@@ -23,6 +23,7 @@ export const REQUIREMENT_KINDS = Object.freeze({
   loudness: {ops: ['audio.loudness'], qa: 'loudness'},
   narration: {ops: ['voice.narration'], qa: 'narration'},
   subtitles: {ops: ['text.subtitle'], qa: 'subtitles'},
+  'hero-shots': {ops: ['composition.track'], qa: 'hero-shots'},
   'no-filler': {ops: [], qa: 'no-filler'},
   'preview-parity': {ops: [], qa: 'preview-parity'},
 });
@@ -56,6 +57,7 @@ export function benchmarkABrief() {
       ['loudness', 'SHOULD', 'Âm lượng chuẩn YouTube (≈ −14 LUFS)'],
       ['no-filler', 'MUST', 'Không lặp hoặc freeze để lấp thời lượng'],
       ['preview-parity', 'MUST', 'Preview giống bản xuất'],
+      ['hero-shots', 'MUST', 'Shot highlight: giữ 1 vật thể vài giây; bố cục rõ (tỉ lệ vật thể ổn định, hành trình di chuyển có chủ đích)'],
     ],
   });
 }

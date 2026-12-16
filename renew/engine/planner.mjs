@@ -1,11 +1,11 @@
 // Editorial planner theo LUẬT (rule-based, KHÔNG phải AI): biến brief + Music Map + catalog thành Canonical Timeline.
 // Mỗi quyết định có lý do, mốc neo (beat/downbeat/section) và REQ-ID. Đây là "plan mẫu có nhãn rõ" để kiểm engine
 // (issue #20 R1); planner AI ở R2 sẽ xuất cùng định dạng quyết định và đi qua cùng validator.
-import {compose, fitsSafe, maxCrop} from './composition.mjs';
-import {CT_SCHEMA, srcSpan, validate, remapTable} from './timeline.mjs';
-import {eligibility, interestCenter} from './catalog.mjs';
+import {compose, fitsSafe, maxCrop, trackFraming} from './composition.mjs';
+import {CT_SCHEMA, srcSpan, srcTimeAt, validate, remapTable} from './timeline.mjs';
+import {eligibility, interestCenter, trackAt, visibleSpan} from './catalog.mjs';
 
-export const PLANNER = 'rule-velocity@1.0.0';
+export const PLANNER = 'rule-velocity@1.1.0';
 
 const reqOf = (brief, kind) => brief.requirements.filter((r) => r.kind === kind).map((r) => r.id);
 
@@ -42,19 +42,23 @@ export function cutGrid(music, win, fps) {
   const TOL = 0.05;
   const secOf = (t) => music.sections.find((s) => t >= s.start - TOL && t < s.end - TOL) || music.sections.at(-1);
   const cuts = [0];
+  const heroAt = new Set();
   let k = 0;
   while (k < beats.length) {
     const t = beats[k];
     const s = secOf(t);
     const barInSec = Math.floor(((t - s.start) / (s.end - s.start)) * s.bars + 1e-6);
     let step;
-    if (s.label === 'intro' || s.label === 'outro') step = 8;
-    else if (s.label === 'break') step = 4;
+    const beatInSec = Math.round(((t - s.start) / (s.end - s.start)) * s.bars * 4); // độ dài beat suy từ section, không cần tempo
+    let hero = false;
+    if (s.label === 'intro' || s.label === 'outro' || s.label === 'break') [step, hero] = [8, true]; // shot highlight 2 ô nhịp
     else if (s.label === 'build') step = barInSec < s.bars / 2 ? 4 : barInSec < s.bars - 1 ? 2 : 1;
+    else if (s.bars >= 12 && barInSec === 6 && beatInSec % 4 === 0) [step, hero] = [8, true]; // drop dài: "thở" 2 ô nhịp giữa drop, giữ 1 vật thể
     else step = barInSec % 4 === 3 ? 1 : 2; // drop: 2 beat, ô thứ 4 mỗi cụm dồn 1 beat
     // không vượt ranh giới section
     let j = k + 1;
     while (j < k + step && j < beats.length && secOf(beats[j]) === s) j++;
+    if (hero) heroAt.add(fr(t));
     if (j < beats.length) {
       const f = fr(beats[j]);
       if (f > cuts.at(-1) && f < N) cuts.push(f);
@@ -65,7 +69,7 @@ export function cutGrid(music, win, fps) {
   return cuts.slice(0, -1).map((a, i) => {
     const t = win.start + a / fps;
     const bi = beats.findIndex((x) => Math.abs(fr(x) - a) <= 1);
-    return {a, b: cuts[i + 1], section: secOf(t), beatIdx: bi, downbeat: bi >= 0 && down.has(beats[bi].toFixed(3))};
+    return {a, b: cuts[i + 1], section: secOf(t), beatIdx: bi, downbeat: bi >= 0 && down.has(beats[bi].toFixed(3)), hero: heroAt.has(a) && cuts[i + 1] - a >= fps * 1.5};
   });
 }
 
@@ -85,6 +89,7 @@ export function planVelocity({brief, assets, music, seed = 7, fromSection = null
     color: reqOf(brief, 'color-grade'),
     sfx: reqOf(brief, 'sfx'),
     src: [...reqOf(brief, 'source-finished'), ...reqOf(brief, 'source-rgb-on')],
+    hero: reqOf(brief, 'hero-shots'),
   };
   const {eligible, rejected} = eligibility(assets, brief);
   if (!eligible.length) return {ok: false, error: 'Không có footage đúng chính sách nguồn.', rejected};
@@ -128,6 +133,31 @@ export function planVelocity({brief, assets, music, seed = 7, fromSection = null
     cands.sort((x, y) => x.uses - y.uses || (prefer ? prefer(y.a) - prefer(x.a) : 0) || y.end - y.free - (x.end - x.free));
     return cands[0];
   };
+  // Track phủ trọn [t0, t1] của nguồn, đủ nổi bật; chọn track nặng nhất.
+  const bestTrack = (a, t0, t1) => (a.tracks || []).filter((tr) => tr.t0 <= t0 + 0.13 && tr.t1 >= t1 - 0.13 && tr.mass >= 0.06).sort((x, y) => y.mass - x.mass)[0] || null;
+  // Shot highlight: tìm (nguồn, track, điểm vào) sao cho track phủ trọn đoạn cần, ưu tiên vật thể nổi bật, đổi vật thể giữa các highlight.
+  const usedHero = new Set();
+  const pickHero = (need, avoid) => {
+    let best = null;
+    for (const p of pool) {
+      if (avoid.has(p.a.id)) continue;
+      for (const tr of p.a.tracks || []) {
+        const vis = visibleSpan(tr);
+        if (!vis) continue;
+        // ưu tiên chủ thể gọn: khối dài (tỉ lệ cạnh > ~1,6:1 theo pixel) hay là 2 bộ phận sát nhau bị dính thành 1
+        // (lỗi cũ: dải GPU + quạt giữa của wide-front-v → khung nhắm vào khoảng trống giữa hai bộ phận)
+        const asp = (tr.medW * p.a.video.w) / (tr.medH * p.a.video.h);
+        const compact = Math.min(1, 1.6 / Math.max(asp, 1 / asp));
+        const start = Math.max(p.free + 0.05, vis.t0 + 0.05);
+        if (start + need > Math.min(vis.t1 - 0.05, p.end) || tr.mass < 0.08) continue;
+        const score = (tr.mass * compact ** 2 * (usedHero.has(p.a.id) ? 0.3 : 1)) / (1 + p.uses);
+        if (!best || score > best.score) best = {p, track: tr, start, score};
+      }
+    }
+    if (best) usedHero.add(best.p.a.id);
+    return best;
+  };
+  let heroN = 0;
   const shortage = [];
   const video = [];
   let lastAsset = null;
@@ -142,7 +172,8 @@ export function planVelocity({brief, assets, music, seed = 7, fromSection = null
     let time = {mode: 'constant', speed: 1};
     let timeReason = 'Tốc độ thường';
     let timeReq = [];
-    if (label === 'intro' || label === 'outro') [time, timeReason] = [{mode: 'constant', speed: 0.6}, 'Slow-motion điện ảnh ở phần êm'];
+    if (s.hero && label === 'drop') [time, timeReason, timeReq] = [{mode: 'curve', keys: [{u: 0, v: 0.5, ease: 'linear'}, {u: 0.8, v: 0.5, ease: 'inQuad'}, {u: 1, v: 2.5}]}, 'Highlight slow-motion giữa drop, tăng tốc vào cắt kế', R.ramp];
+    else if (label === 'intro' || label === 'outro') [time, timeReason] = [{mode: 'constant', speed: 0.6}, 'Slow-motion điện ảnh ở phần êm'];
     else if (label === 'break') [time, timeReason] = [{mode: 'constant', speed: 0.5}, 'Slow-motion nghỉ nhịp'];
     else if (label === 'build' && dur <= Math.round((60 / music.tempo.bpm) * fps * 1.1)) [time, timeReason, timeReq] = [{mode: 'curve', keys: [{u: 0, v: 1, ease: 'inQuad'}, {u: 1, v: 3.5}]}, 'Ramp tăng tốc dồn vào drop', R.ramp];
     else if (label === 'drop' && dur >= 14) [time, timeReason, timeReq] = [{mode: 'curve', keys: [{u: 0, v: 0.35, ease: 'linear'}, {u: 0.45, v: 0.35, ease: 'inExpo'}, {u: 1, v: 4}]}, 'Velocity ramp: chậm đúng nhịp đánh, tăng tốc vào cắt kế', R.ramp];
@@ -176,6 +207,29 @@ export function planVelocity({brief, assets, music, seed = 7, fromSection = null
         compReason = 'Split 3 ô dọc ở nhịp mở drop: giữ trọn sản phẩm footage dọc, đủ khung ngang';
       }
     }
+    const preHandle = preT ? Math.ceil(preT.dur / 2) : 0;
+    const timeAtFor = (inn) => {
+      const lay = {in: inn + (preHandle * startSpeed) / fps, time};
+      return (f) => srcTimeAt(lay, {dur}, f, fps);
+    };
+    const isLastOutro = label === 'outro' && i === shots.length - 1;
+    if (s.hero && !layers.length && !isLastOutro) {
+      // Shot highlight: 1 vật thể có track phủ trọn đoạn nguồn cần dùng; khung bám vật thể, tỉ lệ ổn định, hành trình thiết kế.
+      const h = pickHero(need, avoid);
+      if (h) {
+        h.p.free = h.start - 0.05; // bỏ qua (không dùng) phần nguồn trước vật thể; không lặp nguồn
+        const L0 = mkLayer(h.p, {crop: {x: 0, y: 0, w: 1, h: 1}, dest: {x: 0, y: 0, w: 1, h: 1}}, time, need, 'hero');
+        const fr = trackFraming(h.p.a, h.track, {dur, timeAt: timeAtFor(L0.in), output: out, trackAt, fill: 0.5, push: 0.07, drift: 0.13, dir: heroN % 2 ? -1 : 1});
+        if (fr) {
+          L0.crop = fr.crop;
+          L0.trackId = h.track.id;
+          L0.framingInfo = fr.info;
+          layers.push({...L0, mode: 'track'});
+          heroN++;
+          compReason = `Shot highlight ${(dur / fps).toFixed(1)} s: bám 1 vật thể (${h.track.id} của ${h.p.a.name}), vật thể chiếm ~${Math.round(fr.info.objectFill * 100)}% chiều cao khung, đi từ đường 1/3 về giữa`;
+        }
+      }
+    }
     if (!layers.length) {
       const p = pickAsset(need, avoid, (a) => (label === 'drop' ? a.stats.vivid : 0));
       if (!p) {
@@ -183,32 +237,38 @@ export function planVelocity({brief, assets, music, seed = 7, fromSection = null
         return;
       }
       const a = p.a;
-      let comp;
+      let comp = null;
+      const t0 = p.free + 0.05;
       if (a.orientation !== 'portrait') {
         comp = compose(a, out, {mode: 'fill'});
         compReason = 'Footage ngang: phủ kín khung, giữ vùng sản phẩm';
       } else if (fitsSafe(a, ro)) {
         comp = compose(a, out, {mode: 'reframe'});
         compReason = 'Dọc nhưng sản phẩm lọt khung ngang: reframe bám vùng sản phẩm';
-      } else if (label === 'drop' || label === 'build') {
-        // cận chi tiết: khung ngang lấy trong vùng sản phẩm (không lệch ra ngoài sản phẩm)
-        // Cận chi tiết: đặt khung ngang vào dải có nhiều điểm nhìn nhất (LED/quạt/chi tiết) trong đúng đoạn nguồn sẽ dùng.
-        const S = a.safeRegion;
-        const t0 = p.free + 0.05;
-        const span = maxCrop(a.video.w, a.video.h, ro).h;
-        const ic = interestCenter(a, t0, t0 + need, span, 'y');
-        const cy = ic ? ic.center : S.y + S.h * (0.2 + 0.6 * rand());
-        comp = compose(a, out, {mode: 'reframe', cy});
-        comp.framing = 'detail';
-        compReason = ic ? `Cận chi tiết (footage dọc): khung ngang đặt vào dải nhiều chi tiết nhất (${Math.round(ic.share * 100)}% trọng số hình trong khung)` : 'Cận chi tiết (footage dọc): khung ngang đặt trong vùng sản phẩm';
-      } else if (label === 'outro' && i === shots.length - 1) {
+      } else if (isLastOutro) {
         comp = compose(a, out, {mode: 'fit-background', cx: 0.5});
         compReason = 'Kết: thấy trọn sản phẩm trên nền thiết kế (chính clip phóng to, mờ, tối)';
+      } else if (label === 'drop' || label === 'build') {
+        // Cận chi tiết từ footage dọc: ưu tiên khung bám vật thể (track); không có track thì đặt vào dải nhiều chi tiết nhất.
+        const tr = bestTrack(a, t0, t0 + need);
+        const fr = tr && trackFraming(a, tr, {dur, timeAt: timeAtFor(t0), output: out, trackAt, fill: 0.32, push: 0, drift: 0});
+        if (fr) {
+          comp = {mode: 'track', layers: [{crop: fr.crop, dest: {x: 0, y: 0, w: 1, h: 1}}], framing: 'detail', info: fr.info, trackId: tr.id};
+          compReason = `Cận chi tiết bám vật thể ${tr.id} (vật thể ~${Math.round(fr.info.objectFill * 100)}% chiều cao khung, tâm khung theo vật thể)`;
+        } else {
+          const S = a.safeRegion;
+          const span = maxCrop(a.video.w, a.video.h, ro).h;
+          const ic = interestCenter(a, t0, t0 + need, span, 'y');
+          const cy = ic ? ic.center : S.y + S.h * (0.2 + 0.6 * rand());
+          comp = compose(a, out, {mode: 'reframe', cy});
+          comp.framing = 'detail';
+          compReason = ic ? `Cận chi tiết (footage dọc): khung ngang đặt vào dải nhiều chi tiết nhất (${Math.round(ic.share * 100)}% trọng số hình trong khung)` : 'Cận chi tiết (footage dọc): khung ngang đặt trong vùng sản phẩm';
+        }
       } else {
         comp = compose(a, out, {mode: 'panscan', from: 0, to: 1, dur, ease: 'inOutCubic'});
         compReason = 'Quét dọc (pan & scan) để thấy trọn sản phẩm theo thời gian';
       }
-      for (const L of comp.layers) layers.push({...mkLayer(p, L, time, need, comp.framing), mode: comp.mode});
+      for (const L of comp.layers) layers.push({...mkLayer(p, L, time, need, comp.framing), mode: comp.mode, ...(comp.trackId ? {trackId: comp.trackId, framingInfo: comp.info} : {})});
     }
     lastAsset = layers.find((L) => !L.background)?.assetId;
 
@@ -217,7 +277,12 @@ export function planVelocity({brief, assets, music, seed = 7, fromSection = null
     const transform = {};
     const fxReason = [];
     const fxReq = new Set();
-    if (label === 'drop' && s.downbeat) {
+    const heroClip = layers.some((L) => L.mode === 'track' && L.framing === 'hero');
+    if (heroClip) {
+      transform.scale = {keys: [{f: 0, v: 1.0, ease: 'linear'}, {f: dur, v: 1.0}]}; // đẩy máy đã nằm trong khung bám vật thể
+      fxReason.push('Giữ yên để nhìn rõ vật thể (không punch/rung)');
+      R.hero.forEach((r) => fxReq.add(r));
+    } else if (label === 'drop' && s.downbeat) {
       transform.scale = {keys: [{f: 0, v: 1.24, ease: 'outCubic'}, {f: 9, v: 1.08, ease: 'linear'}, {f: dur, v: 1.12}]};
       effects.push({op: 'effect.zoomBlur', start: 0, dur: 3, params: {amount: 0.07}});
       fxReason.push('Punch zoom + zoom blur đúng downbeat');
@@ -231,7 +296,7 @@ export function planVelocity({brief, assets, music, seed = 7, fromSection = null
       transform.scale = {keys: [{f: 0, v: 1.0, ease: 'linear'}, {f: dur, v: 1.05}]};
       fxReason.push('Đẩy máy chậm');
     }
-    if (label === 'drop' && (isDropStart || (s.downbeat && i % 4 === 0))) {
+    if (!heroClip && label === 'drop' && (isDropStart || (s.downbeat && i % 4 === 0))) {
       effects.push({op: 'effect.flash', start: 0, dur: 5, params: {strength: 0.75, decay: 0.7}});
       fxReason.push('Flash ở nhịp mạnh');
       R.flash.forEach((r) => fxReq.add(r));

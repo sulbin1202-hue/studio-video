@@ -3,10 +3,10 @@
 import path from 'node:path';
 import {probe, fingerprint, FrameReader} from './ffmpeg.mjs';
 
-export const ANALYSIS_VERSION = 'subin-footage@1.1.0';
+export const ANALYSIS_VERSION = 'subin-footage@1.2.1';
 const BINS = 24; // hồ sơ trọng số theo hàng/cột để chọn khung cận (interest band)
 const SAMPLE_FPS = 4;
-const LONG = 96; // cạnh dài ảnh phân tích
+const LONG = 128; // cạnh dài ảnh phân tích
 
 function hsvOf(r, g, b) {
   const mx = Math.max(r, g, b);
@@ -98,7 +98,7 @@ export async function analyzeSource(file, {labels = null, labelSource = null} = 
       motion /= (buf.length / 3) * 255;
     }
     prev = buf;
-    samples.push({t: k / SAMPLE_FPS, luma: a.luma, sat: a.sat, vivid: a.vivid, motion, box: massBox(a.weight, aw, ah), rows: a.rows, cols: a.cols});
+    samples.push({t: k / SAMPLE_FPS, luma: a.luma, sat: a.sat, vivid: a.vivid, motion, box: massBox(a.weight, aw, ah), rows: a.rows, cols: a.cols, objects: findObjects(a.weight, aw, ah)});
   }
   if (!samples.length) throw new Error(`Không giải mã được hình: ${file}`);
   const avg = (k) => samples.reduce((s, x) => s + x[k], 0) / samples.length;
@@ -128,6 +128,7 @@ export async function analyzeSource(file, {labels = null, labelSource = null} = 
     safeRegion: {x: round3(union.x0), y: round3(union.y0), w: round3(union.x1 - union.x0), h: round3(union.y1 - union.y0), source: 'machine', confidence: 0.6},
     track: samples.map((s) => ({t: s.t, luma: round3(s.luma), motion: round3(s.motion), box: Object.fromEntries(Object.entries(s.box).map(([k, v]) => [k, round3(v)])), rows: s.rows, cols: s.cols})),
     sceneCuts: scenes,
+    tracks: buildTracks(samples),
     hdr: info.video.transfer !== 'sdr',
   };
 }
@@ -170,3 +171,145 @@ export function interestCenter(asset, t0, t1, span, axis = 'y') {
   }
   return {center: bestC, share: Math.round((best / rows.length) * 1000) / 1000};
 }
+
+// ---------- vật thể sáng/LED trong khung + theo dõi theo thời gian ----------
+// Vật thể = vùng liền có trọng số cao (LED, chi tiết sáng). Trả tối đa 6, theo khối lượng. Toạ độ chuẩn hoá 0..1.
+export function findObjects(weight, w, h, {thr = 0.3, maxN = 6} = {}) {
+  const on = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) if (weight[i] >= thr) on[i] = 1;
+  // giãn 1 px để nối vòng LED quạt / dải LED bị đứt
+  const dil = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      if (!on[y * w + x]) continue;
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const X = x + dx;
+          const Y = y + dy;
+          if (X >= 0 && X < w && Y >= 0 && Y < h) dil[Y * w + X] = 1;
+        }
+    }
+  const lab = new Int32Array(w * h);
+  const objs = [];
+  const stack = [];
+  let total = 0;
+  for (let i0 = 0; i0 < w * h; i0++) {
+    if (!dil[i0] || lab[i0]) continue;
+    const id = objs.length + 1;
+    lab[i0] = id;
+    stack.push(i0);
+    let x0 = w;
+    let y0 = h;
+    let x1 = 0;
+    let y1 = 0;
+    let m = 0;
+    let mx = 0;
+    let my = 0;
+    let n = 0;
+    while (stack.length) {
+      const i = stack.pop();
+      const x = i % w;
+      const y = (i / w) | 0;
+      n++;
+      const wt = on[i] ? weight[i] : 0;
+      m += wt;
+      mx += wt * x;
+      my += wt * y;
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
+      for (const j of [i - 1, i + 1, i - w, i + w]) {
+        if (j < 0 || j >= w * h) continue;
+        if ((j === i - 1 && x === 0) || (j === i + 1 && x === w - 1)) continue;
+        if (dil[j] && !lab[j]) {
+          lab[j] = id;
+          stack.push(j);
+        }
+      }
+    }
+    total += m;
+    if (n >= Math.max(12, w * h * 0.0015) && m > 0) objs.push({x: x0 / w, y: y0 / h, w: (x1 + 1 - x0) / w, h: (y1 + 1 - y0) / h, cx: (mx / m + 0.5) / w, cy: (my / m + 0.5) / h, m});
+  }
+  objs.sort((a, b) => b.m - a.m);
+  return objs.slice(0, maxN).map((o) => ({...Object.fromEntries(['x', 'y', 'w', 'h', 'cx', 'cy'].map((k) => [k, round3(o[k])])), mass: round3(o.m / (total || 1))}));
+}
+
+const iou = (a, b) => {
+  const ix = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
+  const iy = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+  const I = ix * iy;
+  return I / (a.w * a.h + b.w * b.h - I || 1);
+};
+// Nối vật thể giữa các mẫu liên tiếp (IoU hoặc tâm gần) thành "track". Chỉ giữ track ≥ 1 giây.
+export function buildTracks(samples, {minSec = 1} = {}) {
+  const tracks = [];
+  let open = [];
+  for (const s of samples) {
+    const used = new Set();
+    const next = [];
+    // ghép track đang mở với vật thể giống nhất
+    for (const tr of open) {
+      const last = tr.samples.at(-1);
+      let best = -1;
+      let bestScore = 0;
+      (s.objects || []).forEach((o, k) => {
+        if (used.has(k)) return;
+        const d = Math.hypot(o.cx - last.cx, o.cy - last.cy);
+        // vật thể thật không đổi diện tích quá 2× trong 0,25 s: chặn nhảy sang vật thể khác (lỗi cũ: track "o5" của
+        // wide-front-v nhảy từ dải GPU sang quạt nằm trong nó vì IoU vẫn > 0,2)
+        const ar = (o.w * o.h) / Math.max(1e-6, last.w * last.h);
+        if (ar < 0.5 || ar > 2) return;
+        const sc = iou(o, last) + (d < 0.12 ? 0.5 * (1 - d / 0.12) : 0);
+        if (sc > bestScore) [best, bestScore] = [k, sc];
+      });
+      if (best >= 0 && bestScore > 0.2) {
+        used.add(best);
+        tr.samples.push({t: s.t, ...s.objects[best]});
+        next.push(tr);
+      } else if (s.t - last.t < 0.6) next.push(tr); // mất 1–2 mẫu: vẫn giữ
+      else tracks.push(tr);
+    }
+    (s.objects || []).forEach((o, k) => {
+      if (!used.has(k) && o.mass >= 0.04) next.push({samples: [{t: s.t, ...o}]});
+    });
+    open = next;
+  }
+  tracks.push(...open);
+  return tracks
+    .filter((tr) => tr.samples.at(-1).t - tr.samples[0].t >= minSec)
+    .map((tr, i) => {
+      const S = tr.samples;
+      const med = (k) => [...S.map((x) => x[k])].sort((a, b) => a - b)[S.length >> 1];
+      return {id: `o${i}`, t0: S[0].t, t1: S.at(-1).t, mass: round3(S.reduce((a, x) => a + x.mass, 0) / S.length), medW: med('w'), medH: med('h'), samples: S};
+    })
+    .sort((a, b) => b.mass * (b.t1 - b.t0) - a.mass * (a.t1 - a.t0));
+}
+
+// Vị trí vật thể của track tại thời điểm nguồn t (nội suy tuyến tính giữa mẫu); null nếu ngoài khoảng track.
+export function trackAt(track, t) {
+  const S = track.samples;
+  if (t < S[0].t - 0.13 || t > S.at(-1).t + 0.13) return null;
+  let k = 0;
+  while (k < S.length - 2 && S[k + 1].t < t) k++;
+  const a = S[k];
+  const b = S[Math.min(k + 1, S.length - 1)];
+  const u = b.t > a.t ? Math.max(0, Math.min(1, (t - a.t) / (b.t - a.t))) : 0;
+  const L = (p) => a[p] + (b[p] - a[p]) * u;
+  return {cx: L('cx'), cy: L('cy'), w: L('w'), h: L('h'), x: L('x'), y: L('y')};
+}
+
+// Đoạn dài nhất mà vật thể nằm TRỌN trong khung nguồn (cách mép ≥ margin) — shot highlight không được bắt đầu khi vật
+// thể còn đang trượt vào khung (lỗi cũ: quạt ló nửa dưới mép rồi "phình" 0,2 → 0,9 chiều cao khung).
+export function visibleSpan(track, margin = 0.015) {
+  let best = null;
+  let cur = null;
+  for (const s of track.samples) {
+    const ok = s.x >= margin && s.y >= margin && s.x + s.w <= 1 - margin && s.y + s.h <= 1 - margin;
+    if (ok) cur = cur ? {t0: cur.t0, t1: s.t} : {t0: s.t, t1: s.t};
+    else cur = null;
+    if (cur && (!best || cur.t1 - cur.t0 > best.t1 - best.t0)) best = {...cur};
+  }
+  return best;
+}
+
