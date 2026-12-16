@@ -36,7 +36,11 @@ export function cutGrid(music, win, fps) {
   const down = new Set(music.downbeats.map((d) => d.t.toFixed(3)));
   const fr = (t) => Math.round((t - win.start) * fps);
   const N = Math.round((win.end - win.start) * fps);
-  const secOf = (t) => music.sections.find((s) => t >= s.start - 1e-6 && t < s.end - 1e-6) || music.sections.at(-1);
+  // Beat (tinh chỉnh theo attack) và ranh giới section (lưới ô nhịp) có thể lệch nhau vài ms; khung làm tròn lệch tới
+  // ½ khung. Dung sai 50 ms để beat đầu drop được tính là drop (lỗi cũ: shot đầu drop bị gán "build", chuyển cảnh
+  // "vào drop" rơi chậm 1 shot).
+  const TOL = 0.05;
+  const secOf = (t) => music.sections.find((s) => t >= s.start - TOL && t < s.end - TOL) || music.sections.at(-1);
   const cuts = [0];
   let k = 0;
   while (k < beats.length) {
@@ -49,8 +53,8 @@ export function cutGrid(music, win, fps) {
     else if (s.label === 'build') step = barInSec < s.bars / 2 ? 4 : barInSec < s.bars - 1 ? 2 : 1;
     else step = barInSec % 4 === 3 ? 1 : 2; // drop: 2 beat, ô thứ 4 mỗi cụm dồn 1 beat
     // không vượt ranh giới section
-    let j = k + step;
-    while (j > k + 1 && j < beats.length && secOf(beats[j]) !== s) j--;
+    let j = k + 1;
+    while (j < k + step && j < beats.length && secOf(beats[j]) === s) j++;
     if (j < beats.length) {
       const f = fr(beats[j]);
       if (f > cuts.at(-1) && f < N) cuts.push(f);
@@ -61,7 +65,7 @@ export function cutGrid(music, win, fps) {
   return cuts.slice(0, -1).map((a, i) => {
     const t = win.start + a / fps;
     const bi = beats.findIndex((x) => Math.abs(fr(x) - a) <= 1);
-    return {a, b: cuts[i + 1], section: secOf(t + 0.01), beatIdx: bi, downbeat: bi >= 0 && down.has(beats[bi].toFixed(3))};
+    return {a, b: cuts[i + 1], section: secOf(t), beatIdx: bi, downbeat: bi >= 0 && down.has(beats[bi].toFixed(3))};
   });
 }
 
@@ -93,6 +97,7 @@ export function planVelocity({brief, assets, music, seed = 7, fromSection = null
   // ---- chuyển cảnh: ở ranh giới section + mỗi 4 ô nhịp trong drop ----
   const transitions = [];
   const bars = new Map();
+  let groupN = 0;
   shots.forEach((s, i) => {
     if (!i) return;
     const prev = shots[i - 1];
@@ -108,7 +113,8 @@ export function planVelocity({brief, assets, music, seed = 7, fromSection = null
       // Đếm ô nhịp tính từ đầu section: mỗi cụm 4 ô nhịp có 1 chuyển cảnh, xen kẽ whip / flash để có nhịp thị giác.
       bars.set(s.section, (bars.get(s.section) || 0) + 1);
       const k = bars.get(s.section);
-      if (k % 4 === 0) [op, dur, reason] = (k / 4) % 2 ? ['transition.whip', 6, `Whip mở cụm ô nhịp ${k + 1}`] : ['transition.flash', 6, `Flash cut mở cụm ô nhịp ${k + 1}`];
+      // xen kẽ theo bộ đếm toàn video (không reset mỗi section) để video ngắn vẫn có đủ kiểu chuyển cảnh
+      if (k % 4 === 0) [op, dur, reason] = groupN++ % 2 === 0 ? ['transition.whip', 6, `Whip mở cụm ô nhịp ${k + 1}`] : ['transition.flash', 6, `Flash cut mở cụm ô nhịp ${k + 1}`];
     }
     if (op) transitions.push({at: s.a, op, dur, params: {dir: transitions.length % 2 ? -1 : 1}, reqIds: R.trans, reason, anchor: {beat: s.beatIdx, section: s.section.label}});
   });
@@ -116,8 +122,8 @@ export function planVelocity({brief, assets, music, seed = 7, fromSection = null
 
   // ---- nguồn còn trống của từng asset (không lặp, không freeze) ----
   const pool = eligible.map((a) => ({a, free: 0.15, end: a.duration - 0.15, uses: 0}));
-  const pickAsset = (need, avoid, prefer) => {
-    const cands = pool.filter((p) => p.end - p.free >= need && !avoid.has(p.a.id));
+  const pickAsset = (need, avoid, prefer, ok = () => true) => {
+    const cands = pool.filter((p) => p.end - p.free >= need && !avoid.has(p.a.id) && ok(p.a));
     if (!cands.length) return null;
     cands.sort((x, y) => x.uses - y.uses || (prefer ? prefer(y.a) - prefer(x.a) : 0) || y.end - y.free - (x.end - x.free));
     return cands[0];
@@ -156,7 +162,9 @@ export function planVelocity({brief, assets, music, seed = 7, fromSection = null
     if (wantSplit) {
       const ps = [];
       for (let c = 0; c < 3; c++) {
-        const p = pickAsset(need, new Set([...avoid, ...ps.map((x) => x.a.id)]), (a) => (a.orientation === 'portrait' ? 1 : 0));
+        // chỉ nguồn mà ô dọc chứa trọn vùng sản phẩm (lỗi cũ: thiếu nguồn dọc thì lấy nguồn ngang, cắt mất sản phẩm)
+        const cellRatio = (((1 - 0.006 * 2) / 3) * out.width) / out.height;
+        const p = pickAsset(need, new Set([...avoid, ...ps.map((x) => x.a.id)]), (a) => (a.orientation === 'portrait' ? 1 : 0), (a) => fitsSafe(a, cellRatio));
         if (p) ps.push(p);
       }
       if (ps.length === 3) {

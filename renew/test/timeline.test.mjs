@@ -71,3 +71,20 @@ test('ctHash bỏ qua cache nội bộ (_tab), đổi khi nội dung đổi', ()
   a.video[0].layers[0].in = 2;
   assert.notEqual(ctHash(a), h);
 });
+
+test('HỒI QUY lưới cắt: shot bắt đầu đúng đầu drop phải thuộc drop, không cắt vượt ranh giới section', async () => {
+  const {cutGrid} = await import('../engine/planner.mjs');
+  const beat = 60 / 140;
+  const beats = Array.from({length: 64}, (_, i) => ({t: 1 + i * beat - (i === 32 ? 0.004 : 0)})); // beat đầu drop sớm 4 ms
+  const downbeats = beats.filter((_, i) => i % 4 === 0).map((b, k) => ({t: b.t, bar: k}));
+  const sections = [
+    {label: 'build', start: 1, end: 1 + 32 * beat, bars: 8},
+    {label: 'drop', start: 1 + 32 * beat, end: 1 + 64 * beat, bars: 8},
+  ];
+  const shots = cutGrid({beats, downbeats, sections}, {start: 1, end: 1 + 64 * beat}, 30);
+  const dropStart = Math.round(32 * beat * 30);
+  const first = shots.find((s) => Math.abs(s.a - dropStart) <= 1);
+  assert.ok(first, 'có điểm cắt tại đầu drop');
+  assert.equal(first.section.label, 'drop');
+  for (const s of shots) assert.ok(!(s.a < dropStart - 1 && s.b > dropStart + 1), `shot ${s.a}-${s.b} vắt qua ranh giới`);
+});
