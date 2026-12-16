@@ -1,6 +1,7 @@
 # DECISION_LOG
 
 ## Đã quyết (từ anh Bin)
+- 2026-12-16: Hamster văn phòng 3D làm lại theo ảnh thật (khối, lông, dáng đi hamster); anh duyệt mẫu trước rồi mới đẩy lên app. Claude chọn bỏ áo vest/quần/giày để lộ lông, giữ phụ kiện nhỏ (kính, khăn, mũ, nơ…) để phân biệt 8 người; anh có thể yêu cầu mặc lại.
 - 2026-12-12: Độ dài anh đặt luôn thắng; bỏ luật cũ "~3 phút, dưới 5".
 - 2026-12-07: Giọng C (từ điển Nam bộ + Eleven v3) là mặc định; thay luật cũ "không giọng AI".
 - 2026-12-07: Không tự cắt Shorts; Shorts là video mới, duyệt kịch bản trên giấy trước.

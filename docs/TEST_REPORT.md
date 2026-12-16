@@ -2,6 +2,7 @@
 
 | Test ID | Ngày | Version | Input | Kỳ vọng | Thực tế | Kết quả |
 |---|---|---|---|---|---|---|
+| T-H7-HAM-01 | 2026-12-16 | 2.0.8 + nhánh ok1cdv | `node ui/marketing-3d/test.cjs`, `tour.test.cjs` | state, đường đi, họp, chỉ đọc vẫn pass với hamster mới | 6/6 PASS, tour PASS | PASS (logic; hình ảnh chờ anh duyệt) |
 | T-BASE-01 | 2026-12-13 | 1.0.0 (574484b) | `node --test test/*.test.mjs` | tất cả pass | 79/79 pass, 62,6 s | PASS (chỉ logic, AI giả) |
 | T-E2E-01 | 2026-12-12 | 1.0.0 | e2e/ui-ca-luong.mjs, testsrc 30 phút, đặt 10–15 | chạy hết 12 bước | render 12:56 | PASS (AI giả, không phải chất lượng thật) |
 | T-RC-245 | 2026-12-13 | 0.5.2 (d7b2bb8) | audit/tai-hien-2-45.mjs | tái hiện chuỗi lỗi | targetMin 12→3, 80 đoạn phủ 479/1800 s, "Dưới 5 phút" ĐẠT | Tái hiện được |

@@ -2,6 +2,8 @@
 
 | ID | Mức | Vấn đề | Phase sửa |
 |---|---|---|---|
+| H7-HAM-a | Minor | Văn phòng 3D: FPS với lông nhiều lớp chưa đo trên máy anh (Medium ≈ 2,1 triệu đỉnh/khung) | H7 |
+| H7-HAM-b | Minor | Hamster đi 4 chân: tay trước có lúc ấn xuống sàn 2–3 cm | H7 |
 | F01 | Critical | Độ dài sai brief vẫn duyệt được | Tested P0A (chờ anh nghiệm thu) |
 | F02 | Critical | Render không cần duyệt/QA | Tested P0A (cổng trước render; QA sau render đầy đủ ở P2) |
 | F06 | Critical | Đọc source thiếu đoạn không báo | Tested P0A (độ phủ theo thời gian; Must Keep theo nội dung ở P1B) |
