@@ -1,4 +1,4 @@
-# H7-HAMSTER-02 · Văn phòng 3D: tạo hình hamster thật + lông + dáng đi hamster · CHỜ ANH BIN DUYỆT MẪU
+# H7-HAMSTER-02 · Văn phòng 3D: tạo hình hamster thật + lông + dáng đi hamster · Anh Bin duyệt mẫu 16/12 ("ok đẩy lên") → 2.0.9 · TESTING trên máy thật
 
 Nhánh `claude/project-thread-ok1cdv`, base main ac53b2d (2.0.8). Chỉ đổi `ui/marketing-3d/` (models.js, tailor.js, characters.js, engine.js, sim.cjs) và tài liệu. Không đụng engine sản xuất, render, SQLite, QA, main.
 
@@ -28,7 +28,7 @@ Thân hình quả lê, đầu liền thân không có cổ, má phồng trắng,
 ## Chưa kiểm chứng
 - FPS thật trên máy anh (SwiftShader không đo được). Nếu chậm: chọn Low (6 lớp lông) hoặc giảm số lớp trong `FUR_SHELLS`.
 - Chất lượng chuyển động khi xem lâu; tay chạm bàn phím trên ghế thật; cửa sổ app Electron.
-- Anh Bin chưa duyệt mẫu: CHƯA merge, CHƯA lên app.
+- Anh Bin đã duyệt mẫu ảnh/GIF; chưa nghiệm thu trên máy thật (FPS, app Electron).
 
 ## Lỗi còn / giới hạn
 - Lông là vỏ lớp (shell), nhìn sát mép thân có thể thấy từng lớp khi góc rất nghiêng.
@@ -36,7 +36,7 @@ Thân hình quả lê, đầu liền thân không có cổ, má phồng trắng,
 - Chân trước khi đi có lúc ấn xuống sàn khoảng 2–3 cm.
 
 ## Rollback
-Không lên main. Bỏ nhánh là xong. Bản trên app vẫn là main 2.0.8.
+Điểm quay lại: main ac53b2d (2.0.8).
 
 ## Chi phí
 0 đ. Không gọi Claude/ElevenLabs/YouTube, không dùng footage.
