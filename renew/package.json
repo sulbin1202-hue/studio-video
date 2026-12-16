@@ -9,7 +9,7 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test \"test/*.test.mjs\"",
-    "demo": "node scripts/demo.mjs",
+    "demo": "node scripts/benchmark-a.mjs --demo",
     "benchmark-a": "node scripts/benchmark-a.mjs"
   },
   "dependencies": {

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; media-src 'self' media:; img-src 'self' data: media:; style-src 'self'; script-src 'self'">
+<title>SuBin Studio Renew (Dev)</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<aside id="side">
+  <div class="brand">SuBin Studio <span class="tag">Renew · Dev</span></div>
+  <button id="newProject" class="btn primary">+ Dự án mới</button>
+  <div id="projects"></div>
+  <div id="info" class="muted small"></div>
+</aside>
+<main id="main">
+  <div id="empty" class="empty">Chọn hoặc tạo dự án để bắt đầu.</div>
+  <div id="work" hidden>
+    <header id="head">
+      <h1 id="title"></h1>
+      <nav id="steps"></nav>
+    </header>
+    <div id="progress" hidden><div class="bar"><i></i></div><span></span></div>
+    <div id="error" class="error" hidden></div>
+    <section id="view"></section>
+  </div>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
