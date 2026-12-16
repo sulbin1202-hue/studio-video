@@ -199,7 +199,9 @@
             <i class="tl-h l"></i><b>${c.speed !== 1 ? 'x' + +(+c.speed).toFixed(2) + ' ' : ''}${esc(seg ? seg.mota : c.seg)}</b><i class="tl-h r"></i></div>`;
         })
         .join('');
+      // Track Giọng chỉ vẽ câu có lời; beat không lời (video showcase/montage) không có giọng nên không hiện khối trống.
       const beats = (tl.beats || [])
+        .filter((b) => b.timing !== 'visual' && String(b.say || '').trim())
         .map((b) => `<div class="tl-beat${v.voiceUrls[b.i] ? ' has' : ''}" data-beat="${b.i}" data-css="left:${b.start * this.pps}px;width:${Math.max(4, b.dur * this.pps)}px" title="${esc(b.say)}">${esc(b.say)}</div>`)
         .join('');
       const subs = (tl.subs || []).map((s) => `<div class="tl-sub" data-css="left:${s.s * this.pps}px;width:${Math.max(2, (s.e - s.s) * this.pps)}px">${esc(s.t)}</div>`).join('');
