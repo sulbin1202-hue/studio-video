@@ -50,4 +50,6 @@ events.js là nguồn quy tắc. animation.js dùng nhóm khớp và trọng s�
 
 ## Giới hạn trước khi nghiệm thu
 
+H7-HAMSTER-02 (16/12): nhân vật là hamster thật theo ảnh của anh Bin (models.js, tailor.js). Lông = lớp da lông (vật liệu 19) vẽ lại thành 6/10/16/24 vỏ theo chất lượng (`FUR_SHELLS` trong characters.js, shader vật liệu 23 trong engine.js). Dáng đi 4 chân trong `walkLayer`. Báo cáo: docs/collaboration/QA_REPORTS/H7_HAMSTER_02.md.
+
 Rig thủ tục đơn giản, chưa phải bộ xương chuẩn trao đổi DCC. Chưa có IK toàn thân, ngồi ghế họp, lip sync hay va chạm động đầy đủ. Tay, tóc, chân, mặt nghiêng và đường đi có thể bị lệch hoặc xuyên vật ở vài góc. Camera còn có thể xuyên nội thất nếu tự xoay sát. Ánh sáng và vật liệu mô phỏng, chưa phải chất lượng archviz của concept. Các hoạt động nghiên cứu, viết, duyệt dùng chung một số pose. Phòng review chưa có playback tích hợp. Chưa kiểm tra giao việc trả phí, dữ liệu production, render song song hay nhiều cấu hình máy. Reviewer cần kiểm duyệt chất lượng, nguồn tài sản và interface trước mọi tích hợp.
