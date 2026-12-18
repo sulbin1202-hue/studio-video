@@ -1,6 +1,6 @@
 // Đọc source và đánh dấu thứ tự.
 // Bước 3a (miễn phí, chạy trên máy): đo clip, trích ảnh. Bước 3b (tốn token, anh xác nhận): Claude xem tấm ảnh ghép,
-// chia clip thành đoạn, mô tả, gắn giai đoạn (mở hộp → tháo → lắp → bật máy → kết quả). Bước 4: anh kéo thả sửa thứ tự.
+// chia clip thành đoạn, mô tả, gắn vai trò cảnh dùng chung cho mọi chủ đề (core/vai-tro.mjs). Bước 4: anh kéo thả sửa thứ tự.
 import path from 'node:path';
 import {addLog} from './projects.mjs';
 import {nguonOf} from './nguon.mjs';
@@ -9,18 +9,11 @@ import {channelBrief} from './channels.mjs';
 import {ensureDir} from './store.mjs';
 import {callKey} from './gate.mjs';
 
-export const STAGES = [
-  {id: 'mo-dau', label: 'Mở đầu, giới thiệu'},
-  {id: 'mo-hop', label: 'Mở hộp'},
-  {id: 'thao', label: 'Tháo, chuẩn bị'},
-  {id: 'lap', label: 'Lắp, thao tác chính'},
-  {id: 'test', label: 'Bật máy, đo, thử'},
-  {id: 'ket-qua', label: 'Kết quả (không lộ trước)'},
-  {id: 'khac', label: 'Cảnh phụ, chèn'},
-];
-const STAGE_IDS = STAGES.map((s) => s.id);
+import {STAGES, STAGE_IDS, normStage, isResult} from './vai-tro.mjs';
+export {STAGES, LEGACY_STAGE, normStage, isResult} from './vai-tro.mjs';
+
 const stageRank = (id) => {
-  const i = STAGE_IDS.indexOf(id);
+  const i = STAGE_IDS.indexOf(normStage(id));
   return i < 0 ? 99 : i;
 };
 
@@ -115,7 +108,7 @@ function unreadDoan(g) {
   const out = [];
   for (let a = g.from; a < g.to - 0.5; a += GAP_CHUNK) {
     const b = Math.min(g.to, a + GAP_CHUNK);
-    out.push({from: Math.round(a * 10) / 10, to: Math.round(b * 10) / 10, mota: `(chưa đọc được) giây ${Math.round(a)}–${Math.round(b)}`, stage: 'khac', q: 'B', result: false, unread: true});
+    out.push({from: Math.round(a * 10) / 10, to: Math.round(b * 10) / 10, mota: `(chưa đọc được) giây ${Math.round(a)}–${Math.round(b)}`, stage: 'phu', q: 'B', result: false, unread: true});
   }
   return out;
 }
@@ -147,11 +140,11 @@ function readPrompt(ctx, p, batch, k, n) {
   });
   const kho = k === 0 ? ctx.segments.filter((s) => !s.abs) : [];
   return [
-    `Việc của bước ĐỌC SOURCE${n > 1 ? ` (phần ${k + 1}/${n})` : ''}: hiểu footage anh vừa quay cho dự án này và trình tự thật của nó (ví dụ từ lúc mở hộp tới lúc lắp xong, bật máy).`,
+    `Việc của bước ĐỌC SOURCE${n > 1 ? ` (phần ${k + 1}/${n})` : ''}: hiểu footage anh vừa quay cho dự án này và trình tự thật của nó, đúng với chủ đề của dự án (xem "Ý tưởng của anh"), không mặc định đây là video lắp máy.`,
     `Mỗi tấm ảnh ghép có ${SHEET_COLS}x${SHEET_ROWS} ô, đọc từ trái sang phải, trên xuống dưới, mỗi ô cách nhau ${SHEET_EVERY} giây (ô đầu là giây bắt đầu của tấm). Dùng công cụ Read mở TỪNG tấm.`,
-    '1. clips: với mỗi clip, chia ĐÚNG khoảng giây của phần này thành các đoạn liền mạch 2-12 giây, phủ hết khoảng đó (from, to tính bằng giây trong clip). mota: thấy gì trong hình, cụ thể (tay làm gì, linh kiện gì, chữ trên hộp nếu đọc được). stage: giai đoạn. q: A đẹp rõ, B dùng được, C lỗi (mờ, rung, che, tối). result=true nếu đoạn để lộ kết quả cuối (máy hoàn thiện, lên đèn, số đo sau).',
-    kho.length ? '2. kho: gắn stage và result cho từng đoạn kho có sẵn bên dưới (chỉ dựa vào mô tả).' : '2. kho: để mảng rỗng.',
-    '3. story: 2-4 câu tóm tắt trình tự thật của phần footage này, theo thứ tự thời gian.',
+    '1. clips: với mỗi clip, chia ĐÚNG khoảng giây của phần này thành các đoạn liền mạch 2-12 giây, phủ hết khoảng đó (from, to tính bằng giây trong clip). mota: thấy gì trong hình, cụ thể (tay làm gì, vật gì, chữ đọc được). q: A đẹp rõ, B dùng được, C lỗi (mờ, rung, che, tối).',
+    `   stage = VAI TRÒ của đoạn trong câu chuyện của video này (không phải tên bước kỹ thuật). Chọn đúng một:\n${STAGES.map((s) => `   - ${s.id}: ${s.label}. ${s.hint}.`).join('\n')}\n   Đoạn có tay đang thao tác thì là thuc-hien, kể cả khi đồ vật đã đẹp hoặc đã sáng đèn. Chỉ quay đồ vật đứng yên để khoe thì là chi-tiet hoặc ket-qua.`,
+    '   result=true CHỈ khi đoạn để lộ điều video định giữ tới cuối mới tiết lộ: thành phẩm hoàn chỉnh sau khi làm, cảnh "sau" của so sánh trước/sau, kết quả đo/test cuối, kết luận. Video review hoặc giới thiệu một sản phẩm có sẵn (không có màn tiết lộ) thì result=false. Không chắc thì false. stage=ket-qua luôn đi với result=true.',
     'Không bịa thứ không thấy trong hình. Không chắc thì ghi "không rõ".',
     '',
     `## Kênh\n${channelBrief(ctx.channel)}`,
@@ -226,7 +219,7 @@ export function applyRead(p, results, {now = Date.now()} = {}) {
     if (c.kind !== 'file') return c;
     const raw = doanBy
       .get(c.key)
-      .map((d) => ({from: Math.max(0, Number(d.from) || 0), to: Math.min(c.dur || 1e9, Number(d.to) || 0), mota: String(d.mota || '').slice(0, 300), stage: STAGE_IDS.includes(d.stage) ? d.stage : 'khac', q: ['A', 'B', 'C'].includes(d.q) ? d.q : 'B', result: !!d.result}))
+      .map((d) => ({from: Math.max(0, Number(d.from) || 0), to: Math.min(c.dur || 1e9, Number(d.to) || 0), mota: String(d.mota || '').slice(0, 300), stage: normStage(d.stage) || 'phu', q: ['A', 'B', 'C'].includes(d.q) ? d.q : 'B', result: isResult(d.stage, d.result)}))
       .filter((d) => d.to - d.from >= 0.5)
       .sort((a, b) => a.from - b.from);
     // Bỏ phần chồng lên đoạn trước (hai phần đọc có thể chạm nhau ở mép).
@@ -247,12 +240,12 @@ export function applyRead(p, results, {now = Date.now()} = {}) {
   const gapSec = Math.round(gaps.reduce((a, x) => a + (x.to - x.from), 0) * 10) / 10;
   const coverage = {total: Math.round(total * 10) / 10, covered: Math.round(Math.max(0, total - gapSec) * 10) / 10, gapSec, gaps};
   const seg = {...(p.marks?.seg || {})};
-  for (const st of list) for (const k of st?.kho || []) if (k.id) seg[k.id] = {...(seg[k.id] || {}), stage: STAGE_IDS.includes(k.stage) ? k.stage : 'khac', result: !!k.result};
+  for (const st of list) for (const k of st?.kho || []) if (k.id) seg[k.id] = {...(seg[k.id] || {}), stage: normStage(k.stage) || 'phu', result: isResult(k.stage, k.result)};
   const story = list.map((st) => String(st?.story || '').trim()).filter(Boolean).join(' ').slice(0, 3000);
   const next = {...p, nguon: {...n, clips}, marks: {order: [], seg}, read: {at: now, story, coverage}, readDraft: null};
   const count = clips.reduce((a, c) => a + (c.doan?.filter((d) => !d.unread).length || 0), 0);
   const gapNote = gaps.length ? ` CÒN ${gaps.length} khoảng chưa đọc (${Math.round(gapSec)} giây / ${Math.round(total)} giây): anh đọc lại hoặc ghi lý do chấp nhận trước khi viết kịch bản.` : ` Phủ đủ ${Math.round(total)} giây source.`;
-  return {...addLog(next, 'Phòng Hình ảnh', `Đọc source${list.length > 1 ? ` (${list.length} phần)` : ''}: chia ${count} đoạn, gắn giai đoạn.${gapNote}`), step: Math.max(p.step, 4), busy: '', error: ''};
+  return {...addLog(next, 'Phòng Hình ảnh', `Đọc source${list.length > 1 ? ` (${list.length} phần)` : ''}: chia ${count} đoạn, gắn vai trò cảnh.${gapNote}`), step: Math.max(p.step, 4), busy: '', error: ''};
 }
 
 // Anh chấp nhận các khoảng chưa đọc (ngoại lệ biên tập, phải có lý do). Lý do gắn với đúng danh sách khoảng hiện tại.
@@ -271,7 +264,7 @@ export function skipRead(p, {now = Date.now()} = {}) {
   return {...addLog(p, 'Anh Bin', 'Bỏ qua đọc source bằng AI.'), read: {...p.read,coverage:p.read?.coverage ?? applyRead(p,[{clips:[],kho:[],story:''}],{now}).read.coverage,at:now,skipped:true}, step: Math.max(p.step, 4)};
 }
 
-// Thứ tự mặc định: theo giai đoạn, rồi giờ quay, rồi vị trí trong clip.
+// Thứ tự mặc định: theo vai trò cảnh, rồi giờ quay, rồi vị trí trong clip.
 export function defaultOrder(segments, clipMeta = new Map()) {
   const at = (s) => clipMeta.get(s.clip)?.created || 0;
   const pos = (s) => clipMeta.get(s.clip)?.pos ?? 0;
@@ -288,10 +281,12 @@ export function setMarks(p, {order, seg}) {
       const cur = m.seg[id] || {};
       m.seg[id] = {
         ...cur,
-        ...(v.stage !== undefined ? {stage: STAGE_IDS.includes(v.stage) ? v.stage : 'khac'} : {}),
+        ...(v.stage !== undefined ? {stage: normStage(v.stage) || (v.stage === '' ? '' : 'phu')} : {}),
         ...(v.result !== undefined ? {result: !!v.result} : {}),
         ...(v.skip !== undefined ? {skip: !!v.skip} : {}),
       };
+      // Chọn vai trò Kết quả thì đoạn đó lộ kết quả (không để hai ô mâu thuẫn nhau).
+      if (m.seg[id].stage === 'ket-qua') m.seg[id].result = true;
     }
   }
   return {...p, marks: m};

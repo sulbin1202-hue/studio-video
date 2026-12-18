@@ -52,3 +52,14 @@ NOT TESTED: Claude thật, ElevenLabs thật, footage thật, PC của anh, cras
 | T-P0DUR-ALL | 2026-12-16 | claude/fix-multiformat-duration | `npm test` | tất cả pass | 129/129 | PASS (mô phỏng) |
 | T-P0DUR-E2E | 2026-12-16 | claude/fix-multiformat-duration | e2e/ui-ca-luong.mjs (Electron thật, thuyết minh 10–15 phút, AI/ElevenLabs giả) | 12 bước, không hồi quy | render 776 s, kiểm ±0,5 s đạt | PASS (mô phỏng) |
 NOT TESTED (P0DUR): Windows, Claude thật, footage thật của anh, beat map (chưa có), dự án "Bật Lên Là Mê" thật.
+
+
+## 2026-12-16 — Vai trò cảnh bước 4 (F07/R18), nhánh claude/project-thread-9ekpwk, base main 2.0.6
+| Test ID | Input | Kỳ vọng | Thực tế | Kết quả |
+|---|---|---|---|---|
+| T-VT-01 | test/vai-tro.test.mjs (5 test mới) trên code cũ | FAIL | không chạy được (chưa có vai trò chung, core/vai-tro.mjs) | FAIL trước sửa |
+| T-VT-02 | cùng test sau sửa | PASS | 5/5 | PASS |
+| T-VT-03 | `npm test` toàn bộ | tất cả pass | 121/121 (116 cũ + 5 mới; 1 test cũ đổi kỳ vọng 'khac' → 'phu' do đổi tên) | PASS (AI giả) |
+| T-VT-04 | e2e/ui-ca-luong.mjs, AI giả trả mã giai đoạn CŨ | bước 4 hiện vai trò mới, có lọc, không còn "Bật máy" | đúng, ảnh 05-thu-tu.png | PASS (AI giả) |
+| T-VT-05 | e2e cả luồng 1–12 | chạy hết | lần 1: render hết giờ chờ 300 s của script (máy cloud 4 nhân chậm, không liên quan bước 4); lần 2 nới giờ chờ (bản tạm, không commit): chạy hết, video 10–15 phút | PASS |
+Chưa kiểm chứng: Claude thật gắn vai trò đúng trên footage thật (cần anh đọc lại 1 dự án, tốn hạn mức gói), Windows.

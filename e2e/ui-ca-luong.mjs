@@ -136,6 +136,9 @@ check((await w.textContent('.budget')).includes('Đủ hình'), 'ngân sách th�
 await rail(4);
 await w.click('#ordAuto');
 await w.waitForTimeout(500);
+await shot('thu-tu');
+check((await w.textContent('.chips')).includes('Thực hiện'), 'bước 4 có bộ lọc vai trò cảnh dùng chung');
+check(!(await w.textContent('.ords')).includes('Bật máy'), 'bước 4 không còn giai đoạn riêng của video lắp máy');
 await w.click('#ordOk');
 await w.waitForTimeout(500);
 

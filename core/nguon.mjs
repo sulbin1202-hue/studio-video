@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {addLog} from './projects.mjs';
+import {normStage, isResult} from './vai-tro.mjs';
 
 export const VIDEO_EXT = /\.(mp4|mov|m4v|mkv|avi|webm|mts)$/i;
 const CHUNK_SEC = 8; // clip mới chưa quét: chia thành đoạn 8 giây để AI ghép hình theo từng câu
@@ -142,16 +143,17 @@ export function librarySegments(p, allSegments) {
         srcDur: c.dur,
         ...(d.unread ? {unread: true} : {}),
         doc: !!c.vertical,
-        stage: d.stage || '',
-        result: !!d.result,
+        stage: normStage(d.stage),
+        result: isResult(d.stage, d.result),
       });
     }
   }
   const marks = p.marks?.seg || {};
   for (const s of out) {
     const m = marks[s.id];
-    if (m?.stage) s.stage = m.stage;
+    if (m?.stage) s.stage = normStage(m.stage);
     if (m?.result !== undefined) s.result = !!m.result;
+    if (s.stage === 'ket-qua') s.result = true;
     s.skip = !!m?.skip;
   }
   const order = p.marks?.order || [];
