@@ -129,7 +129,12 @@
       <span class="lenedit"><input type="number" id="lenA" min="0.5" max="60" step="0.5" value="${v.length.min}"> – <input type="number" id="lenB" min="0.5" max="60" step="0.5" value="${v.length.max}"> phút <button class="ghost small" id="lenSave" ${dis()}>Lưu bản brief mới</button></span>
       <details><summary>Brief v${p.settings?.briefRevision||0} · Thành phần bắt buộc</summary>
       <select id="briefFormat"><option value="standard">Thông thường</option><option value="cinematic" ${p.settings?.format==='cinematic'?'selected':''}>Cinematic</option></select>
-      ${Object.entries({voice:'Giọng',subtitle:'Phụ đề',music:'Nhạc',logo:'Logo'}).map(([key,label])=>`<label><input type="checkbox" data-required="${key}" ${(policy[key]??(key==='voice'&&p.settings?.format!=='cinematic'))?'checked':''}>${label}</label>`).join('')}
+      ${Object.entries({voice:'Giọng',subtitle:'Phụ đề',music:'Nhạc',logo:'Logo'}).map(([key,label])=>`<label><input type="checkbox" data-required="${key}" ${(v.production?.[key]??policy[key]??(key==='voice'&&p.settings?.format!=='cinematic'))?'checked':''}>${label}</label>`).join('')}
+      <div class="row"><label>Kiểu sản xuất <select id="briefProfile">${Object.entries(v.productionInfo?.profiles||{}).map(([k,l])=>`<option value="${k}" ${v.production?.profile===k?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
+      <label>Nguồn <select id="briefSource">${Object.entries(v.productionInfo?.sourcePolicies||{}).map(([k,l])=>`<option value="${k}" ${v.production?.sourcePolicy===k?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
+      <label><input type="checkbox" id="briefReveal" ${v.production?.reveal?'checked':''}>Khoe sản phẩm hoàn thiện ngay từ đầu</label>
+      <label><input type="checkbox" id="briefBeat" ${v.production?.beatSync?'checked':''}>Cần khớp nhịp nhạc</label></div>
+      ${(v.productionInfo?.notices||[]).map(n=>`<p class="warns-line">${esc(n.label)}: ${esc(n.detail)}</p>`).join('')}
       <p>Thay đổi yêu cầu cần duyệt lại. Nếu lệch nhiều, sửa cảnh ở bước 6 hoặc bổ sung nguồn trước khi đổi mục tiêu.</p></details>
       <span class="muted small">${esc(B.text)}</span>${v.analysis ? `<span class="pill ${v.analysis.length.ok ? '' : 'warn'}">${esc(v.analysis.length.text)}</span>` : ''}</div>`;
     box.innerHTML = `<button id="openStudio" class="primary">Văn phòng 3D · Phòng sản xuất</button>${banner}${lenBar}<div class="ed"><nav class="rail">${rail}<p class="muted small rail-n">AI = tốn hạn mức Claude, credit = tốn credit giọng. App luôn hỏi trước khi chạy.</p></nav>
@@ -146,8 +151,15 @@
       render();
     }));
     $('#pClear')?.addEventListener('click', () => call(window.bs.projectRerun(...C())));
-    $('#lenSave')?.addEventListener('click', () => call(window.bs.projectLength(...C(), Number($('#lenA').value), Number($('#lenB').value),Object.fromEntries([...box.querySelectorAll('[data-required]')].map(x=>[x.dataset.required,x.checked])),$('#briefFormat').value)));
+    $('#lenSave')?.addEventListener('click', () => call(window.bs.projectLength(...C(), Number($('#lenA').value), Number($('#lenB').value),Object.fromEntries([...box.querySelectorAll('[data-required]')].map(x=>[x.dataset.required,x.checked])),$('#briefFormat').value,{profile:$('#briefProfile').value,sourcePolicy:$('#briefSource').value,reveal:$('#briefReveal').checked,beatSync:$('#briefBeat').checked})));
     $('#briefFormat')?.addEventListener('change',e=>{box.querySelector('[data-required=voice]').checked=e.target.value!=='cinematic'});
+    // Kiểu sản xuất đặt sẵn các thành phần hợp lý (anh vẫn tick lại được trước khi lưu).
+    $('#briefProfile')?.addEventListener('change',e=>{
+      const silent=e.target.value==='VISUAL_DRIVEN'||e.target.value==='MUSIC_DRIVEN';
+      box.querySelector('[data-required=voice]').checked=!silent;
+      if(silent){box.querySelector('[data-required=subtitle]').checked=false;$('#briefReveal').checked=true;}
+      if(e.target.value==='MUSIC_DRIVEN'){box.querySelector('[data-required=music]').checked=true;$('#briefBeat').checked=true;}
+    });
     const g = guideOf(v, cur.sel);
     if (g.hit) $$(g.hit).forEach((b) => b.classList.add('pulse'));
     wire(v, cur.sel);
@@ -204,6 +216,7 @@
         if (!p.subAt) return todo('Xem và sửa chữ sub nếu sai, rồi bấm “Chốt sub”.', '#subOk');
         return done('Sub đã chốt. Bước tiếp: lồng tiếng.', 10);
       case 10: {
+        if (v.production && !v.production.voice) return done('Video không lời: không cần lồng tiếng. Bước tiếp: duyệt tổng.', 11);
         if (!v.voiceReady) return todo('Chưa có khóa ElevenLabs trong file .env của bộ dựng (ELEVENLABS_API_KEY, ELEVENLABS_VOICE_ID). Thêm khóa rồi mở lại bước này.', '');
         const beats = p.tl?.beats || [];
         const vb = p.voice?.beats || [];
@@ -451,7 +464,8 @@
     const sc = p.script;
     const warn = p.scriptWarnings.length ? `<ul class="warns">${p.scriptWarnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>` : '<p class="ok-line">Không thấy lỗi luật nào.</p>';
     return `${form}
-      <div class="stats"><div class="${a.length.ok ? '' : 'warn'}"><b>${fmt(a.totalSec)}</b><span>ước tính (anh đặt ${v.length.label})</span></div>${sc.chapters?.length ? `<div><b>${sc.chapters.length}</b><span>chương</span></div>` : ''}<div><b>${sc.scenes.length}</b><span>cảnh</span></div><div><b>≈ ${a.credits.toLocaleString('vi-VN')}</b><span>credit giọng</span></div></div>
+      <div class="stats"><div class="${a.length.ok ? '' : 'warn'}"><b>${fmt(a.totalSec)}</b><span>ước tính (anh đặt ${v.length.label})</span></div>${sc.chapters?.length ? `<div><b>${sc.chapters.length}</b><span>chương</span></div>` : ''}<div><b>${sc.scenes.length}</b><span>cảnh</span></div>${a.voice ? `<div><b>≈ ${a.credits.toLocaleString('vi-VN')}</b><span>credit giọng</span></div>` : '<div><b>0</b><span>không lời, không tốn credit giọng</span></div>'}</div>
+      ${durationBox(v)}
       ${warn}
       <h3>Kịch bản trên giấy</h3>
       <div class="row">
@@ -517,7 +531,8 @@
         <button class="ghost small" data-z="0.7">－</button><button class="ghost small" data-z="1.4">＋</button>
         <button class="ghost small" id="tSplit">✂ Tách tại đầu đọc</button>
         <button class="ghost small" id="tDel" ${cur.selClip ? '' : 'disabled'}>Xóa clip</button>
-        <select id="tSpeed" ${cur.selClip ? '' : 'disabled'}><option value="">Tốc độ</option><option value="0.5">x0.5</option><option value="1">x1</option><option value="2">x2</option><option value="4">x4</option></select>
+        <select id="tSpeed" ${cur.selClip ? '' : 'disabled'}><option value="">Tốc độ</option>${(v.productionInfo?.speeds || [0.5, 1, 2, 4]).map((x) => `<option value="${x}">x${x}</option>`).join('')}</select>
+        ${v.production && v.production.profile !== 'NARRATION_DRIVEN' ? `<select id="tTrans" ${cur.selClip ? '' : 'disabled'}><option value="">Chuyển cảnh vào clip</option>${Object.entries(v.productionInfo?.transitions || {}).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select>` : ''}
         <button class="ghost small" id="tIns">＋ Chèn đoạn</button>
         <button class="ghost small" id="tFit">Khớp hình theo lời</button>
         <button class="ghost small" id="tRebuild">Ghép lại từ kịch bản</button>
@@ -542,8 +557,19 @@
   }
 
   // ---- 10. Giọng ----
+  // Sổ thời lượng: tách từng loại thời lượng (mục tiêu, nguồn, footage chọn, timeline, giọng, chồng chuyển cảnh, file render).
+  function durationBox(v) {
+    const d = v.duration;
+    if (!d) return '';
+    const row = (l, x) => (x === null || x === undefined ? '' : `<li><span class="muted">${l}</span> <b>${typeof x === 'number' ? fmt(x) : esc(x)}</b></li>`);
+    return `<details class="box sub"><summary>Thời lượng theo ${esc(v.productionInfo?.profiles?.[d.profile] || d.profile)}</summary><ul class="log">
+      ${row('Mục tiêu', d.targetSec)}${row('Khoảng cho phép', `${fmt(d.minSec)}–${fmt(d.maxSec)}`)}${row('Footage đã chọn (trừ hạng C)', d.availableSourceSec)}${row('Footage đúng brief', d.eligibleSourceSec)}
+      ${row('Footage kịch bản dùng (giây nguồn)', d.selectedFootageSec)}${row('Kịch bản / editing plan', d.scriptSec)}${row('Timeline (đã trừ chồng chuyển cảnh)', d.plannedSec)}${row('Chồng chuyển cảnh', d.overlapSec)}${row('Giọng đọc', d.voiceSec)}${row('File render (đo bằng ffprobe)', d.renderedSec)}</ul></details>`;
+  }
+
   function voicePanel(v) {
     const p = v.project;
+    if (v.production && !v.production.voice) return '<p class="ok-line">Dự án không lời: bỏ qua lồng tiếng, không gọi ElevenLabs, không tốn credit giọng. Thời lượng do hình và timeline quyết định.</p>';
     const beats = p.tl?.beats || [];
     const vb = p.voice?.beats || [];
     return `${v.voiceReady ? '' : '<p class="warns-line">Chưa thấy khóa ElevenLabs trong file .env của bộ dựng (ELEVENLABS_API_KEY, ELEVENLABS_VOICE_ID).</p>'}
@@ -938,8 +964,10 @@
         cur.selClip = uid;
         $('#tDel').disabled = false;
         $('#tSpeed').disabled = false;
+        if ($('#tTrans')) $('#tTrans').disabled = false;
         const c = v.placed.find((x) => x.uid === uid);
         if (c) $('#tSpeed').value = String(c.speed);
+        if (c && $('#tTrans')) $('#tTrans').value = c.tr?.type || 'cut';
       },
       move: (uid, to) => op('move', {uid, to}),
       trim: (uid, x) => op('trim', {uid, ...x}),
@@ -948,6 +976,7 @@
     $('#tSplit').addEventListener('click', () => op('split', {t: cur.t}));
     $('#tDel').addEventListener('click', () => cur.selClip && op('delete', {uid: cur.selClip}));
     $('#tSpeed').addEventListener('change', (e) => cur.selClip && op('speed', {uid: cur.selClip, speed: Number(e.target.value)}));
+    $('#tTrans')?.addEventListener('change', (e) => cur.selClip && e.target.value && op('transition', {uid: cur.selClip, transition: {type: e.target.value, dur: 0.4}}));
     $('#tFit').addEventListener('click', () => op('fit', {}));
     $('#tRebuild').addEventListener('click', async () => {
       if (await E().confirmBox({title: 'Ghép lại từ kịch bản?', html: '<p>Timeline hiện tại (các chỗ anh đã kéo, cắt) sẽ được thay bằng bản ghép mới từ kịch bản và điểm cắt.</p>', ok: 'Ghép lại'})) call(window.bs.tlRebuild(...C()));

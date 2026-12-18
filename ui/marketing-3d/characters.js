@@ -3,9 +3,10 @@
 // layers and are smoothed every frame, so any change of state blends instead of snapping.
 const POSE_KEYS=['lift','fwd','pelvisPitch','pelvisRoll','pelvisYaw','spinePitch','spineYaw','spineRoll','headPitch','headYaw','headRoll','jaw',
  'shLp','shLr','shLy','elL','hdLp','hdLr','shRp','shRr','shRy','elR','hdRp','hdRr',
- 'hipLp','hipLr','knL','ftL','hipRp','hipRr','knR','ftR','eyeL','eyeR','earL','earR','cup','book','phone'];
-const FAST_KEYS=new Set(['lift','pelvisRoll','spineYaw','hipLp','hipLr','knL','ftL','hipRp','hipRr','knR','ftR','jaw','eyeL','eyeR','hdLp','hdRp']);
-function restPose(){const P={};for(const k of POSE_KEYS)P[k]=0;P.eyeL=P.eyeR=1;P.shLr=.13;P.shRr=-.13;P.elL=P.elR=-.38;P.shLp=P.shRp=-.08;P.hdLr=-.15;P.hdRr=.15;return P}
+ 'hipLp','hipLr','knL','ftL','hipRp','hipRr','knR','ftR','eyeL','eyeR','earL','earR','cup','book','phone','nose'];
+const FAST_KEYS=new Set(['nose','lift','pelvisRoll','spineYaw','hipLp','hipLr','knL','ftL','hipRp','hipRr','knR','ftR','jaw','eyeL','eyeR','hdLp','hdRp']);
+// Hamster rest pose = sitting up on the haunches, paws together at the chest (the modelled pose).
+function restPose(){const P={};for(const k of POSE_KEYS)P[k]=0;P.eyeL=P.eyeR=1;return P}
 // ---------- 4x4 column-major math ----------
 function m4mul(a,b,o=new Float32Array(16)){
  for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];
@@ -50,6 +51,7 @@ function boneArgs(b,P){
   case 21:{const s=Math.max(0,Math.min(1,P.cup));return [0,0,0,0,0,0,s,s,s]}
   case 22:{const s=Math.max(0,Math.min(1,P.book));return [0,0,0,0,0,0,s,s,s]}
   case 23:{const s=Math.max(0,Math.min(1,P.phone));return [0,0,0,0,0,0,s,s,s]}
+  case 24:return [.35*P.nose,0,0,0,.004*P.nose,.002*P.nose,1+.05*P.nose,1-.03*P.nose,1];
  }
  return [0,0,0,0,0,0,1,1,1];
 }
@@ -68,13 +70,13 @@ function skeletonMatrices(P,x,z,yaw,out){
 const reachCache=new Map(),_chain=Array.from({length:BONES.length},()=>new Float32Array(16));
 function handPoint(P,side){
  const M=skeletonMatrices(P,0,0,0,_chain),b=side<0?10:7;
- return m4point(M[b],side*.293*WIDE,warpY(.52),.03*WIDE);
+ return m4point(M[b],side*HAND[0],HAND[1],HAND[2]);
 }
 function solveArm(base,side,target,key){
  if(key&&reachCache.has(key))return reachCache.get(key);
  const s=side<0?'R':'L',P={...base};
  const names=['sh'+s+'p','sh'+s+'r','sh'+s+'y','el'+s];
- const prior=[null,side*.15,0,null];
+ const prior=[null,0,0,null];
  const cost=()=>{const h=handPoint(P,side);let c=(h[0]-target[0])**2+(h[1]-target[1])**2+(h[2]-target[2])**2;
   for(let k=0;k<4;k++)if(prior[k]!=null)c+=.0015*(P[names[k]]-prior[k])**2;
   if(P[names[3]]>0)c+=P[names[3]]**2;return c};
@@ -95,21 +97,29 @@ function solveArm(base,side,target,key){
 }
 // ---------- Pose layers ----------
 const ease=x=>x<=0?0:x>=1?1:x*x*(3-2*x);
-function sitPose(P,h){
- P.lift=h-.269;P.pelvisPitch=-.06;
- P.hipLp=P.hipRp=-1.48;P.knL=P.knR=1.38;P.hipLr=.1;P.hipRr=-.1;P.ftL=P.ftR=.12;
- P.shLp=P.shRp=-.42;P.elL=P.elR=-.72;P.shLr=.2;P.shRr=-.2;
-}
+// On a chair a hamster simply sits up on its haunches on the seat.
+function sitPose(P,h){P.lift=h-.005;P.pelvisPitch=-.04;P.spinePitch=.04}
 function blendPose(A,B,f){const P={};for(const k of POSE_KEYS)P[k]=A[k]+(B[k]-A[k])*f;return P}
+// Real hamster gait: drops onto all four paws, body low and level, quick short trotting steps
+// (diagonal pairs), small bounce and waddle, head up and nose forward. w = 0..1 blends from sitting up.
 function walkLayer(P,a,w){
- const S=.72,phi=a.dist/S*2*pi,A=.4*w,sw=sin(phi),cw=cos(phi);
- P.hipLp+=A*sw;P.hipRp-=A*sw;
- P.knL+=.85*w*Math.max(0,-cw)*Math.max(0,sw+.3);P.knR+=.85*w*Math.max(0,cw)*Math.max(0,-sw+.3);
- P.ftL+=-.25*w*sw;P.ftR+=.25*w*sw;
- P.lift+=-.285*(1-cos(A*sw))+.006*w*cos(2*phi);
- P.shLp-=.45*w*sw;P.shRp+=.45*w*sw;P.elL-=.2*w;P.elR-=.2*w;
- P.spineYaw+=.07*w*sw;P.pelvisYaw=-.05*w*sw;P.pelvisRoll+=.035*w*cw;P.spinePitch+=.05*w;P.headPitch-=.03*w;
+ const S=.3,phi=a.dist/S*2*pi,sw=sin(phi),cw=cos(phi),q=w*w*(3-2*w);
+ const lean=1.32*q;
+ P.pelvisPitch+=lean;P.spinePitch+=.18*q;P.headPitch-=(lean+.18*q)*.95;
+ P.lift+=.02*q+.014*q*Math.abs(sw);
+ // Hind legs: stance found by fitting heel and toes flat on the floor at this lean; swing lifts the foot.
+ P.hipLp+=-.55*q+.32*q*sw;P.hipRp+=-.55*q-.32*q*sw;
+ P.knL+=-.5*q+.7*q*Math.max(0,-cw);P.knR+=-.5*q+.7*q*Math.max(0,cw);
+ P.ftL+=-.25*q;P.ftR+=-.25*q;
+ // Forelegs reach the floor in diagonal pairs with the hind legs (left front with right hind).
+ const down=-(lean+.18*q)+.28*q;
+ P.shLp+=down-.4*q*sw;P.shRp+=down+.4*q*sw;
+ P.elL+=ELBOW_LIFT*q*Math.max(0,cw);P.elR+=ELBOW_LIFT*q*Math.max(0,-cw);
+ P.hdLp+=-.6*q;P.hdRp+=-.6*q;
+ P.pelvisRoll+=.05*q*cw;P.spineRoll-=.04*q*cw;P.spineYaw+=.05*q*sw;
+ P.earL-=.12*q;P.earR-=.12*q;P.nose+=.6*q*Math.max(0,sin(phi*2.3));
 }
+const ELBOW_LIFT=-.45;
 let _reachCtx='';
 function applyReach(P,side,target,key){Object.assign(P,solveArm(P,side,target,key+_reachCtx))}
 const ANIMS={
@@ -130,11 +140,11 @@ const ANIMS={
  },
  readScreen(P,a,t){
   P.spinePitch+=.16;P.headPitch+=.04;
-  applyReach(P,1,[.06,.95,.2],'chinL'+a.seatKey);applyReach(P,-1,[-.26,.8,.36],'mouseR'+a.seatKey);
+  applyReach(P,1,[.05,P.lift+.63,.25],'chinL'+a.seatKey);applyReach(P,-1,[-.26,.8,.36],'mouseR'+a.seatKey);
   P.headRoll+=.08;P.shRy+=.03*sin(t*1.3);
  },
  think(P,a,t){
-  P.pelvisPitch-=.06;applyReach(P,-1,[-.04,.94,.21],'chinR'+a.seatKey);
+  P.pelvisPitch-=.06;applyReach(P,-1,[-.04,P.lift+.62,.26],'chinR'+a.seatKey);
   P.headPitch-=.15+.05*sin(t*.5);P.headYaw+=.3*sin(t*.3+a.id);P.headRoll-=.08;
  },
  write(P,a,t){
@@ -144,8 +154,8 @@ const ANIMS={
  },
  attention(P,a,t){P.spinePitch+=.04;P.headPitch-=.02;P.earL=P.earR=.18;applyReach(P,1,[.14,.8,.3],'restL'+a.seatKey);applyReach(P,-1,[-.14,.8,.3],'restR'+a.seatKey)},
  wait(P,a,t){P.pelvisPitch-=.12;P.spinePitch-=.05;P.shLp=-.75;P.shRp=-.75;P.shLr=.32;P.shRr=-.32;P.shLy=-.5;P.shRy=.5;P.elL=-1.9;P.elR=-1.9;P.headYaw+=.2*sin(t*.3);P.headRoll+=.05},
- blocked(P,a,t){applyReach(P,-1,[-.12,1.2,.04],'scratch'+(a.sit>.5?'s':'t')+a.seatKey);P.hdRp+=.25*sin(t*6);P.headRoll+=.12;P.headPitch+=.08;P.earL=P.earR=-.15},
- sad(P,a,t){P.spinePitch+=.22;P.headPitch+=.4;applyReach(P,1,[.16,1.0,.12],'sadL'+a.seatKey);applyReach(P,-1,[-.16,1.0,.12],'sadR'+a.seatKey);P.earL=P.earR=-.35},
+ blocked(P,a,t){applyReach(P,-1,[-.1,P.lift+.82,.14],'scratch'+(a.sit>.5?'s':'t')+a.seatKey);P.hdRp+=.25*sin(t*6);P.headRoll+=.12;P.headPitch+=.08;P.earL=P.earR=-.15},
+ sad(P,a,t){P.spinePitch+=.22;P.headPitch+=.4;applyReach(P,1,[.1,P.lift+.68,.24],'sadL'+a.seatKey);applyReach(P,-1,[-.1,P.lift+.68,.24],'sadR'+a.seatKey);P.earL=P.earR=-.35},
  happy(P,a,t){P.pelvisPitch-=.08;P.headPitch-=.12;P.headRoll+=.08*sin(t*1.2);P.earL=P.earR=.2;P.shLp=P.shRp=-.3;P.elL=P.elR=-1.1},
  stretch(P,a,t){
   const f=.5-.5*cos(Math.min(1,(t-a.animT)/1.2)*pi);
@@ -154,24 +164,24 @@ const ANIMS={
  },
  drink(P,a,t){
   P.cup=1;const c=(t-a.animT)%5,up=c<1.6?0:c<2.4?ease((c-1.6)/.8):c<3.6?1:1-ease((c-3.6)/.8);
-  const low=solveArm(P,-1,[-.17,.72,.2],'cupLow'+_reachCtx),high=solveArm(P,-1,[-.04,.86,.21],'cupHigh'+_reachCtx);
+  const low=solveArm(P,-1,[-.1,P.lift+.4,.3],'cupLow'+_reachCtx),high=solveArm(P,-1,[-.03,P.lift+.56,.3],'cupHigh'+_reachCtx);
   for(const k in low)P[k]=low[k]+(high[k]-low[k])*up;
   P.hdRp-=.25*up;P.headPitch-=.18*up;P.eyeL=P.eyeR=1-.7*up;
  },
  read(P,a,t){
   P.book=1;P.spinePitch+=.1;P.headPitch+=.42;
-  applyReach(P,1,[.1,.78,.25],'bookL'+(a.sit>.5));applyReach(P,-1,[-.08,.78,.25],'bookR'+(a.sit>.5));
+  applyReach(P,1,[.09,P.lift+.42,.3],'bookL'+(a.sit>.5));applyReach(P,-1,[-.07,P.lift+.42,.3],'bookR'+(a.sit>.5));
   P.hdLr-=.5;P.hdLp-=.25;P.hdRp-=.2;
   if(((t-a.animT)%9)>8.4)P.hdRr-=.5;P.headYaw+=.06*sin(t*.9);
  },
  browse(P,a,t){
   const c=(t-a.animT)%9;
-  if(c<3){applyReach(P,-1,[-.15,1.18,.32],'shelf');P.headPitch-=.25;P.headYaw+=.3*sin(t*.8)}
+  if(c<3){applyReach(P,-1,[-.12,P.lift+.74,.36],'shelf');P.headPitch-=.25;P.headYaw+=.3*sin(t*.8)}
   else ANIMS.read(P,a,t);
  },
  phone(P,a,t){
   P.phone=1;P.headPitch+=.4;P.spinePitch+=.06;
-  applyReach(P,-1,[-.05,.8,.24],'phoneR'+(a.sit>.5));applyReach(P,1,[.04,.77,.22],'phoneL'+(a.sit>.5));
+  applyReach(P,-1,[-.05,P.lift+.45,.3],'phoneR'+(a.sit>.5));applyReach(P,1,[.04,P.lift+.42,.29],'phoneL'+(a.sit>.5));
   P.hdRp+=.04*Math.max(0,sin(t*9));P.headYaw+=.06*sin(t*.4);
   if(((t-a.animT)%11)>9.5){P.jaw=.12;P.eyeL=P.eyeR=.6}
  },
@@ -213,7 +223,7 @@ function targetPose(a,t){
   const dx=a.look[0]-a.x,dz=a.look[2]-a.z,want=angleDiff(a.yaw,Math.atan2(dx,dz));
   const yaw=Math.max(-1.25,Math.min(1.25,want));
   P.headYaw=yaw*.8;P.spineYaw+=yaw*.22;
-  const dist=Math.hypot(dx,dz)||1,hy=.92+(a.sit>.5?a.seatH-.269:0);
+  const dist=Math.hypot(dx,dz)||1,hy=.74+(a.sit>.5?a.seatH:0);
   P.headPitch+=Math.max(-.4,Math.min(.4,-(a.look[1]-hy)/dist*.8));
  }
  if(a.talking&&a.anim!=='stretch')P.jaw=.17*Math.max(0,sin(t*11.5+a.id))*(.55+.45*sin(t*2.9));
@@ -222,6 +232,8 @@ function targetPose(a,t){
  if(t>a.blinkAt){a.blinkAt=t+2+Math.random()*4.5;a.blinkStart=t}
  const bl=t-a.blinkStart;if(bl>=0&&bl<.16){const k=1-sin(bl/.16*pi);P.eyeL=Math.min(P.eyeL,k);P.eyeR=Math.min(P.eyeR,k)}
  if(t>a.earAt){a.earAt=t+3+Math.random()*7;a.earStart=t}
+ // Nose twitch: hamsters sniff in quick bursts.
+ if(sin(t*.63+a.id*1.7)>.15)P.nose+=.55*Math.max(0,sin(t*17+a.id));
  const er=t-a.earStart;if(er>=0&&er<.35){P.earL+=.25*sin(er/.35*pi*2);P.earR+=.15*sin(er/.35*pi*2)}
  return P;
 }
@@ -236,33 +248,39 @@ function updateCharacters(dt,t){
   if(a.blinkStart!=null&&t-a.blinkStart<.16){a.pose.eyeL=T.eyeL;a.pose.eyeR=T.eyeR}
   const M=skeletonMatrices(a.pose,a.x,a.z,a.yaw,charMats[i]);
   for(let b=0;b<BONES.length;b++)boneData.set(M[b],(i*BONES.length+b)*16);
-  a.head=m4point(M[3],0,.96,.02);
+  a.head=m4point(M[3],0,.76,.03);
  });
 }
 // ---------- GPU ----------
 let charGL=null;
+const FUR_SHELLS=[6,10,16,24];
 function initCharacters(fragmentSource){
  const prog=gl.createProgram();
  const add=(kind,src)=>{const s=gl.createShader(kind);gl.shaderSource(s,'#version 300 es\nprecision highp float;\n'+src);gl.compileShader(s);
   if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));gl.attachShader(prog,s)};
  add(gl.VERTEX_SHADER,`
 layout(location=0)in vec3 pos;layout(location=1)in vec3 norm;layout(location=2)in vec3 color;layout(location=3)in float mat;layout(location=4)in vec2 uv;layout(location=5)in vec2 rig;
-uniform vec3 eye,right,up,dir;uniform vec2 zoom;uniform highp sampler2D bones;
-out vec3 p,n,c;flat out int m;out vec2 t;flat out int personID;
+uniform vec3 eye,right,up,dir;uniform vec2 zoom;uniform highp sampler2D bones;uniform int shells;
+out vec3 p,n,c;flat out int m;out vec2 t;flat out int personID;out vec3 rp;out float sh;
 void main(){
  int ch=int(rig.x+.5),b=int(rig.y+.5)*4;
  mat4 M=mat4(texelFetch(bones,ivec2(b,ch),0),texelFetch(bones,ivec2(b+1,ch),0),texelFetch(bones,ivec2(b+2,ch),0),texelFetch(bones,ivec2(b+3,ch),0));
- vec4 w=M*vec4(pos,1.);vec3 a=w.xyz-eye;float d=dot(a,dir);
+ // Fur shells: instance k pushes the fur skin out along its normal by uv.x (local fur length),
+ // bending the tips down and back as hamster fur lies.
+ vec3 P=pos;float h=0.;
+ if(shells>0){h=float(gl_InstanceID+1)/float(shells);P+=(norm*(1.-.35*h)+vec3(0.,-.45,-.3)*h)*h*uv.x;}
+ vec4 w=M*vec4(P,1.);vec3 a=w.xyz-eye;float d=dot(a,dir);
  gl_Position=vec4(dot(a,right)*zoom.x,dot(a,up)*zoom.y,1.001*d-.08,d);
- p=w.xyz;n=mat3(M)*norm;c=color;m=int(mat);t=vec2(pos.x*1.7+pos.z*1.1,pos.y*1.9);personID=ch+1;
+ p=w.xyz;n=mat3(M)*norm;c=color;m=shells>0?23:int(mat);t=vec2(pos.x*1.7+pos.z*1.1,pos.y*1.9);personID=ch+1;rp=pos;sh=h;
 }`);
  add(gl.FRAGMENT_SHADER,fragmentSource);
  gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));
  const mesh=buildCharacters();
  const vao=gl.createVertexArray();gl.bindVertexArray(vao);
  const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);
- const data=new Float32Array(mesh.opaque.length+mesh.transparent.length);
- data.set(mesh.opaque.data.subarray(0,mesh.opaque.length));data.set(mesh.transparent.data.subarray(0,mesh.transparent.length),mesh.opaque.length);
+ // Layout: opaque parts, fur skin (also drawn as shells), transparent parts.
+ const O=mesh.opaque.length,F=mesh.fur.length,T=mesh.transparent.length,data=new Float32Array(O+F+T);
+ data.set(mesh.opaque.data.subarray(0,O));data.set(mesh.fur.data.subarray(0,F),O);data.set(mesh.transparent.data.subarray(0,T),O+F);
  gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
  [3,3,3,1,2,2].forEach((n,i)=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,gl.FLOAT,false,64,[0,12,24,36,40,48][i])});
  gl.bindVertexArray(null);
@@ -274,7 +292,7 @@ void main(){
  gl.useProgram(prog);
  for(const [k,v] of [['bones',5],['atlas',0],['panorama',2],['surfaces',3]])gl.uniform1i(L(k),v);
  gl.useProgram(program);
- charGL={prog,vao,tex,L,opaque:mesh.opaque.length/16,total:data.length/16,vertices:data.length/16};
+ charGL={prog,vao,tex,L,opaque:(O+F)/16,furStart:O/16,fur:F/16,total:data.length/16,vertices:data.length/16};
 }
 function drawCharacters(pass,u){
  if(!charGL)return;
@@ -287,7 +305,15 @@ function drawCharacters(pass,u){
   gl.uniform2fv(L('zoom'),u.zoom);gl.uniform1f(L('dusk'),u.dusk);gl.uniform1i(L('quality'),u.quality);
   gl.uniform1f(L('clockSec'),u.clock);gl.uniform1f(L('animate'),u.animate);gl.uniform1i(L('focusId'),selectedRole);
   gl.uniform4fv(L('action[0]'),blends);
+  gl.uniform1i(L('shells'),0);
   gl.drawArrays(gl.TRIANGLES,0,charGL.opaque);
+  // Fur shells per quality level (Low → Cinematic); alpha-to-coverage softens strand edges.
+  const n=FUR_SHELLS[u.quality]||0;
+  if(n&&charGL.fur){
+   gl.uniform1i(L('shells'),n);gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+   gl.drawArraysInstanced(gl.TRIANGLES,charGL.furStart,charGL.fur,n);
+   gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);gl.uniform1i(L('shells'),0);
+  }
  }else if(charGL.total>charGL.opaque)gl.drawArrays(gl.TRIANGLES,charGL.opaque,charGL.total-charGL.opaque);
  gl.bindVertexArray(null);gl.useProgram(program);
 }

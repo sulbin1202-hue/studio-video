@@ -1,6 +1,7 @@
 # DECISION_LOG
 
 ## Đã quyết (từ anh Bin)
+- 2026-12-16: Hamster văn phòng 3D làm lại theo ảnh thật (khối, lông, dáng đi hamster); anh duyệt mẫu trước rồi mới đẩy lên app. Claude chọn bỏ áo vest/quần/giày để lộ lông, giữ phụ kiện nhỏ (kính, khăn, mũ, nơ…) để phân biệt 8 người; anh có thể yêu cầu mặc lại.
 - 2026-12-12: Độ dài anh đặt luôn thắng; bỏ luật cũ "~3 phút, dưới 5".
 - 2026-12-07: Giọng C (từ điển Nam bộ + Eleven v3) là mặc định; thay luật cũ "không giọng AI".
 - 2026-12-07: Không tự cắt Shorts; Shorts là video mới, duyệt kịch bản trên giấy trước.
@@ -36,6 +37,14 @@
 - H1 làm trên `claude/h1-stabilization` từ main 05c7183 (2.0.3), không phải 61e2a32: main đã có PR #12 của Codex lúc tạo nhánh. Không đụng file 3D.
 - QA06: không sửa code, khóa `missing-track` của Codex đã đúng; chỉ thêm test.
 - Dừng render không truyền dự án thì không hủy gì (an toàn hơn hủy tất cả).
+
+## 2026-12-16 (P0-VIDEO-DURATION-01)
+- Thời lượng do hồ sơ sản xuất quyết định (core/production.mjs là nguồn duy nhất). Dự án cũ: cinematic/voice=false → VISUAL_DRIVEN, còn lại NARRATION_DRIVEN; dấu duyệt thuyết minh không đổi.
+- Không lập bảng cài đặt thứ hai: voice/subtitle/music/logo vẫn ở settings.requirements; settings.production chỉ giữ profile, beatSync, sourcePolicy, reveal, style.
+- Chính sách nguồn "chỉ PC hoàn thiện" dùng cờ KẾT QUẢ có sẵn từ bước Đọc source (deterministic, không gọi AI).
+- Chưa có beat map: không giả lập khớp nhịp; MUSIC_DRIVEN + beatSync là ngoại lệ phải ghi lý do, báo trước trong hộp ước tính.
+- Chuyển cảnh render thật bằng ffmpeg xfade; chỉ chồng giữa hai beat không lời. Kiểm file render ±0,5 s (RENDER_TOLERANCE_SEC) cho mọi dự án (trước: chỉ kiểm không ngắn hơn 1 s).
+- anh Bin cho phép merge main ngay sau khi test đạt (2026-12-16 10:03), khác brief ban đầu "không merge main". Tag điểm hoàn tác trước khi merge.
 
 ## 2026-12-16 — Vai trò cảnh ở bước 4 (F07/R18)
 - Anh Bin: bộ lọc bước 4 "không hiệu quả, không đúng", phải hợp mọi video, không chỉ lắp máy.

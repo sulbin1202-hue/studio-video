@@ -34,6 +34,7 @@ import {loadLog, summarize} from './quota.mjs';
 import {createGate} from './gate.mjs';
 import {setLength, lengthOf} from './settings.mjs';
 import {durationBudget} from './budget.mjs';
+import {productionOf, durationLedger, capabilityNotices, CAPABILITIES, TRANSITIONS, EFFECTS, SPEEDS, PROFILE_LABEL, SOURCE_POLICIES, RENDER_TOLERANCE_SEC} from './production.mjs';
 
 export const AI_STEPS = ['doc', 'hop', 'kich-ban', 'sua'];
 const RUN_LABEL = {
@@ -267,13 +268,16 @@ export function createStudio(deps) {
       length: lengthOf(p),
       budget: durationBudget(p, ctx.segments),
       analysis: p.script ? analyze(p.script, {project: p}) : null,
-      timeline: p.script ? buildTimeline(p.script, idx) : null,
+      timeline: p.script ? buildTimeline(p.script, idx, {project: p}) : null,
+      production: productionOf(p),
+      productionInfo: {profiles: PROFILE_LABEL, sourcePolicies: SOURCE_POLICIES, transitions: TRANSITIONS, effects: EFFECTS, speeds: SPEEDS, capabilities: CAPABILITIES, notices: capabilityNotices(p)},
+      duration: durationLedger(p, {segments: ctx.segments}),
       segs,
       library: showLib ? ctx.library.map((s) => segView(ctx, s)) : [],
       placed: tl ? ED.placed(tl) : [],
       totals: tl ? {video: ED.videoTotal(tl), audio: ED.audioTotal(tl)} : null,
       stale: {
-        tl: !!(tl && p.scriptAt && p.scriptAt > tl.builtAt),
+        tl: !!(tl && ((p.scriptAt && p.scriptAt > tl.builtAt) || (tl.policy || 'NARRATION_DRIVEN') !== productionOf(p).profile)),
         voice: !!(p.voice && p.script && ED.beatsOf(p.script).some((b, i) => p.voice.beats?.[i]?.say !== b.say)),
       },
       voiceUrls: (p.voice?.beats || []).map((b) => (b?.file ? fileUrl(b.file) : '')),
@@ -360,6 +364,8 @@ export function createStudio(deps) {
     }
     if (step === 'giong') {
       if (!p.script) return {ok: false, error: 'Chưa có kịch bản.'};
+      // Video không lời: không có bước giọng, không gọi ElevenLabs, không tốn credit (không phải lỗi).
+      if (!productionOf(p).voice) return {ok: false, silent: true, error: 'Dự án không lời: không lồng tiếng, không tốn credit giọng.'};
       const v = voiceConfig(ctx.engineDir, ctx.channel);
       if (!v.key || !v.voiceId) return {ok: false, error: 'Chưa có ELEVENLABS_API_KEY / ELEVENLABS_VOICE_ID trong file .env của bộ dựng.'};
       let plan = voicePlan(p.script, p.voice, v, {dict: loadDict(ctx.engineDir)});
@@ -384,7 +390,9 @@ export function createStudio(deps) {
     const systemText = fs.existsSync(ctx.sysFile) ? fs.readFileSync(ctx.sysFile, 'utf8') : '';
     const log = deps.quotaFile ? loadLog(deps.quotaFile(ctx.cfg)) : null;
     const e = estimateCalls(plan.calls, {systemText, log, quota: log ? summarize(log) : null});
-    return {kind: 'ai', ...e, text: estimateText(e), aiSource: ctx.cfg.aiSource, length: lengthOf(p).label};
+    // Yêu cầu engine chưa làm được: báo trong hộp ước tính, TRƯỚC khi anh bấm tốn token.
+    const notices = capabilityNotices(p);
+    return {kind: 'ai', ...e, text: estimateText(e) + notices.map((n) => `. Lưu ý: ${n.label} (${n.detail})`).join(''), notices, aiSource: ctx.cfg.aiSource, length: lengthOf(p).label};
   }
 
   // Bước 1 của mọi việc tốn tiền: ước tính và in vé. Không chạy gì.
@@ -568,9 +576,9 @@ export function createStudio(deps) {
       fs.rmSync(outTmp, {force: true});
       return {...p, error: `Render lỗi: ${r.stderr.slice(-600)}`};
     }
-    // Kiểm file thành phẩm trước khi thay bản cũ: đọc được và đủ dài.
+    // Kiểm file thành phẩm trước khi thay bản cũ: đọc được và dài đúng timeline (sai số RENDER_TOLERANCE_SEC).
     const done = await probe({bin, file: outTmp});
-    if (!goodFile(outTmp) || !(done?.dur >= plan.total - 1)) {
+    if (!goodFile(outTmp) || !(Math.abs((done?.dur || 0) - plan.total) <= RENDER_TOLERANCE_SEC)) {
       fs.rmSync(outTmp, {force: true});
       return {...p, error: `Render ra file không đạt (dài ${done?.dur || 0}s, cần ${Math.round(plan.total)}s). Bản cũ được giữ nguyên.`};
     }
@@ -626,7 +634,7 @@ export function createStudio(deps) {
 
   const timelineOf = (ctx, p) => {
     const music = p.tl?.music?.file || pickMusic(ctx);
-    const tl = ED.buildTimeline(p.script, indexSegments(ctx.library), {voice: p.voice, music, now: now()});
+    const tl = ED.buildTimeline(p.script, indexSegments(ctx.library), {voice: p.voice, music, now: now(), project: p});
     return {...tl, music: {file: music, vol: p.tl?.music?.vol ?? 0.35}};
   };
 
@@ -662,7 +670,7 @@ export function createStudio(deps) {
       if (r.ok) notify(channelId, r.project.id);
       return r;
     },
-    setLength: ({channelId, id, min, max,requirements,format}) => mutate(channelId, id, (p) => setLength(p, {min, max,requirements,format}, {now: now()})),
+    setLength: ({channelId, id, min, max,requirements,format,production}) => mutate(channelId, id, (p) => setLength(p, {min, max,requirements,format,production}, {now: now()})),
 
     // Bước 2: chọn source (chỉ clip anh chọn).
     kho: ({channelId, id}) => {
@@ -739,6 +747,7 @@ export function createStudio(deps) {
         else if (op === 'split') tl = ED.splitAt(tl, Number(args.t));
         else if (op === 'delete') tl = ED.deleteClip(tl, args.uid);
         else if (op === 'speed') tl = ED.setClipSpeed(tl, args.uid, args.speed);
+        else if (op === 'transition') tl = ED.setClipTransition(tl, args.uid, args.transition);
         else if (op === 'music') tl = ED.setMusic(tl, args);
         else if (op === 'fit') tl = ED.fitToVoice(tl, p.script, p.voice);
         else if (op === 'insert') {
@@ -746,7 +755,8 @@ export function createStudio(deps) {
           if (!seg) return null;
           tl = ED.insertClip(tl, seg, {beat: Number(args.beat) || 0, at: Number.isFinite(args.at) ? args.at : -1});
         } else return null;
-        return {...p, tl};
+        // Beat không lời: thời lượng đi theo clip thật sau mỗi thao tác (thuyết minh: giữ nguyên như cũ).
+        return {...p, tl: ED.relayout(tl)};
       }),
     tlRebuild: ({channelId, id}) => mutate(channelId, id, (p, ctx) => (p.script ? {...p, tl: timelineOf(ctx, p)} : null)),
     tlConfirm: ({channelId, id}) => mutate(channelId, id, (p) => (p.tl ? {...addLogP(p, 'Chốt timeline.'), step: Math.max(p.step, 9)} : null)),
@@ -754,7 +764,8 @@ export function createStudio(deps) {
     // Bước 9: sub.
     subEdit: ({channelId, id, k, t, s, e}) => mutate(channelId, id, (p) => (p.tl ? {...p, tl: ED.editSub(p.tl, k, {t, s, e})} : null)),
     subRegen: ({channelId, id}) => mutate(channelId, id, (p) => (p.tl ? {...p, tl: {...p.tl, subs: ED.wordSubs(p.tl.beats, p.voice)}} : null)),
-    subConfirm: ({channelId, id}) => mutate(channelId, id, (p) => (p.tl ? {...addLogP(p, 'Chốt sub.'), subAt: now(), step: Math.max(p.step, 10)} : null)),
+    // Video không lời: không có bước lồng tiếng, đi thẳng tới Duyệt tổng.
+    subConfirm: ({channelId, id}) => mutate(channelId, id, (p) => (p.tl ? {...addLogP(p, 'Chốt sub.'), subAt: now(), step: Math.max(p.step, productionOf(p).voice ? 10 : 11)} : null)),
 
     // Bước 11: duyệt tổng.
     // Lỗi chặn không vượt được; ngoại lệ sáng tạo cần lý do; duyệt gắn dấu nội dung (sửa gì sau đó là phải duyệt lại).

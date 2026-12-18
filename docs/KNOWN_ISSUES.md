@@ -2,6 +2,8 @@
 
 | ID | Mức | Vấn đề | Phase sửa |
 |---|---|---|---|
+| H7-HAM-a | Minor | Văn phòng 3D: FPS với lông nhiều lớp chưa đo trên máy anh (Medium ≈ 2,1 triệu đỉnh/khung) | H7 |
+| H7-HAM-b | Minor | Hamster đi 4 chân: tay trước có lúc ấn xuống sàn 2–3 cm | H7 |
 | F01 | Critical | Độ dài sai brief vẫn duyệt được | Tested P0A (chờ anh nghiệm thu) |
 | F02 | Critical | Render không cần duyệt/QA | Tested P0A (cổng trước render; QA sau render đầy đủ ở P2) |
 | F06 | Critical | Đọc source thiếu đoạn không báo | Tested P0A (độ phủ theo thời gian; Must Keep theo nội dung ở P1B) |
@@ -33,3 +35,7 @@
 | QA11 | Minor | Prompt 4 chữ/giây vs timeline 3 | Tested H1-04 |
 | H2-brief | Major | Hai đường ghi brief (setLength vs op brief) | H2 |
 | H2-ledger | Major | Sổ chi phí chưa có số tiền; job chưa timeout/dedup | H2 |
+| P0DUR-beat | Major | Chưa phân tích nhịp nhạc (beat map); MUSIC_DRIVEN khớp nhịp phải chỉnh tay hoặc ghi ngoại lệ | Backlog, cần test trước khi tuyên bố |
+| P0DUR-fx | Minor | Chưa có speed ramp, zoom giật, glitch, SFX tự động (AI bị cấm ghi vào plan) | Backlog |
+| P0DUR-xfade-ram | Minor | Nối có chuyển cảnh mở mọi đoạn cùng lúc; chưa đo RAM với video dài | Theo dõi |
+| P0DUR-reapprove | Minor | Dự án cinematic/không lời đã duyệt ở bản cũ phải duyệt lại + dựng lại timeline | Theo thiết kế |
