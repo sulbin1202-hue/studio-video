@@ -3,21 +3,10 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import {createStudio} from '../core/studio.mjs';
 import {isRenderPart} from '../core/edit.mjs';
-import {setup, makeProject, renderOf, FF} from './_studio-thu.mjs';
+import {setup, makeProject, renderOf, hookedStudio} from './_studio-thu.mjs';
 
-const slowStudio = (env) => {
-  const w = path.join(env.root, 'ffmpeg-cham.sh');
-  fs.writeFileSync(w, `#!/bin/sh\nsleep 1\nexec "${FF}" "$@"\n`, {mode: 0o755});
-  return createStudio({
-    config: () => ({dataDir: env.data, legacyStudioDir: '', models: {chat: 'sonnet', script: 'sonnet', scan: 'haiku'}, aiSource: 'plan', render: {w: 160, h: 90, fps: 10, crf: 35}}),
-    ai: async () => { throw new Error('không gọi AI'); },
-    fetch: async () => { throw new Error('không gọi ElevenLabs'); },
-    ffmpeg: () => w,
-    fontsFrom: '',
-  });
-};
+const slowStudio = (env) => hookedStudio(env, {delay: 1000});
 
 test('H1-03-a: hai dự án render cùng lúc, Dừng dự án A không hủy dự án B', {timeout: 180000}, async () => {
   const env = setup();

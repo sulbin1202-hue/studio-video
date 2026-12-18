@@ -7,8 +7,7 @@ import {operate} from '../core/operations.mjs';
 import {getProject, saveProject} from '../core/projects.mjs';
 import {lengthOf} from '../core/settings.mjs';
 import * as ED from '../core/edit.mjs';
-import {createStudio} from '../core/studio.mjs';
-import {setup, makeProject, renderOf, FF} from './_studio-thu.mjs';
+import {setup, makeProject, renderOf, hookedStudio} from './_studio-thu.mjs';
 
 test('H1-05-a: mục "chưa kiểm chứng ngữ nghĩa" không hiện như đã đạt', () => {
   const tl = {beats: [{i: 0, start: 0, dur: 3}], clips: [], subs: [], music: null};
@@ -42,16 +41,7 @@ test('H1-05-b: áp mẫu không ghi đè độ dài anh đặt', async () => {
 test('H1-05-c: render STALE → lưu lỗi, bỏ "đang làm", không để file .dang.mp4, không ghi đè sửa mới', {timeout: 120000}, async () => {
   const env = setup();
   const edit = path.join(env.root, 'sua.mjs');
-  const w = path.join(env.root, 'ffmpeg-boc.sh');
-  const flag = path.join(env.root, 'da-chay');
-  fs.writeFileSync(w, `#!/bin/sh\ncase "$*" in *loc-ghep.txt*) if [ ! -f "${flag}" ]; then touch "${flag}"; node "${edit}"; fi;; esac\nexec "${FF}" "$@"\n`, {mode: 0o755});
-  const studio = createStudio({
-    config: () => ({dataDir: env.data, legacyStudioDir: '', models: {chat: 'sonnet', script: 'sonnet', scan: 'haiku'}, aiSource: 'plan', render: {w: 160, h: 90, fps: 10, crf: 35}}),
-    ai: async () => { throw new Error('không gọi AI'); },
-    fetch: async () => { throw new Error('không gọi ElevenLabs'); },
-    ffmpeg: () => w,
-    fontsFrom: '',
-  });
+  const studio = hookedStudio(env, {when: 'loc-ghep.txt', script: edit, flag: path.join(env.root, 'da-chay')});
   const {C, id} = makeProject({...env, studio});
   fs.writeFileSync(edit, `import {getProject,saveProject} from ${JSON.stringify(new URL('../core/projects.mjs', import.meta.url).href)};const p=getProject(${JSON.stringify(env.data)},${JSON.stringify(env.ch.id)},${JSON.stringify(id)});p.tl.subs[0].t='SUA-NGOAI';saveProject(${JSON.stringify(env.data)},p);`);
   await studio.waitIdle({...C, id});

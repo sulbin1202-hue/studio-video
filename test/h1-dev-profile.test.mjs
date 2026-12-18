@@ -4,6 +4,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import path from 'node:path';
 import {profilePaths} from '../core/profile.mjs';
 
 test('H1-01: main.mjs không gọi getPath(userData) cho Dev trước setPath', () => {
@@ -21,6 +22,6 @@ test('H1-01: main.mjs không gọi getPath(userData) cho Dev trước setPath', 
 
 test('H1-01: profilePaths Dev không cần userData của Stable', () => {
   const p = profilePaths('dev', {appData: '/h/.config', userData: ''});
-  assert.equal(p.userData, '/h/.config/Bin Studio Dev');
+  assert.equal(p.userData, path.join('/h/.config', 'Bin Studio Dev')); // path.join: Windows dùng \\
   assert.equal(p.update, false);
 });
