@@ -176,7 +176,8 @@ test('đọc source: tấm ảnh ghép, AI chia đoạn và gắn giai đoạn, 
   const segs = projectSegments(p, all);
   assert.equal(segs.length, 6, 'đoạn bỏ không gửi AI (4 đoạn cũ + 2 đoạn chưa đọc)');
   assert.equal(segs[0].id, order.at(-1), 'theo thứ tự anh kéo');
-  assert.equal(librarySegments(p, all).find((s) => s.id === 'pc#01').stage, 'khac');
+  // Vai trò lạ thành "cảnh phụ" (bản cũ tên 'khac', đổi tên thành 'phu' khi làm lại bộ vai trò dùng chung, 2026-12-16).
+  assert.equal(librarySegments(p, all).find((s) => s.id === 'pc#01').stage, 'phu');
   p = confirmOrder(p, segs.map((s) => s.id));
   assert.equal(p.step, 5);
   // Còn khoảng chưa đọc: chưa được họp/viết kịch bản tới khi anh đọc lại hoặc ghi lý do chấp nhận.

@@ -3,22 +3,13 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import {createStudio} from '../core/studio.mjs';
 import {getProject} from '../core/projects.mjs';
-import {setup, makeProject, FF} from './_studio-thu.mjs';
+import {setup, makeProject, hookedStudio} from './_studio-thu.mjs';
 
 // ffmpeg "đếm": ghi mỗi lần gọi vào log rồi chạy ffmpeg thật.
 function counted(env) {
   const log = path.join(env.root, 'ffmpeg-goi.log');
-  const w = path.join(env.root, 'ffmpeg-dem.sh');
-  fs.writeFileSync(w, `#!/bin/sh\necho "$*" >> "${log}"\nexec "${FF}" "$@"\n`, {mode: 0o755});
-  const studio = createStudio({
-    config: () => ({dataDir: env.data, legacyStudioDir: '', models: {chat: 'sonnet', script: 'sonnet', scan: 'haiku'}, aiSource: 'plan', render: {w: 160, h: 90, fps: 10, crf: 35}}),
-    ai: async () => { throw new Error('không gọi AI'); },
-    fetch: async () => { throw new Error('không gọi ElevenLabs'); },
-    ffmpeg: () => w,
-    fontsFrom: '',
-  });
+  const studio = hookedStudio(env, {log});
   const calls = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean) : []);
   return {studio, calls, reset: () => fs.rmSync(log, {force: true})};
 }

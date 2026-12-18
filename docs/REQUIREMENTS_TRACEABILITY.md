@@ -20,7 +20,7 @@ Trạng thái: Not Started / Planned / In Progress / Implemented / Tested / Acce
 | R15 | Creative Brief 5 chế độ | Brief | P1B | brief tests | Not Started |
 | R16 | Proxy, scene detection, lấy mẫu thích ứng, chồng lấn | Footage Intelligence | P1B | Dự án A | Not Started |
 | R17 | Source Map (observed vs inferred, khung bằng chứng) | Footage Intelligence | P1B | grounding test | Not Started |
-| R18 | Stage tổng quát (bỏ lắp PC) | doc.mjs | P1B | Dự án B | Planned |
+| R18 | Stage tổng quát (bỏ lắp PC) | vai-tro.mjs, doc.mjs, nguon.mjs, ui/project.js | P1B (làm sớm theo yêu cầu anh 2026-12-16) | test/vai-tro.test.mjs, e2e bước 4; Dự án B | Tested (AI giả, chưa Accepted) |
 | R19 | 6 công đoạn có input/output/duyệt/lỗi | Studio Manager | P1B | e2e | Planned |
 | R20 | AI chỉ trả hành động có schema; chống injection | Skill Runtime | P1B | fixture injection | Not Started |
 | R21 | Kịch bản bám source, không bịa | Scriptwriter | P1B | fixture thông số bịa | Not Started |
