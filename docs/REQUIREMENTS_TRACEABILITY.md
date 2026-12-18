@@ -86,3 +86,15 @@ Trạng thái: Not Started / Planned / In Progress / Implemented / Tested / Acce
 | P0-DUR-03 | Editing plan có tốc độ/chuyển cảnh/hiệu ứng thực thi được; chuyển cảnh xfade thật | prompts, script, edit | P0 | 04, 09 | Tested |
 | P0-DUR-04 | Chính sách nguồn theo brief, báo thiếu footage | budget, production | P0 | 03 | Tested |
 | P0-DUR-05 | Beat map / khớp nhịp tự động | (chưa có) | P1 | — | Not Started |
+| H8-01 | Server Core: hardware detection, job queue SQLite bền, 12 trạng thái, idempotency, timeout, retry giới hạn, checkpoint, hash reuse, phục hồi restart | server/lib | H8 P1 | h8-server 01–17 | Tested |
+| H8-02 | Tab Server Control: tổng quan, hàng đợi, hành động, cài đặt, OFFLINE/NOT CONFIGURED | ui/server.js, core/server-control.mjs | H8 P2 | e2e/server-control, h8-client | Tested |
+| H8-03 | GPU Resource Manager: 1 heavy job, VRAM/nhiệt/cooldown, OOM degrade → WAITING_RESOURCE, không fallback trả phí; benchmark | server/lib/queue.mjs, benchmark.mjs | H8 P1/P4 | h8-server TEST06 (giả lập) | Implemented (chưa chạy GPU thật) |
+| H8-04 | AI Animation Studio, Agent Team, Character Memory | — | H8 P5 | — | Not Started |
+| H8-05 | Budget Controller (lõi: chặn trả phí, sổ chi phí, tiền điện) | server/lib/budget.mjs | H8 P1/P6 | h8-server TEST07 | Tested (lõi) |
+| H8-06 | Storage Manager SSD/HDD, không xóa/di chuyển dữ liệu | server/lib/config.mjs, installer | H8 P3 | — | Implemented |
+| H8-07 | Production Scheduler (giờ làm, đêm, concurrency, nhiệt, pause after scene; shutdown OFF) | server/lib/settings.mjs, queue | H8 P1/P6 | h8-client (night) | Implemented |
+| H8-08 | QA kỹ thuật qa.json/qa-report.html/contact-sheet.jpg có scene ID | server/lib/qa.mjs | H8 P1/P5 | h8-server QA, TEST11 | Tested (kỹ thuật); QA nội dung Not Started |
+| H8-09 | Bộ cài Windows 8 lệnh + tài liệu | server/windows, server/docs | H8 P3 | h8-client gói | Implemented (chưa chạy Windows) |
+| H8-10 | CapCut Bridge / Seedance / provider trả phí | server/lib/providers.mjs (khai báo) | H8 P5 | — | Planned |
+| H8-11 | Business & Analytics | — | H8 P6 | — | Not Started |
+| H8-T11 | BIN & FRIENDS EP001 60 s 9:16 1080x1920 30 fps 6 cảnh | render.scenes (animatic) | H8 P1/P5 | h8-server TEST11 | Tested (animatic; chưa có hoạt hình nhân vật) |

@@ -45,3 +45,6 @@ Bin Studio Dev tách Stable: cấu hình, DB dự án, cache, log, fixture, thư
 
 ## H. Hồ sơ sản xuất và chính sách thời lượng (2.0.8)
 `core/production.mjs` là nguồn duy nhất cho thời lượng. Beat tính theo lời (NARRATION, beat có lời của HYBRID) hoặc theo hình (VISUAL, MUSIC, beat rỗng của HYBRID). Mọi tầng (script.analyze, Xem nháp, edit.buildTimeline/relayout/placed, budget, pipeline.withChapters, gates, renderJobs, kiểm file render) gọi planDuration/overlapsOf/timelineVideoSec ở đây. Năng lực engine (CAPABILITIES/TRANSITIONS/EFFECTS/SPEEDS) khai báo một chỗ; prompt, schema, normalize và UI đọc từ đó.
+
+## I. H8 Remote AI Production Server (2.1.0, nhánh H8)
+Laptop: `ui/server.js` → IPC `server:*` (main.mjs) → `core/server-control.mjs` (URL + token mã hóa, Local mode) → `core/remote.mjs` (REST + SSE, Idempotency-Key). PC: `server/` (Node 22 thuần: `lib/api.mjs`, `lib/queue.mjs` SQLite bền, `lib/hardware.mjs`, `lib/budget.mjs`, `lib/qa.mjs`, `workers/`). Server không import gì từ `core/`, app chỉ import `server/workers/scenes.mjs` (dữ liệu mẫu EP001) và `server/app.mjs` trong test. Chi tiết: `server/docs/H8-ARCHITECTURE.md`.

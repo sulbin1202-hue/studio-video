@@ -2,6 +2,10 @@
 
 | Test ID | Ngày | Version | Input | Kỳ vọng | Thực tế | Kết quả |
 |---|---|---|---|---|---|---|
+| T-H8-UNIT | 2026-12-18 | 2.1.0 / server 0.8.0-h8.0 | `node --test test/h8-server.test.mjs test/h8-client.test.mjs` | HTTP/SQLite/FFmpeg thật | 22/22 | PASS (cloud Linux, không GPU) |
+| T-H8-ALL | 2026-12-18 | 2.1.0 | `npm test` | cũ + H8 đều pass | 151/151 | PASS |
+| T-H8-E2E | 2026-12-18 | 2.1.0 | `e2e/server-control.mjs` (Electron thật, xvfb) | bật server local, thông số thật, gửi job, xem kết quả, đóng app job vẫn xong | 13/13 | PASS |
+| T-H8-PKG | 2026-12-18 | 0.8.0-h8.0 | `server/tools/pack.mjs`, giải nén, `npm ci`, cli hardware/test-connection/stop | gói chạy độc lập | chạy được trên Linux | PARTIAL (chưa chạy INSTALL trên Windows) |
 | T-H7-HAM-01 | 2026-12-16 | 2.0.8 + nhánh ok1cdv | `node ui/marketing-3d/test.cjs`, `tour.test.cjs` | state, đường đi, họp, chỉ đọc vẫn pass với hamster mới | 6/6 PASS, tour PASS | PASS (logic; hình ảnh chờ anh duyệt) |
 | T-BASE-01 | 2026-12-13 | 1.0.0 (574484b) | `node --test test/*.test.mjs` | tất cả pass | 79/79 pass, 62,6 s | PASS (chỉ logic, AI giả) |
 | T-E2E-01 | 2026-12-12 | 1.0.0 | e2e/ui-ca-luong.mjs, testsrc 30 phút, đặt 10–15 | chạy hết 12 bước | render 12:56 | PASS (AI giả, không phải chất lượng thật) |
