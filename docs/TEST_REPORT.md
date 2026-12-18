@@ -56,3 +56,8 @@ NOT TESTED: Claude thật, ElevenLabs thật, footage thật, PC của anh, cras
 | T-P0DUR-ALL | 2026-12-16 | claude/fix-multiformat-duration | `npm test` | tất cả pass | 129/129 | PASS (mô phỏng) |
 | T-P0DUR-E2E | 2026-12-16 | claude/fix-multiformat-duration | e2e/ui-ca-luong.mjs (Electron thật, thuyết minh 10–15 phút, AI/ElevenLabs giả) | 12 bước, không hồi quy | render 776 s, kiểm ±0,5 s đạt | PASS (mô phỏng) |
 NOT TESTED (P0DUR): Windows, Claude thật, footage thật của anh, beat map (chưa có), dự án "Bật Lên Là Mê" thật.
+| T-H8-ALL | 2026-12-18 | codex/H8-remote-ai-server | `npm test` | tất cả pass | 151/151 | PASS (cloud Linux) |
+| T-H8-E2E | 2026-12-18 | codex/H8-remote-ai-server | e2e/server-control.mjs | tab Máy chủ, gửi job, tiến độ, tải kết quả | 13/13 | PASS (cloud Linux, không GPU) |
+| T-H8-OLD | 2026-12-18 | codex/H8-remote-ai-server + main 8c03392 | e2e/ui-ca-luong.mjs | 12 bước | bước 1–11 đạt; bước 12 render quá 300 s chờ, main gốc dừng y hệt | PARTIAL (lỗi môi trường có sẵn) |
+| T-H8-OFFICE | 2026-12-18 | codex/H8-remote-ai-server + main 8c03392 | e2e/office-life.mjs | đạt | lỗi "băng rôn họp demo" cả 2 nhánh | FAIL có sẵn, không do H8 |
+NOT TESTED (H8): PC Windows thật, GPU/NVENC thật, Tailscale thật, cài đặt bằng bộ cài trên Windows.
