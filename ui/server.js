@@ -88,22 +88,22 @@
     const showDone = $('#srvShowDone').checked;
     const list = jobs.filter((j) => showDone || !['COMPLETED', 'CANCELLED'].includes(j.state));
     if (!list.length) { box.innerHTML = '<p class="muted">Hàng đợi trống.</p>'; return; }
-    box.innerHTML = `<table class="srv-table"><tr><th>Job</th><th>Dự án · Tập · Cảnh</th><th>Agent</th><th>Tiến độ</th><th>Đã chạy</th><th>Còn lại</th><th>Chi phí ước tính</th><th>Ưu tiên</th><th>Trạng thái</th><th></th></tr>${list.map((j) => `
-      <tr data-id="${esc(j.id)}">
-        <td><b>${esc(j.title)}</b><div class="muted small">${esc(j.type)} · ${new Date(j.createdAt).toLocaleString('vi-VN')}</div></td>
-        <td>${esc(j.project || '–')}${j.episode ? ' · ' + esc(j.episode) : ''}${j.scene ? ' · ' + esc(j.scene) : ''}${j.checkpoint?.done != null ? `<div class="muted small">cảnh ${j.checkpoint.done}/${j.checkpoint.total}</div>` : ''}</td>
-        <td>${esc(j.agent || '')}</td>
-        <td><div class="srv-bar"><i data-w="${Math.round(j.progress * 100)}"></i></div><span class="small">${Math.round(j.progress * 100)}%</span></td>
-        <td>${fmtDur(j.elapsedMs + (j.state === 'RUNNING' && j.runStartedAt ? Math.max(0, Date.now() - j.runStartedAt) : 0))}</td>
-        <td>${j.state === 'RUNNING' ? fmtDur(j.etaMs) : '–'}</td>
-        <td>${j.paid ? vnd(j.costEstimateVnd) : '0đ (máy nhà)'}</td>
-        <td><select class="srv-prio">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((p) => `<option ${p === j.priority ? 'selected' : ''}>${p}</option>`).join('')}</select></td>
-        <td><span class="srv-st ${STATE_CLS[j.state] || ''}">${esc(STATE_VI[j.state] || j.state)}</span>${j.note ? `<div class="muted small">${esc(j.note)}</div>` : ''}${j.error && j.state !== 'COMPLETED' ? `<div class="small bad-t">${esc(j.error).slice(0, 200)}</div>` : ''}</td>
-        <td class="srv-acts">${Object.keys(ACTIONS).filter((a) => ACTIONS[a].includes(j.state)).map((a) => `<button class="ghost small" data-act="${a}">${ACT_VI[a]}</button>`).join('')}
-          <button class="ghost small" data-act="logs">Log</button><button class="ghost small" data-act="files">Kết quả</button></td>
-      </tr>`).join('')}</table>`;
+    box.innerHTML = list.map((j) => `
+      <div class="srv-job" data-id="${esc(j.id)}">
+        <div class="srv-job-main"><b>${esc(j.title)}</b>
+          <div class="muted small">${esc(j.project || '–')}${j.episode ? ' · ' + esc(j.episode) : ''}${j.scene ? ' · ' + esc(j.scene) : ''} · Agent: ${esc(j.agent || '')}</div>
+          <div class="muted small">${esc(j.type)} · tạo ${new Date(j.createdAt).toLocaleString('vi-VN')}${j.device ? ' · từ ' + esc(j.device) : ''}</div></div>
+        <div class="srv-job-prog"><div class="srv-bar"><i data-w="${Math.round(j.progress * 100)}"></i></div>
+          <span class="small">${Math.round(j.progress * 100)}%${j.checkpoint?.done != null ? ` · cảnh ${j.checkpoint.done}/${j.checkpoint.total}` : ''}</span>
+          <div class="muted small">Đã chạy ${fmtDur(j.elapsedMs + (j.state === 'RUNNING' && j.runStartedAt ? Math.max(0, Date.now() - j.runStartedAt) : 0))} · còn ${j.state === 'RUNNING' ? fmtDur(j.etaMs) : '–'}</div></div>
+        <div class="srv-job-meta"><span class="muted small">Chi phí ước tính</span><div class="small">${j.paid ? vnd(j.costEstimateVnd) : '0đ (máy nhà)'}</div>
+          <label class="inline small">Ưu tiên <select class="srv-prio">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((p) => `<option ${p === j.priority ? 'selected' : ''}>${p}</option>`).join('')}</select></label></div>
+        <div class="srv-job-st"><span class="srv-st ${STATE_CLS[j.state] || ''}">${esc(STATE_VI[j.state] || j.state)}</span>${j.note ? `<div class="muted small">${esc(j.note)}</div>` : ''}${j.error && j.state !== 'COMPLETED' ? `<div class="small bad-t">${esc(String(j.error).slice(0, 200))}</div>` : ''}</div>
+        <div class="srv-acts">${Object.keys(ACTIONS).filter((a) => ACTIONS[a].includes(j.state)).map((a) => `<button class="ghost small" data-act="${a}">${ACT_VI[a]}</button>`).join('')}
+          <button class="ghost small" data-act="logs">Log</button><button class="ghost small" data-act="files">Kết quả / Xem trước</button></div>
+      </div>`).join('');
     bars(box);
-    box.querySelectorAll('tr[data-id]').forEach((tr) => {
+    box.querySelectorAll('.srv-job[data-id]').forEach((tr) => {
       const id = tr.dataset.id;
       tr.querySelectorAll('button[data-act]').forEach((b) => (b.onclick = () => act(id, b.dataset.act)));
       tr.querySelector('.srv-prio').onchange = (e) => act(id, 'priority', {priority: Number(e.target.value)});

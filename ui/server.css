@@ -28,3 +28,8 @@ label.inline{display:flex;align-items:center;gap:6px;margin:0}label.inline input
 .srv-modal-b{padding:14px;overflow:auto;max-height:calc(86vh - 60px)}
 .srv-modal video,.srv-modal img{max-width:100%;max-height:60vh;display:block;margin:10px auto}
 .srv-log{background:#0f1218;border-radius:8px;padding:10px;font:12px/1.5 Consolas,monospace;white-space:pre-wrap;max-height:60vh;overflow:auto;margin:0}
+.srv-job{display:grid;grid-template-columns:minmax(180px,2fr) minmax(140px,1.3fr) minmax(110px,.8fr) minmax(130px,1fr);gap:10px 14px;padding:12px 0;border-bottom:1px solid var(--line);align-items:start}
+.srv-job:last-child{border-bottom:0}.srv-job .srv-acts{grid-column:1/-1;white-space:normal}
+.srv-job-meta select{width:auto;margin:0;padding:2px 6px}
+@media (max-width:1100px){.srv-job{grid-template-columns:1fr 1fr}}
+#view-server input[type=checkbox]{width:auto;margin:0}

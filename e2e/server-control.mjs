@@ -52,7 +52,7 @@ await win.click('#srvSubmit');
 await win.waitForFunction(() => /Đã gửi/.test(document.querySelector('#srvSubmitMsg').textContent), null, {timeout: 15000});
 await win.waitForFunction(() => [...document.querySelectorAll('#srvJobs .srv-st')].some((e) => e.textContent === 'Xong'), null, {timeout: 120000});
 ok(true, 'job render mẫu CPU gửi từ app, theo dõi realtime tới "Xong"');
-await win.click('#srvJobs tr[data-id] button[data-act=files]');
+await win.click('#srvJobs .srv-job[data-id] button[data-act=files]');
 await win.waitForSelector('.srv-modal tr[data-n="sample.mp4"]');
 await win.click('.srv-modal tr[data-n="sample.mp4"] button[data-o=preview]');
 await win.waitForSelector('.srv-modal video', {timeout: 30000});
