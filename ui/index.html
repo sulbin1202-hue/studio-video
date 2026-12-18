@@ -6,6 +6,7 @@
 <title>Bin Studio</title>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="workspace.css">
+<link rel="stylesheet" href="server.css">
 </head>
 <body>
 <div id="app">
@@ -15,6 +16,7 @@
     <button class="nav" data-view="channels">Kênh</button>
     <button class="nav" data-tool="kho">Kho tư liệu</button>
     <button class="nav" data-tool="office">Văn phòng 3D</button>
+    <button class="nav" data-view="server" id="navServer">Máy chủ</button>
     <div class="grow"></div>
     <button class="nav small" data-view="checks">Kiểm tra máy</button>
     <button class="nav small" data-view="settings">Cài đặt</button>
@@ -118,6 +120,26 @@
 
     <section class="view" id="view-tools"><div class="box" id="toolProjects"></div></section>
 
+    <section class="view" id="view-server">
+      <div class="box-h"><h2>Máy chủ (Server Control)</h2><div class="row m0"><span class="srv-pill off" id="srvPill">OFFLINE · NOT CONFIGURED</span><button class="ghost" id="srvRefresh">Làm mới</button></div></div>
+      <div class="srv-tabs" id="srvTabs">
+        <button class="on" data-st="overview">Tổng quan</button><button data-st="jobs">Hàng đợi job</button><button data-st="settings">Cài đặt máy chủ</button>
+      </div>
+      <div class="srv-pane on" id="srv-overview"><div id="srvOverview" class="muted">Chưa kết nối máy chủ.</div></div>
+      <div class="srv-pane" id="srv-jobs">
+        <div class="box">
+          <h3>Giao việc mới</h3>
+          <div class="row"><select id="srvTpl" class="srv-grow"></select>
+            <label class="inline">Ưu tiên<select id="srvPrio"><option value="1">1 (cao nhất)</option><option value="3">3</option><option value="5" selected>5</option><option value="7">7</option><option value="9">9 (thấp)</option></select></label>
+            <label class="inline">Lịch<select id="srvSched"><option value="now">Chạy ngay</option><option value="night">Giờ render ban đêm</option></select></label>
+            <button class="primary" id="srvSubmit">Gửi job</button></div>
+          <p class="muted small" id="srvSubmitMsg">Job chạy trên máy chủ. Đóng Bin Studio hay mất mạng thì máy chủ vẫn làm tiếp. Không job nào ở đây gọi dịch vụ trả phí.</p>
+        </div>
+        <div class="box"><div class="box-h"><h3 class="m0">Hàng đợi</h3><label class="radio small"><input type="checkbox" id="srvShowDone" checked> Hiện job đã xong</label></div><div id="srvJobs" class="srv-table-wrap"></div></div>
+      </div>
+      <div class="srv-pane" id="srv-settings"><div id="srvSettings"></div></div>
+    </section>
+
     <section class="view" id="view-checks">
       <div class="box-h"><h2>Kiểm tra máy</h2><button class="primary" id="runChecks">Kiểm tra lại</button></div>
       <ul id="checkList" class="checks"></ul>
@@ -186,5 +208,6 @@
 <script src="crew.js"></script>
 <script src="workspace.js"></script>
 <script src="project.js"></script>
+<script src="server.js"></script>
 </body>
 </html>

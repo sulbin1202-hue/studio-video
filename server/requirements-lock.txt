@@ -1,0 +1,2 @@
+# Gói Python có khóa phiên bản + hash cho AI local (Phase 4). H8.0 CHƯA cần gói nào.
+# Khi thêm gói: ghi dạng  ten-goi==x.y.z --hash=sha256:...  (pip install --require-hashes), benchmark trên PC trước.

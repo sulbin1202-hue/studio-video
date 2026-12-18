@@ -1,4 +1,5 @@
 # IMPLEMENTATION_PROGRESS
+Cập nhật: 2026-12-18 (Claude). H8.0 Remote AI Production Server: Phase 0–3 Implemented + Tested (cloud Linux, không GPU) trên `codex/H8-remote-ai-server` (base main 8c03392, 2.0.9 → 2.1.0). Worker Server `server/`, tab Máy chủ, bộ cài Windows `server/windows/`, tài liệu `server/docs/`. CHƯA chạy trên Windows/PC RTX 3060 Ti, chưa Accepted. Báo cáo: docs/collaboration/QA_REPORTS/H8_0.md.
 Cập nhật: 2026-12-18 (Claude, Lead Developer).
 - F07/R18 vai trò cảnh bước 4 (anh Bin báo 2026-12-16 kèm ảnh: bộ lọc chỉ hợp video lắp máy và gắn sai): Implemented + Tested (cloud Linux, AI giả) trên `claude/project-thread-9ekpwk`, anh Bin OK 18/12, merge lên main = 2.0.10 (PR #18). 7 vai trò dùng chung (core/vai-tro.mjs), mã cũ đổi khi đọc, "Kết quả" một nghĩa, lọc theo vai trò ở bước 4. Chưa Accepted (cần anh xem trên dự án thật).
 Cập nhật: 2026-12-16 (Claude). H7-HAMSTER-02: In Progress trên `claude/project-thread-ok1cdv` (base 2.0.8). Hamster văn phòng 3D làm lại theo 12 ảnh anh Bin: khối hamster thật, lông nhiều lớp, đi 4 chân. Chờ anh duyệt mẫu ảnh/GIF, chưa merge, chưa lên app. Báo cáo: docs/collaboration/QA_REPORTS/H7_HAMSTER_02.md.

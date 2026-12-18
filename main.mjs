@@ -20,6 +20,8 @@ import {winConsoleCommand} from './core/winconsole.mjs';
 import {resolveGit, checkUpdate, applyUpdate} from './core/update.mjs';
 import {loadLog, saveLog, recordCall, summarize} from './core/quota.mjs';
 import {profileOf, profilePaths, scopedData} from './core/profile.mjs';
+import {createServerControl} from './core/server-control.mjs';
+import {EP001} from './server/workers/scenes.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 // Hồ sơ Dev (BIN_STUDIO_PROFILE=dev hoặc --dev): cấu hình, dữ liệu, cache, log, bản xuất riêng; không cập nhật.
@@ -327,6 +329,40 @@ ipcMain.handle('clipboard:write', (_e, text) => {
 on('project:archive', (a) => studio.archive(a));
 on('project:candidates', (a) => studio.candidates(a));
 
+// ---- H8 Server Control: tab Máy chủ. Mọi lệnh đi qua core/server-control.mjs (token nằm ở main, giao diện không thấy). ----
+let serverCtl = null;
+const srv = (name, fn) => ipcMain.handle(name, async (_e, a) => {
+  try {
+    if (!serverCtl) throw new Error('Máy chủ chưa sẵn sàng.');
+    return {ok: true, data: await fn(a || {})};
+  } catch (e) { return {ok: false, error: e.message || String(e), code: e.code || ''}; }
+});
+srv('server:status', () => serverCtl.status());
+srv('server:configure', (a) => serverCtl.configure(a));
+srv('server:pair', (a) => serverCtl.pair(a));
+srv('server:unpair', () => serverCtl.unpair());
+srv('server:local-start', () => serverCtl.localStart());
+srv('server:local-stop', () => serverCtl.localStop());
+srv('server:templates', () => serverCtl.templates());
+srv('server:overview', () => serverCtl.overview());
+srv('server:jobs', () => serverCtl.jobs());
+srv('server:submit', (a) => serverCtl.submit(a));
+srv('server:action', (a) => serverCtl.action(a));
+srv('server:logs', (a) => serverCtl.logs(a));
+srv('server:artifacts', (a) => serverCtl.artifacts(a));
+srv('server:settings', () => serverCtl.settings());
+srv('server:save-settings', (a) => serverCtl.saveSettings(a));
+srv('server:budget', () => serverCtl.budget());
+srv('server:providers', () => serverCtl.providers());
+srv('server:benchmarks', () => serverCtl.benchmarks());
+srv('server:devices', () => serverCtl.devices());
+srv('server:download', async (a) => {
+  const file = await serverCtl.download(a);
+  if (a.open === 'folder') shell.showItemInFolder(file);
+  else if (a.open === 'file') shell.openPath(file);
+  return {file, url: pathToFileURL(file).href};
+});
+
 function createWindow() {
   win = new BrowserWindow({
     width: 1360,
@@ -355,9 +391,11 @@ else {
   });
   app.whenReady().then(() => {
     firstRun();
+    serverCtl = createServerControl({userData: app.getPath('userData'), appDir: HERE, safeStorage, scenesPreset: EP001, send: (ch, ev) => win?.webContents.send(ch, ev)});
     createWindow();
     // Âm thầm hỏi xem có bản mới không (không đăng nhập thì thôi, không làm phiền).
     if (PATHS.update) setTimeout(() => checkUpdate({appDir: HERE, current: appVersion(), git: resolveGit()}).then((r) => (lastUpdate = r)).catch(() => {}), 4000);
   });
-  app.on('window-all-closed', () => app.quit());
+  // Đóng app: chỉ ngừng theo dõi; server (local hoặc PC ở nhà) vẫn chạy tiếp các job đã giao.
+  app.on('window-all-closed', () => { serverCtl?.close(); app.quit(); });
 }

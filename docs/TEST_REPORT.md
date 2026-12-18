@@ -2,6 +2,10 @@
 
 | Test ID | Ngày | Version | Input | Kỳ vọng | Thực tế | Kết quả |
 |---|---|---|---|---|---|---|
+| T-H8-UNIT | 2026-12-18 | 2.1.0 / server 0.8.0-h8.0 | `node --test test/h8-server.test.mjs test/h8-client.test.mjs` | HTTP/SQLite/FFmpeg thật | 22/22 | PASS (cloud Linux, không GPU) |
+| T-H8-ALL | 2026-12-18 | 2.1.0 | `npm test` | cũ + H8 đều pass | 151/151 | PASS |
+| T-H8-E2E | 2026-12-18 | 2.1.0 | `e2e/server-control.mjs` (Electron thật, xvfb) | bật server local, thông số thật, gửi job, xem kết quả, đóng app job vẫn xong | 13/13 | PASS |
+| T-H8-PKG | 2026-12-18 | 0.8.0-h8.0 | `server/tools/pack.mjs`, giải nén, `npm ci`, cli hardware/test-connection/stop | gói chạy độc lập | chạy được trên Linux | PARTIAL (chưa chạy INSTALL trên Windows) |
 | T-H7-HAM-01 | 2026-12-16 | 2.0.8 + nhánh ok1cdv | `node ui/marketing-3d/test.cjs`, `tour.test.cjs` | state, đường đi, họp, chỉ đọc vẫn pass với hamster mới | 6/6 PASS, tour PASS | PASS (logic; hình ảnh chờ anh duyệt) |
 | T-BASE-01 | 2026-12-13 | 1.0.0 (574484b) | `node --test test/*.test.mjs` | tất cả pass | 79/79 pass, 62,6 s | PASS (chỉ logic, AI giả) |
 | T-E2E-01 | 2026-12-12 | 1.0.0 | e2e/ui-ca-luong.mjs, testsrc 30 phút, đặt 10–15 | chạy hết 12 bước | render 12:56 | PASS (AI giả, không phải chất lượng thật) |
@@ -52,6 +56,11 @@ NOT TESTED: Claude thật, ElevenLabs thật, footage thật, PC của anh, cras
 | T-P0DUR-ALL | 2026-12-16 | claude/fix-multiformat-duration | `npm test` | tất cả pass | 129/129 | PASS (mô phỏng) |
 | T-P0DUR-E2E | 2026-12-16 | claude/fix-multiformat-duration | e2e/ui-ca-luong.mjs (Electron thật, thuyết minh 10–15 phút, AI/ElevenLabs giả) | 12 bước, không hồi quy | render 776 s, kiểm ±0,5 s đạt | PASS (mô phỏng) |
 NOT TESTED (P0DUR): Windows, Claude thật, footage thật của anh, beat map (chưa có), dự án "Bật Lên Là Mê" thật.
+| T-H8-ALL | 2026-12-18 | codex/H8-remote-ai-server | `npm test` | tất cả pass | 151/151 | PASS (cloud Linux) |
+| T-H8-E2E | 2026-12-18 | codex/H8-remote-ai-server | e2e/server-control.mjs | tab Máy chủ, gửi job, tiến độ, tải kết quả | 13/13 | PASS (cloud Linux, không GPU) |
+| T-H8-OLD | 2026-12-18 | codex/H8-remote-ai-server + main 8c03392 | e2e/ui-ca-luong.mjs | 12 bước | bước 1–11 đạt; bước 12 render quá 300 s chờ, main gốc dừng y hệt | PARTIAL (lỗi môi trường có sẵn) |
+| T-H8-OFFICE | 2026-12-18 | codex/H8-remote-ai-server + main 8c03392 | e2e/office-life.mjs | đạt | lỗi "băng rôn họp demo" cả 2 nhánh | FAIL có sẵn, không do H8 |
+NOT TESTED (H8): PC Windows thật, GPU/NVENC thật, Tailscale thật, cài đặt bằng bộ cài trên Windows.
 
 
 ## 2026-12-16 — Vai trò cảnh bước 4 (F07/R18), nhánh claude/project-thread-9ekpwk, base main 2.0.6

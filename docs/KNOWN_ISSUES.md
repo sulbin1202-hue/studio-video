@@ -2,6 +2,14 @@
 
 | ID | Mức | Vấn đề | Phase sửa |
 |---|---|---|---|
+| H8-a | Major | Bộ cài Windows + server chưa chạy trên Windows/PC thật (chỉ kiểm cú pháp PowerShell 7 và chạy server trên Linux) | H8 nghiệm thu |
+| H8-b | Major | GPU/NVENC/OOM/benchmark GPU chưa chạy trên GPU thật (cloud không có GPU; OOM chỉ test bằng worker giả lập) | H8 nghiệm thu trên PC |
+| H8-c | Minor | ffmpeg-static (Linux) thiếu bộ lọc drawtext: cảnh animatic không có chữ; bản Windows cần kiểm | H8 |
+| H8-d | Minor | Không có keyring trên Linux thì token thiết bị chỉ giữ trong phiên (Windows dùng DPAPI) | — |
+| H8-e | Minor | "Tắt máy khi xong" chỉ lưu thiết lập, chưa thực hiện | H8 Phase 6 |
+| H8-f | Observation | Tab Máy chủ chưa có giao diện quản lý thiết bị đã ghép (API có: GET/DELETE /devices) | H8.1 |
+| H8-g | Warning | e2e/ui-ca-luong.mjs: bước render (video 12:56) quá giới hạn chờ 300 s trên máy cloud 4 luồng; main 8c03392 cũng dừng y hệt. Lỗi môi trường/giới hạn test, chưa thấy lỗi app | backlog test |
+| H8-h | Warning | e2e/office-life.mjs lỗi "băng rôn họp demo" trên cả main 8c03392 (có sẵn, thuộc văn phòng 3D) | luồng 3D |
 | H7-HAM-a | Minor | Văn phòng 3D: FPS với lông nhiều lớp chưa đo trên máy anh (Medium ≈ 2,1 triệu đỉnh/khung) | H7 |
 | H7-HAM-b | Minor | Hamster đi 4 chân: tay trước có lúc ấn xuống sàn 2–3 cm | H7 |
 | F01 | Critical | Độ dài sai brief vẫn duyệt được | Tested P0A (chờ anh nghiệm thu) |

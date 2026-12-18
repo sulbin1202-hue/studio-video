@@ -42,3 +42,8 @@ Mốc M1 (lõi, chưa có giao diện mới):
 - Lồng tiếng mỗi cảnh một mạch liền rồi tách theo câu; giọng đọc qua từ điển cách đọc miền Nam (`core/doc-tu.mjs` + `assets/doc-tu.json` của bộ dựng), sub giữ chữ gốc.
 - Tốc độ đọc tính 3 chữ/giây (đo trên giọng Tiểu Miêu v3), nên số chữ kịch bản khớp độ dài thật.
 - Chạy thử cả luồng trên app thật: `NODE_PATH=$(npm root -g) xvfb-run -a node e2e/ui-ca-luong.mjs`.
+
+## H8: Máy chủ AI từ xa (nhánh `codex/H8-remote-ai-server`)
+- Tab **Máy chủ** trong app; server ở `server/` (chạy riêng trên PC: `node server/main.mjs`), bộ cài Windows: `node server/tools/pack.mjs` → `dist/BinStudioServer-<bản>.zip`.
+- Test: `node --test test/h8-*.test.mjs`; e2e: `NODE_PATH=/opt/node22/lib/node_modules xvfb-run -a node e2e/server-control.mjs`.
+- Tài liệu: `server/docs/`.

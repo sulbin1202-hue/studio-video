@@ -67,4 +67,7 @@ contextBridge.exposeInMainWorld('bs', {
   candidates: (channelId, id, query, exclude) => ipcRenderer.invoke('project:candidates', {channelId, id, query, exclude}),
   onProjectChanged: (fn) => ipcRenderer.on('project:changed', (_e, ev) => fn(ev)),
   onChatEvent: (fn) => ipcRenderer.on('chat:event', (_e, ev) => fn(ev)),
+  // H8 Server Control: mỗi lệnh trả {ok, data} hoặc {ok:false, error}.
+  server: (name, args) => ipcRenderer.invoke('server:' + String(name).replace(/[^a-z-]/g, ''), args),
+  onServerEvent: (fn) => ipcRenderer.on('server:event', (_e, ev) => fn(ev)),
 });

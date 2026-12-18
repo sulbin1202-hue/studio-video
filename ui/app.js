@@ -54,6 +54,7 @@ function show(view) {
   $$('.view').forEach((v) => v.classList.toggle('on', v.id === 'view-' + view));
   if (view === 'checks') runChecks();
   if (view === 'home') refreshProjects();
+  window.BSServer?.visible(view === 'server');
 }
 document.querySelectorAll('.nav').forEach(b => b.addEventListener('click', async () => {
   const tool = b.dataset.tool;
