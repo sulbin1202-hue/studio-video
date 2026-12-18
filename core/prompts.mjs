@@ -1,6 +1,7 @@
 // Đề bài và khuôn trả lời (JSON Schema) cho từng lượt AI của một dự án.
 // Mỗi video chỉ gọi AI ít lượt: Khảo sát (tùy chọn), Họp, Kịch bản, và Sửa khi anh yêu cầu.
 import {SYLLABLES_PER_SEC, readingBudget} from './script.mjs';
+import {SPEEDS, TRANSITIONS, EFFECTS, TRANSITION_MIN, TRANSITION_MAX, CAPABILITIES, PROFILE_LABEL, SOURCE_POLICIES} from './production.mjs';
 
 export const SURVEY_SCHEMA = {
   type: 'object',
@@ -145,13 +146,22 @@ export function lengthRule(L) {
   return `ĐỘ DÀI DO ANH BIN ĐẶT: ${L.label} (khoảng ${L.targetSec} giây). Đây là yêu cầu cố định của anh, luôn thắng mọi câu nói về độ dài trong nội quy hay ở bản cũ. Không được đề xuất ngắn hơn hay dài hơn.`;
 }
 
-export function optionsPrompt({idea, brief, length, survey, coverage, segCount, budget}) {
+export const silentOf = (P) => !!P && (P.profile === 'VISUAL_DRIVEN' || P.profile === 'MUSIC_DRIVEN');
+
+export function optionsPrompt({idea, brief, length, survey, coverage, segCount, budget, production = null}) {
   return [
     ROLE,
     'Việc của buổi HỌP: đưa 2-3 phương án khác nhau rõ rệt cho video dài.',
     lengthRule(length),
-    `Mọi phương án đều phải đủ nội dung cho ${length.label}: minutes của mỗi phương án nằm trong khoảng ${length.min}-${length.max}, dàn ý 6-15 ý, mỗi ý đủ để nói 40-90 giây.`,
-    'Mỗi phương án có: tên, góc kể, hook 5-10 giây đầu là một câu hỏi mở chỉ trả lời ở cuối, thông điệp chính, số phút, dàn ý, lời khuyên độ dài.',
+    ...(silentOf(production)
+      ? [
+          `Video KHÔNG lời (${PROFILE_LABEL[production.profile]}): không voice-over, không phụ đề lời thoại; thời lượng do shot và nhịp dựng quyết định. minutes nằm trong khoảng ${length.min}-${length.max}, dàn ý 4-10 đoạn hình (hook, khoe tổng thể, cận chi tiết, cao trào, kết), không có mẹo hay lời khuyên.`,
+          `Mỗi phương án có: tên, góc kể bằng hình, hook là shot mở mạnh nhất${production.reveal ? ' (được khoe sản phẩm hoàn thiện ngay)' : ''}, thông điệp hình ảnh, số phút, dàn ý, lời khuyên độ dài.`,
+        ]
+      : [
+          `Mọi phương án đều phải đủ nội dung cho ${length.label}: minutes của mỗi phương án nằm trong khoảng ${length.min}-${length.max}, dàn ý 6-15 ý, mỗi ý đủ để nói 40-90 giây.`,
+          'Mỗi phương án có: tên, góc kể, hook 5-10 giây đầu là một câu hỏi mở chỉ trả lời ở cuối, thông điệp chính, số phút, dàn ý, lời khuyên độ dài.',
+        ]),
     'lengthAdvice: "vua" nếu footage đủ cho độ dài này; "tua-nhanh" nếu có thao tác lặp nên chạy nhanh x2-x4 (vẫn giữ đúng độ dài anh đặt bằng cách thêm ý, mẹo, giải thích); "thieu-hinh" nếu footage không đủ (ghi rõ thiếu cảnh gì trong lengthNote).',
     'footageNote: footage có đủ hình cho phương án này không, thiếu cảnh gì.',
     '',
@@ -179,6 +189,78 @@ const SCRIPT_RULES = [
   '10. Danh sách footage đã được anh xếp theo TRÌNH TỰ THẬT (cột cuối là giai đoạn). Kể theo đúng trình tự đó. Đoạn ghi KẾT QUẢ chỉ được dùng ở cảnh tiết lộ gần cuối (thumbnail thì được).',
 ].join('\n');
 
+// Luật theo brief: dự án thuyết minh dùng đúng SCRIPT_RULES như cũ (đề bài không đổi → vé và bản nháp cũ vẫn khớp).
+export function scriptRules(production) {
+  if (!production || (!production.reveal && production.profile !== 'HYBRID')) return SCRIPT_RULES;
+  let r = SCRIPT_RULES;
+  if (production.reveal)
+    r = r
+      .replace('4. Không lộ kết quả cuối (sản phẩm hoàn thiện, máy lên đèn) trước cảnh tiết lộ.', '4. Brief cho phép khoe sản phẩm hoàn thiện ngay từ hook.')
+      .replace(' Đoạn ghi KẾT QUẢ chỉ được dùng ở cảnh tiết lộ gần cuối (thumbnail thì được).', '');
+  if (production.profile === 'HYBRID') r += '\n12. Video KẾT HỢP: được có beat montage không lời (say là chuỗi rỗng). Beat không lời dài đúng bằng tổng giây footage của nó; không cần thêm chữ cho đủ giờ ở các beat đó.';
+  return r;
+}
+
+// ---- Video không lời (VISUAL_DRIVEN / MUSIC_DRIVEN): editing plan thay cho kịch bản lời ----
+const SHOT = {
+  type: 'object',
+  properties: {
+    id: {type: 'string'},
+    sec: {type: 'number'},
+    speed: {type: 'number', enum: [...SPEEDS]},
+    transition: {type: 'object', properties: {type: {type: 'string', enum: Object.keys(TRANSITIONS)}, dur: {type: 'number'}}, required: ['type']},
+    effect: {type: 'string', enum: Object.keys(EFFECTS)},
+    purpose: {type: 'string'},
+  },
+  required: ['id', 'sec', 'speed', 'purpose'],
+};
+export const EDIT_CHAPTER_SCHEMA = {
+  ...CHAPTER_SCHEMA,
+  properties: {
+    ...CHAPTER_SCHEMA.properties,
+    scenes: {
+      type: 'array',
+      minItems: 1,
+      maxItems: 14,
+      items: {type: 'object', properties: {text: {type: 'string'}, beats: {type: 'array', minItems: 1, maxItems: 12, items: {type: 'object', properties: {say: {type: 'string', maxLength: 0}, cam: {type: 'string'}, footage: {type: 'array', minItems: 1, maxItems: 6, items: SHOT}}, required: ['say', 'footage']}}}, required: ['text', 'beats']},
+    },
+  },
+};
+
+export const EDIT_SCRIPT_SCHEMA = {...SCRIPT_SCHEMA, properties: {...SCRIPT_SCHEMA.properties, scenes: {...EDIT_CHAPTER_SCHEMA.properties.scenes, minItems: 1, maxItems: 80}}};
+
+export function editPlanPrompt({brief, option, length, chapter, segments, thumbSegments = '', production}) {
+  const c = chapter;
+  const P = production;
+  const missing = Object.entries(CAPABILITIES).filter(([, v]) => !v).map(([k]) => k);
+  return [
+    ROLE,
+    `Việc: lập EDITING PLAN (kế hoạch dựng) cho ${c.n === 1 ? 'cả video' : `PHẦN ${c.i + 1}/${c.n}`}. Kiểu video: ${PROFILE_LABEL[P.profile]}${P.style ? `, phong cách ${P.style}` : ''}${P.editingStyle ? `, kiểu dựng ${P.editingStyle}` : ''}.`,
+    lengthRule(length),
+    'Video KHÔNG có lời đọc, KHÔNG có phụ đề lời thoại: say của mọi beat là chuỗi rỗng "". Không viết lời, không viết mẹo hay lời khuyên.',
+    `Thời lượng = tổng (sec / speed) của mọi shot, trừ số giây chồng của chuyển cảnh. Phần này phải dài khoảng ${c.sec} giây. Đếm kỹ: thiếu hình là video ngắn hơn anh đặt. Không kéo dài bằng khung đứng, màn đen hay lặp shot.`,
+    'Mỗi scene = một đoạn ý (hook, khoe tổng thể, cận linh kiện, cao trào, kết). Mỗi beat gồm 1-6 shot. Mỗi shot:',
+    '- id: ĐÚNG id trong danh sách footage; mỗi id chỉ dùng MỘT lần; sec = số giây nguồn dùng, không vượt độ dài đoạn.',
+    `- speed: một trong ${SPEEDS.join(', ')} (0.5 = slow motion, 2 = nhanh). Tốc độ cố định trong cả shot.`,
+    `- transition (tùy chọn, vào shot này từ shot trước): type một trong ${Object.keys(TRANSITIONS).join(', ')}; dur ${TRANSITION_MIN}-${TRANSITION_MAX} giây (cut = cắt thẳng, không chồng).`,
+    `- effect (tùy chọn): một trong ${Object.keys(EFFECTS).join(', ')}.`,
+    '- purpose: mục đích sáng tạo của shot (ví dụ: hook khoe đèn RGB, cận quạt, chuyển nhịp).',
+    `Engine CHƯA làm được: ${missing.join(', ')}. Không được ghi các hiệu ứng đó (speed ramp, zoom giật, glitch, beat sync) vào plan như thể sẽ có.`,
+    P.beatSync && !CAPABILITIES.beatMap ? 'App chưa phân tích được nhịp bài nhạc: không ghi beat marker; dựng nhịp bằng độ dài shot ngắn dần và chuyển cảnh nhanh.' : '',
+    P.reveal ? 'Được khoe sản phẩm hoàn thiện ngay từ shot đầu (hook).' : 'Giữ cảnh sản phẩm hoàn thiện cho đoạn cao trào gần cuối.',
+    P.sourcePolicy !== 'all' ? `Nguồn: ${SOURCE_POLICIES[P.sourcePolicy]}. Danh sách bên dưới đã lọc đúng chính sách này.` : '',
+    c.first ? 'Phần này MỞ ĐẦU video: điền cả title, description, tags, hashtags, pinned_comment, thumb (thumb.photo là id shot đẹp nhất).' : 'Phần này nối tiếp phần trước: không cần title, description, tags, thumb.',
+    c.outline?.length ? `Các ý của phần này (theo thứ tự):\n${c.outline.map((x) => '- ' + x).join('\n')}` : '',
+    '',
+    `## Kênh\n${brief}`,
+    `## Phương án đã chọn\n${JSON.stringify({title: option.title, angle: option.angle, hook: option.hook, message: option.message, outline: option.outline}, null, 1)}`,
+    `## Footage của phần này (id | giây | hạng | mô tả | giai đoạn). CHỈ dùng id trong danh sách này\n${segments || '(chưa có đoạn)'}`,
+    thumbSegments ? `## Đoạn đẹp có thể làm thumb.photo\n${thumbSegments}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
 export const MAU_RULE = '11. LÀM LẠI TỪ VIDEO MẪU: giữ cấu trúc, thứ tự ý và nhịp (mốc giờ) của khung bên dưới, nhưng KHÔNG chép lời của video mẫu. Viết lời hoàn toàn mới bằng giọng kênh mình, dùng hình thật trong kho của mình. Ý nào video mẫu có mà kho không có hình thì đổi sang ý tương đương kho có, hoặc ghi canQuay.';
 
 export function mauPrompt({brief, model, digest, length, coverage, segCount}) {
@@ -199,7 +281,8 @@ export function mauPrompt({brief, model, digest, length, coverage, segCount}) {
 }
 
 // Kịch bản viết theo từng chương. Mỗi chương có số giây riêng, chỉ thấy footage của phần mình (theo thứ tự anh chốt).
-export function chapterPrompt({brief, option, length, chapter, segments, thumbSegments = '', survey, khung}) {
+export function chapterPrompt({brief, option, length, chapter, segments, thumbSegments = '', survey, khung, production = null}) {
+  if (silentOf(production)) return editPlanPrompt({brief, option, length, chapter, segments, thumbSegments, production});
   const c = chapter;
   const {words, beats} = readingBudget(c.sec, {minBeats: 2});
   const role = c.n === 1 ? 'cả video' : `CHƯƠNG ${c.i + 1}/${c.n}`;
@@ -209,9 +292,9 @@ export function chapterPrompt({brief, option, length, chapter, segments, thumbSe
     lengthRule(length),
     `Phần này phải dài khoảng ${c.sec} giây lời đọc: khoảng ${words} chữ, khoảng ${beats} câu (mỗi câu 12-25 chữ). Đếm kỹ: thiếu chữ là video bị ngắn hơn anh đặt.`,
     c.first ? 'Phần này MỞ ĐẦU video: cảnh 1 là hook 5-10 giây. Điền cả title, description (chưa cần mốc chương, app tự thêm), tags, hashtags, pinned_comment, thumb.' : 'Phần này nối tiếp phần trước: KHÔNG chào lại, KHÔNG hook lại, đi thẳng vào ý của phần này. Không cần điền title, description, tags, thumb.',
-    c.last ? 'Phần này KẾT THÚC video: cảnh cuối tóm lại mẹo, lời khuyên, rồi mới kêu gọi.' : 'Phần này chưa phải cuối video: không tóm tắt, không kêu gọi đăng ký, không lộ kết quả cuối.',
+    c.last ? 'Phần này KẾT THÚC video: cảnh cuối tóm lại mẹo, lời khuyên, rồi mới kêu gọi.' : production?.reveal ? 'Phần này chưa phải cuối video: không tóm tắt, không kêu gọi đăng ký.' : 'Phần này chưa phải cuối video: không tóm tắt, không kêu gọi đăng ký, không lộ kết quả cuối.',
     c.outline?.length ? `Các ý của phần này (theo thứ tự):\n${c.outline.map((x) => '- ' + x).join('\n')}` : '',
-    SCRIPT_RULES + (khung ? '\n' + MAU_RULE : ''),
+    scriptRules(production) + (khung ? '\n' + MAU_RULE : ''),
     '',
     `## Kênh\n${brief}`,
     `## Phương án đã chọn\n${JSON.stringify({title: option.title, angle: option.angle, hook: option.hook, message: option.message, outline: option.outline}, null, 1)}`,
@@ -224,12 +307,15 @@ export function chapterPrompt({brief, option, length, chapter, segments, thumbSe
     .join('\n');
 }
 
-export function revisePrompt({brief, script, request, segments, khung, length}) {
+export function revisePrompt({brief, script, request, segments, khung, length, production = null}) {
+  const silent = silentOf(production);
   return [
     ROLE,
     'Việc: SỬA kịch bản dưới đây theo yêu cầu của anh. Giữ nguyên những phần anh không nhắc tới. Trả về kịch bản đầy đủ.',
     length ? lengthRule(length) : '',
-    SCRIPT_RULES + (khung ? '\n' + MAU_RULE : ''),
+    silent
+      ? `Video KHÔNG lời: say luôn là "". Thời lượng = tổng (sec / speed) các shot trừ số giây chồng chuyển cảnh. Giữ các trường speed (${SPEEDS.join(', ')}), transition (${Object.keys(TRANSITIONS).join(', ')}), effect (${Object.keys(EFFECTS).join(', ')}), purpose. Không thêm hiệu ứng ngoài danh sách. Mỗi id chỉ dùng một lần.`
+      : scriptRules(production) + (khung ? '\n' + MAU_RULE : ''),
     khung ? `## Khung video mẫu\n${khung}` : '',
     '',
     `## Kênh\n${brief}`,

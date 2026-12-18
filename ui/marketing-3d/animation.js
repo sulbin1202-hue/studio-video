@@ -1,4 +1,5 @@
-// Visual poses only. x = keyboard, y = pen/mouse, z = neck, w = attention cue.
+// H7-ANIM-01 · Static scene rig + per-frame update. Characters are skinned in characters.js.
+// action[] keeps the desk-edge status light: x = keyboard, y = pen/mouse, z = neck, w = attention cue.
 const motions={
  IDLE:[0,0,.13,0],TASK_ASSIGNED:[0,0,.32,.35],READING_BRIEF:[0,.1,.4,.25],
  RESEARCHING:[.25,.6,.6,.3],PLANNING:[0,.12,.7,.35],WRITING:[1,0,.25,.25],
@@ -8,11 +9,12 @@ const motions={
  COMPLETED:[0,0,.15,.5],OFFLINE:[0,0,0,0],CANCELLED:[0,0,0,0],CANCELLING:[0,0,.1,.7]
 };
 const blends=new Float32Array(32);
-let lastPose=0;
+let lastPose=0,navTime=0;
 function poseRig(t){
- if(tourMode)tourPose();else if(motion)navigate(t,office.rows);else navTime=t;
- gl.uniform4fv(U('route[0]'),lane);
- gl.uniform4fv(U('stride[0]'),stride);
+ const dt=Math.max(0,Math.min(.08,(t-navTime)/1000));navTime=t;
+ if(tourMode)tourPose();
+ else if(motion)directOffice(dt,office.rows,t/1000);
+ updateCharacters(motion||tourMode?dt:0,t/1000);
  const amount=tourMode?1:1-Math.exp(-Math.max(0,t-lastPose)/160);lastPose=t;
  seats.forEach((_,i)=>{
   const state=office.rows[i].state;
@@ -28,33 +30,4 @@ const rigShader=`
 uniform vec4 action[8];uniform float clockSec,animate;
 layout(location=5)in vec2 rig;
 flat out int personID;
-${travelShader}
-vec3 posePoint(vec3 P){
- personID=int(rig.x);
- if(personID==0)return P;
- vec4 A=action[personID-1];float s=clockSec+rig.x*1.74;
- float breath=.003*sin(s*2.1)*animate;
- int joint=int(rig.y);
- if(joint>=7&&joint<=14){
-  float digit=mod(float(joint-7),4.);
-  float tap=smoothstep(.36,.42,P.z-normAnchor.y-.14);
-  P.y+=animate*tap*A.x*.011*(.5+.5*sin(s*18.+digit*2.1+float(personID)));
-  joint=joint<11?3:4;
- }
- if(joint==1)P.y+=breath*smoothstep(.68,1.,P.y);
- if(joint==2){
-  float yaw=animate*(.043*sin(s*.79)+A.z*.19*sin(s*1.4));
-  float pitch=animate*(.048*A.x+.043*A.y+.026*A.z*(1.+cos(2.1*s)));
-  vec2 neck=vec2(1.103,normAnchor.y);
-  P.yz=neck+mat2(cos(pitch),sin(pitch),-sin(pitch),cos(pitch))*(P.yz-neck);
-  vec2 pivot=vec2(normAnchor.x,normAnchor.y);
-  P.xz=pivot+mat2(cos(yaw),sin(yaw),-sin(yaw),cos(yaw))*(P.xz-pivot);
-  P.y+=breath;
- }
- if(joint==3||joint==4){
-  float w=smoothstep(.02,.32,P.z-normAnchor.y-.14);
-  P.y+=animate*w*A.x*.004*(.5+.5*sin(s*12.+float(joint)*3.));
-  if(joint==4){P.x+=animate*w*A.y*.024*sin(5.*s);P.z+=animate*w*A.y*.021*cos(4.*s);}
- }
- return moveRig(P,personID-1,joint);
-}`;
+vec3 posePoint(vec3 P){personID=int(rig.x);return P;}`;

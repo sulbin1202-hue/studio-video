@@ -81,3 +81,8 @@ Trạng thái: Not Started / Planned / In Progress / Implemented / Tested / Acce
 - Master Execution Directive: thứ tự P0–P4, R46, trạng thái chuẩn.
 - Architecture Review & Conditional Approval: R47–R66, roadmap P0A–P4.
 Đã soát: không yêu cầu nào trong 9 tài liệu bị bỏ khi gộp; yêu cầu trùng được gộp vào cùng ID.
+| P0-DUR-01 | Production Profile (NARRATION/VISUAL/MUSIC/HYBRID) + Duration Policy một nguồn | core/production.mjs | P0 | duration-policy 01–12 | Tested |
+| P0-DUR-02 | Video không lời: không gọi ElevenLabs, không bước giọng | studio, edit | P0 | 05, 05b | Tested |
+| P0-DUR-03 | Editing plan có tốc độ/chuyển cảnh/hiệu ứng thực thi được; chuyển cảnh xfade thật | prompts, script, edit | P0 | 04, 09 | Tested |
+| P0-DUR-04 | Chính sách nguồn theo brief, báo thiếu footage | budget, production | P0 | 03 | Tested |
+| P0-DUR-05 | Beat map / khớp nhịp tự động | (chưa có) | P1 | — | Not Started |

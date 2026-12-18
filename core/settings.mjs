@@ -52,14 +52,27 @@ export function fmtTime(sec) {
 }
 
 // Chỉ anh được đổi cài đặt (gọi từ nút trên giao diện). Ghi nhật ký để biết ai đổi, lúc nào.
-export function setLength(p, {min, max, requirements, format}, {now = Date.now()} = {}) {
+// production: hồ sơ sản xuất của brief (core/production.mjs). voice/subtitle/music/logo trong đó được ghi vào
+// requirements (một chỗ duy nhất cho yêu cầu thành phần), phần còn lại vào settings.production.
+const PROFILE_IDS = ['NARRATION_DRIVEN', 'VISUAL_DRIVEN', 'MUSIC_DRIVEN', 'HYBRID'];
+export function setLength(p, {min, max, requirements, format, production}, {now = Date.now()} = {}) {
   const length = normalizeLength({min, max}, settingsOf(p).length);
-  const log = [...(p.log || []), {t: now, dept: 'Anh Bin', text: `Đặt độ dài video ${length.min}–${length.max} phút.`}];
   const prev=settingsOf(p).length;
   const policy={...(p.settings?.requirements||{})};
   for(const k of ['voice','subtitle','music','logo'])if(typeof requirements?.[k]==='boolean')policy[k]=requirements[k];
+  for(const k of ['voice','subtitle','music','logo'])if(typeof production?.[k]==='boolean')policy[k]=production[k];
   const nextFormat=['cinematic','standard'].includes(format)?format:p.settings?.format;
-  if(prev.min===length.min&&prev.max===length.max&&JSON.stringify(policy)===JSON.stringify(p.settings?.requirements||{})&&nextFormat===p.settings?.format)return p;
+  const prod={...(p.settings?.production||{})};
+  if(production){
+    if(PROFILE_IDS.includes(production.profile))prod.profile=production.profile;
+    for(const k of ['beatSync','reveal'])if(typeof production[k]==='boolean')prod[k]=production[k];
+    if(['all','result-only'].includes(production.sourcePolicy))prod.sourcePolicy=production.sourcePolicy;
+    for(const k of ['style','editingStyle'])if(typeof production[k]==='string')prod[k]=production[k].trim().slice(0,120);
+  }
+  const prodChanged=JSON.stringify(prod)!==JSON.stringify(p.settings?.production||{});
+  if(prev.min===length.min&&prev.max===length.max&&JSON.stringify(policy)===JSON.stringify(p.settings?.requirements||{})&&nextFormat===p.settings?.format&&!prodChanged)return p;
+  const log = [...(p.log || []), {t: now, dept: 'Anh Bin', text: `Đặt độ dài video ${length.min}–${length.max} phút${prod.profile?`, kiểu ${prod.profile}`:''}.`}];
   const briefRevision=(p.settings?.briefRevision||0)+1;
-  return {...p,settings:{...p.settings,length,briefRevision,requirements:policy,format:nextFormat},briefHistory:[...(p.briefHistory||[]),{briefRevision,prev,length,requirements:policy,format:nextFormat,at:now}],log};
+  const settings={...p.settings,length,briefRevision,requirements:policy,format:nextFormat,...(Object.keys(prod).length?{production:prod}:{})};
+  return {...p,settings,briefHistory:[...(p.briefHistory||[]),{briefRevision,prev,length,requirements:policy,format:nextFormat,...(Object.keys(prod).length?{production:prod}:{}),at:now}],log};
 }

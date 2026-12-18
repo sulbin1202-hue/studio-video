@@ -9,15 +9,19 @@ function shader(kind,source){
 shader(gl.VERTEX_SHADER,`
 layout(location=0)in vec3 pos;layout(location=1)in vec3 norm;layout(location=2)in vec3 color;layout(location=3)in float mat;layout(location=4)in vec2 uv;
 uniform vec3 eye,right,up,dir;uniform vec2 zoom;
-out vec3 p,n,c;flat out int m;out vec2 t;
+out vec3 p,n,c;flat out int m;out vec2 t;out vec3 rp;out float sh;
 layout(location=6)in vec2 normAnchor;
 ${rigShader}
-void main(){vec3 a=posePoint(pos)-eye;float w=dot(a,dir);gl_Position=vec4(dot(a,right)*zoom.x,dot(a,up)*zoom.y,1.001*w-.08,w);p=pos;n=norm;c=color;m=int(mat);t=uv;}`);
-shader(gl.FRAGMENT_SHADER,`
+void main(){vec3 a=posePoint(pos)-eye;float w=dot(a,dir);gl_Position=vec4(dot(a,right)*zoom.x,dot(a,up)*zoom.y,1.001*w-.08,w);p=pos;n=norm;c=color;m=int(mat);t=uv;rp=pos;sh=0.;}`);
+const fragmentSource=`
 flat in int personID;uniform int focusId;uniform float clockSec,animate;uniform vec4 action[8];uniform sampler2D surfaces;
-in vec3 p,n,c;flat in int m;in vec2 t;out vec4 frag;
+in vec3 p,n,c;flat in int m;in vec2 t;in vec3 rp;in float sh;out vec4 frag;
 uniform vec3 eye;uniform float dusk;uniform sampler2D atlas,panorama;uniform int quality;
 float hash(vec2 q){return fract(sin(dot(q,vec2(12.9898,78.233)))*43758.5453);}
+float h3(vec3 q){return fract(sin(dot(q,vec3(127.1,311.7,74.7)))*43758.5453);}
+float vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
+ return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),
+  mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
 void main(){
  vec3 N=normalize(n),V=normalize(eye-p),L=normalize(vec3(-.55,.88,-.6));
  vec3 col=c;float alpha=1.;
@@ -69,6 +73,36 @@ void main(){
  if(m==6){frag=vec4(mix(mix(vec3(.99,.83,.68),vec3(.53,.75,.93),t.y),mix(vec3(.86,.51,.32),vec3(.06,.13,.33),t.y),dusk),1.);return;}
  if(m==5){vec4 tex=texture(atlas,t);if(tex.a<.4)discard;frag=vec4(tex.rgb,1.);return;}
  if(m==7){float r=length(t*2.-1.);frag=vec4(.13,.07,.04,.39*pow(max(0.,1.-r*r),2.));return;}
+ if(m>=19&&m<=23){
+  float h=hash(floor(t*(m==19?210.:m==20?150.:60.)));
+  vec3 base=c*(m==20?.95+.06*h+.03*sin(t.x*260.)*sin(t.y*260.):1.);
+  if(m==19||m==23){
+   // Fur: base skin of dense dark roots (19) + shells (23) cut into tapering strands by 3D noise
+   // anchored to the rest pose, so the coat stays put while the body moves.
+   float hh=m==23?sh:0.,fn=.55*vn(rp*260.)+.45*vn(rp*610.+7.),cut=.28+.64*hh;
+   if(m==23){
+    // Far away the strands get smaller than a pixel: fade to the average coverage instead of aliasing into bands.
+    float far=smoothstep(.3,.9,length(fwidth(rp))*260.);
+    float a=mix(smoothstep(cut-.05,cut+.05,fn),smoothstep(.85,.3,cut),far);if(a<.04)discard;alpha=a;}
+   float tone=.86+.26*h3(floor(rp*230.));
+   base=c*tone*mix(.8,1.06,hh);
+   base=mix(base,min(vec3(1.),c*1.16+.05),.4*smoothstep(.55,1.,hh));
+  }
+  float wrap=max(0.,(dot(N,L)+.45)/1.45),rim=pow(1.-max(0.,dot(N,V)),2.6);
+  vec3 amb=mix(vec3(.62,.62,.66),vec3(.34,.36,.47),dusk)+vec3(.13,.11,.09)*max(0.,N.y);
+  vec3 lit=amb+wrap*mix(vec3(.62,.58,.52),vec3(.22,.21,.26),dusk);
+  float lamp=exp(-.26*pow(abs(p.z),2.)-.35*p.x*p.x)+exp(-.4*pow(abs(p.x+4.),2.)-.7*pow(abs(p.z-2.),2.));
+  lit+=vec3(1.,.71,.42)*(.08+.4*dusk)*lamp;
+  if(m==19||m==22||m==23)lit+=mix(vec3(.24,.23,.21),vec3(.1,.1,.13),dusk)*max(0.,dot(N,normalize(vec3(.25,.35,1.))));
+  vec3 col2=base*lit;
+  if(m==19||m==23){col2+=rim*mix(vec3(.5,.46,.4),vec3(.3,.27,.34),dusk)*c+rim*.05;
+   float th=dot(N,normalize(V+L));col2+=c*.1*pow(sqrt(max(0.,1.-th*th)),30.);}
+  if(m==20)col2+=rim*.05;
+  float sp=pow(max(0.,dot(N,normalize(V+L))),m==21?70.:24.);
+  col2+=sp*(m==21?.7:m==22?.1:.035);
+  if(m==21)col2+=.06*pow(1.-max(0.,dot(N,V)),3.);
+  frag=vec4(col2,alpha);return;
+ }
  vec2 q=vec2(p.x+p.z*.35,p.y+p.z*.76);
  float noise=hash(floor(q*630.))-.5;
  if(m==1){float u=q.y*145.+sin(q.x*4.+q.y)*1.4+sin(q.x*2.);col*=.97+.04*sin(u)+.03*sin(u*3.1)+noise*.06;}
@@ -113,7 +147,8 @@ void main(){
  if(m==10)light=mix(vec3(1.),vec3(.25,.29,.44),dusk);
  if(m==11){float a=abs(fract(p.x/1.2)-.5),b=abs(fract(p.z/1.2)-.5);col*=1.-.1*smoothstep(.496,.5,max(a,b));col+=noise*.025;}
  frag=vec4(col*light+spec*(m==4?.44:.038),alpha);
-}`);
+}`;
+shader(gl.FRAGMENT_SHADER,fragmentSource);
 gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);
 const U=k=>gl.getUniformLocation(program,k),pi=Math.PI,cos=Math.cos,sin=Math.sin;
 const sub=(a,b)=>a.map((x,i)=>x-b[i]),unit=a=>a.map(x=>x/(Math.hypot(...a)||1)),cross=([a,b,c],[x,y,z])=>[b*z-c*y,c*x-a*z,a*y-b*x];
@@ -123,7 +158,11 @@ class MeshData{
  for(const a of args)this.data[this.length++]=a}
 }
 let opaque=new MeshData(),transparent=new MeshData(),offsetZ=0,person=0,joint=0,center=0;
-function vertex(p,n,k,m,u,v){(m===7||m===8?transparent:opaque).push(p[0],p[1],p[2]+offsetZ,...n,(k>>16)/255,((k>>8)&255)/255,(k&255)/255,m,u,v,person,joint,center,offsetZ-.14)}
+let vertexWarp=null,vertexXform=null,furMesh=null,furLength=null;
+// Characters: vertexXform rotates a part (ears, glasses) with its normals; fur (19) goes to its own
+// range so it can be drawn again as instanced shells, and u carries the local fur length in metres.
+function vertex(p,n,k,m,u,v){if(vertexWarp)p=vertexWarp(p);if(vertexXform)[p,n]=vertexXform(p,n);if(m===19&&furLength)u=furLength(p);
+ (m===19&&furMesh?furMesh:m===7||m===8?transparent:opaque).push(p[0],p[1],p[2]+offsetZ,...n,(k>>16)/255,((k>>8)&255)/255,(k&255)/255,m,u,v,person,joint,center,offsetZ-.14)}
 function quad(a,b,c,d,k,m=0,row=-1){
  const N=unit(cross(sub(b,a),sub(d,a))),v=row<0?0:row/8,w=row<0?1:(row+1)/8;
  for(const [p,x,y] of [[a,0,v],[b,1,v],[c,1,w],[a,0,v],[c,1,w],[d,0,w]])vertex(p,N,k,m,x,y)
@@ -173,16 +212,22 @@ function upload(atlas){
   });else line(1,'Chưa kết nối dự án',250,50);
   gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,atlas);gl.generateMipmap(gl.TEXTURE_2D);
  };
+ buildNav([opaque,transparent]);
+ initCharacters(fragmentSource);
  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
  const data=new Float32Array(opaque.length+transparent.length);data.set(opaque.data.subarray(0,opaque.length));data.set(transparent.data.subarray(0,transparent.length),opaque.length);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
  [3,3,3,1,2,2,2].forEach((n,i)=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,gl.FLOAT,false,64,[0,12,24,36,40,48,56][i])});
  const count=opaque.length/16,total=data.length/16;opaque=transparent=null;
  gl.enable(gl.DEPTH_TEST);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
  return (eye,dir,right,up,zoom,dusk)=>{
-  gl.uniform1i(U("quality"),document.getElementById("quality").selectedIndex);
+  const quality=document.getElementById("quality").selectedIndex;
+  gl.uniform1i(U("quality"),quality);
   gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(.76-.61*dusk,.81-.63*dusk,.86-.56*dusk,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   for(const [k,a] of Object.entries({eye,dir,right,up}))gl.uniform3fv(U(k),a);
   gl.uniform2fv(U('zoom'),zoom);gl.uniform1f(U('dusk'),dusk);
-  gl.drawArrays(gl.TRIANGLES,0,count);gl.depthMask(false);gl.enable(gl.BLEND);gl.drawArrays(gl.TRIANGLES,count,total-count);gl.disable(gl.BLEND);gl.depthMask(true);
+  gl.drawArrays(gl.TRIANGLES,0,count);
+  const u={eye,dir,right,up,zoom,dusk,quality,clock:motion?performance.now()/1000:0,animate:motion?1:0};
+  drawCharacters('opaque',u);
+  gl.depthMask(false);gl.enable(gl.BLEND);drawCharacters('transparent',u);gl.drawArrays(gl.TRIANGLES,count,total-count);gl.disable(gl.BLEND);gl.depthMask(true);
  }
 }

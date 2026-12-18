@@ -6,6 +6,7 @@
 // dấu không khớp, duyệt hết hiệu lực. Duyệt của bản cũ chưa có dấu cũng coi là phải duyệt lại (không tự coi là hợp lệ).
 import crypto from 'node:crypto';
 import {lengthOf} from './settings.mjs';
+import {productionOf} from './production.mjs';
 
 export const KIND = Object.freeze({BLOCKER: 'blocker', EXCEPTION: 'exception', WARNING: 'warning', OBSERVATION: 'observation'});
 const sha = (x) => crypto.createHash('sha1').update(JSON.stringify(x)).digest('hex').slice(0, 20);
@@ -17,11 +18,14 @@ export const issue = (code, kind, label, detail = '') => ({code, kind, label, de
 export function scriptHash(p) {
   const s = p?.script;
   const L = lengthOf(p);
+  const visual = productionOf(p).profile !== 'NARRATION_DRIVEN';
   return sha({
     v: 2, creative:p.settings?.creative,priority:p.priority,brief: p.settings?.briefRevision, requirements: p.settings?.requirements, format: p.settings?.format,
+    production: p.settings?.production, // undefined (dự án cũ) → không có trong JSON → dấu cũ giữ nguyên
     len: [L.min, L.max],
     title: s?.title || '',
-    scenes: (s?.scenes || []).map((sc) => (sc.beats || []).map((b) => ({say: b.say, f: (b.footage || []).map((f) => f.id)}))),
+    // Dự án không lời: thời lượng nằm ở giây/tốc độ/chuyển cảnh của shot, nên duyệt phải gắn cả các trường đó.
+    scenes: (s?.scenes || []).map((sc) => (sc.beats || []).map((b) => (visual ? {say: b.say, sp: b.speed || 1, f: (b.footage || []).map((f) => [f.id, f.sec, f.speed || 0, f.transition?.type || '', f.transition?.dur || 0, f.effect || ''])} : {say: b.say, f: (b.footage || []).map((f) => f.id)}))),
   });
 }
 
@@ -32,7 +36,7 @@ export function reviewHash(p, {logo = ''} = {}) {
     v: 1,
     script: scriptHash(p), mix:p.mix,
     cuts: (p?.script?.scenes || []).map((sc) => (sc.beats || []).map((b) => (b.footage || []).map((f) => [f.in, f.out]))),
-    clips: (tl?.clips || []).map((c) => [c.seg, c.in, c.out, c.speed || 1, c.beat,c.effect]),
+    clips: (tl?.clips || []).map((c) => [c.seg, c.in, c.out, c.speed || 1, c.beat,c.effect, ...(c.tr ? [c.tr.type, c.tr.dur] : [])]),
     beats: (tl?.beats || []).map((b) => [b.start, b.dur]),
     subs: (tl?.subs || []).map((s) => [s.t, s.s, s.e]),
     music: tl?.music ? [tl.music.file || '', tl.music.vol ?? null] : null,
@@ -104,6 +108,9 @@ export function preRenderIssues(p, {library = [], fileOf = () => '', exists = ()
   if (!tl || !tl.clips?.length) return [issue('no-timeline', KIND.BLOCKER, 'Chưa có timeline')];
   out.push(...sourceGapIssues(p));
   const st = approvalState(p, {logo});
+  // Timeline dựng theo một hồ sơ thời lượng khác hồ sơ hiện tại (vd đổi nhạc → thuyết minh): phải dựng lại.
+  const prof = productionOf(p).profile;
+  if ((tl.policy || 'NARRATION_DRIVEN') !== prof) out.push(issue('timeline-policy', KIND.BLOCKER, 'Timeline dựng theo kiểu thời lượng cũ, anh bấm Dựng lại timeline', `${tl.policy || 'NARRATION_DRIVEN'} → ${prof}`));
   if (st.script !== 'valid') out.push(issue('script-approval', KIND.BLOCKER, st.script === 'stale' ? 'Kịch bản đã đổi sau khi duyệt (hoặc duyệt từ bản cũ), anh duyệt lại kịch bản' : 'Kịch bản chưa duyệt'));
   if (st.review !== 'valid') out.push(issue('review-approval', KIND.BLOCKER, st.review === 'stale' ? 'Dự án đã sửa sau Duyệt tổng (sub, timeline, giọng, nhạc hoặc độ dài), anh duyệt lại' : 'Chưa Duyệt tổng'));
   for(const [id,value] of Object.entries(p.priority||{})){

@@ -8,7 +8,14 @@
 #markers{position:absolute;inset:0;pointer-events:none}
 #markers>*{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;background:#152739e8;color:white;padding:4px 6px;border-radius:5px;font-size:clamp(9px,1.1vw,14px)}
 #markers .active,#markers strong{background:#f9cd8a;color:#192438}#markers strong{font-size:24px}
+#life{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#life i{position:absolute;transform:translate(-50%,-100%);font-style:normal;font-size:15px;background:#fffdf7ee;color:#203349;border-radius:12px;padding:2px 7px;box-shadow:0 2px 8px #0003;white-space:nowrap}
+#life i small{font-size:9px;color:#9a5b2f;margin-left:4px;font-weight:600;letter-spacing:.04em}
+#life b{position:absolute;transform:translate(-50%,-100%);background:#c9553bf0;color:#fff;font:600 12px 'Segoe UI',sans-serif;padding:4px 9px;border-radius:5px;white-space:nowrap}
+#life b.real{background:#2c6e57f0}
+#simchip{position:absolute;left:2vw;top:12px;background:#101b29d9;color:#ffd294;font:600 11px 'Segoe UI',sans-serif;padding:5px 9px;border-radius:5px;pointer-events:none;letter-spacing:.03em}
+.flat #life,.flat #simchip,.tour #simchip{display:none}
 </style>
 <header><b>BIN STUDIO</b><small>/　MARKETING</small><nav id="views"></nav><button id="directory">Đội ngũ</button><button id="flat">2D</button><button id="light">Buổi tối</button><select id="quality" aria-label="Chất lượng"><option selected>Low</option><option>Medium</option><option>High</option><option>Cinematic</option></select><button id="defaults" title="Khôi phục đồ họa mặc định">↺</button></header>
-<main><canvas id="room" aria-label="Văn phòng 3D"></canvas><aside id="card"></aside><section id="sheet" hidden></section></main><footer>Kéo để xoay · Cuộn để tiến gần · Chọn người hoặc tên · Esc về tổng quan　/　<span id="mode">NGOẠI TUYẾN</span> <output id="meter"></output></footer>
-<script src="textures.js"></script><script src="scene.js"></script><script src="navigation.js"></script><script src="animation.js"></script><script src="events.js"></script><script src="board.js"></script><script src="interior.js"></script><script src="engine.js"></script><script src="tailor.js"></script><script src="models.js"></script><script src="studio.js"></script><script src="viewer.js"></script><script src="tour.js"></script></html>
+<main><canvas id="room" aria-label="Văn phòng 3D"></canvas><div id="life"></div><div id="simchip" hidden></div><aside id="card"></aside><section id="sheet" hidden></section></main><footer>Kéo để xoay · Cuộn để tiến gần · Chọn người hoặc tên · Esc về tổng quan　/　<span id="mode">NGOẠI TUYẾN</span> <output id="meter"></output></footer>
+<script src="textures.js"></script><script src="scene.js"></script><script src="navigation.js"></script><script src="animation.js"></script><script src="events.js"></script><script src="board.js"></script><script src="interior.js"></script><script src="engine.js"></script><script src="tailor.js"></script><script src="models.js"></script><script src="characters.js"></script><script src="behavior.js"></script><script src="studio.js"></script><script src="viewer.js"></script><script src="tour.js"></script></html>

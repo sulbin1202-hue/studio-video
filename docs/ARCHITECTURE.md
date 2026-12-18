@@ -42,3 +42,6 @@ Cost ledger ghi từng request ngay khi gửi: pending, ước tính, thực t�
 
 ## G. Môi trường
 Bin Studio Dev tách Stable: cấu hình, DB dự án, cache, log, fixture, thư mục xuất. P0A thêm hồ sơ Dev (`BIN_STUDIO_PROFILE=dev`); P0B hoàn thiện backup/restore dữ liệu đi kèm git rollback.
+
+## H. Hồ sơ sản xuất và chính sách thời lượng (2.0.8)
+`core/production.mjs` là nguồn duy nhất cho thời lượng. Beat tính theo lời (NARRATION, beat có lời của HYBRID) hoặc theo hình (VISUAL, MUSIC, beat rỗng của HYBRID). Mọi tầng (script.analyze, Xem nháp, edit.buildTimeline/relayout/placed, budget, pipeline.withChapters, gates, renderJobs, kiểm file render) gọi planDuration/overlapsOf/timelineVideoSec ở đây. Năng lực engine (CAPABILITIES/TRANSITIONS/EFFECTS/SPEEDS) khai báo một chỗ; prompt, schema, normalize và UI đọc từ đó.

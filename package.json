@@ -1,7 +1,7 @@
 {
   "name": "bin-studio",
   "productName": "Bin Studio",
-  "version": "2.0.6",
+  "version": "2.0.9",
   "private": true,
   "description": "Bin Studio: làm video YouTube trên máy, trợ lý AI dùng gói Claude",
   "type": "module",
