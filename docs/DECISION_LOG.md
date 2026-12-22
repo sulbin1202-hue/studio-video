@@ -1,6 +1,9 @@
 # DECISION_LOG
 
 ## Đã quyết (từ anh Bin)
+- 2026-12-22: Giữ Bin Studio làm app chính và nạp phần mạnh của Renew vào (thay hướng xây lại từ đầu ngày 16/12, Issue #20).
+- 2026-12-22: Video mẫu chỉ có hình và nhạc, chưa sub, chưa giọng ElevenLabs. Anh chốt nội dung và kịch bản xong mới tới bước sub + giọng, và bước này tùy chọn. Code 2.1.0 chưa làm đúng: có lời hay không phải chọn từ đầu, dự án có lời bắt buộc có giọng mới render (voice-missing).
+- 2026-12-22: Đưa code Renew của ChatGPT/Codex lên `renew-codex/`, chỉ code. Anh biết kho đang công khai và chọn vẫn đẩy.
 - 2026-12-18: H8 (anh Bin giao): Bin Studio thành hệ phân tán laptop điều khiển + PC ở nhà làm Worker Server qua Tailscale; bắt đầu Phase 0–3; không API trả phí, không tải model nặng, không merge main. Quyết định kỹ thuật của Claude (suy từ source, anh không cần trả lời lại): server Node riêng trong `server/` cùng repo, dùng `node:http` + `node:sqlite` + `ffmpeg-static` sẵn có (không thêm dependency/framework); không React (app hiện là JS thuần); tab Máy chủ là phần thêm, không đụng lõi sản xuất/3D; bảo mật = chỉ loopback + dải Tailscale, ghép thiết bị bằng mã 10 phút, token băm; render cảnh H8.0 là animatic FFmpeg, ghi rõ không phải hoạt hình nhân vật. Nhánh đặt tên theo anh: `codex/H8-remote-ai-server`.
 - 2026-12-16: Hamster văn phòng 3D làm lại theo ảnh thật (khối, lông, dáng đi hamster); anh duyệt mẫu trước rồi mới đẩy lên app. Claude chọn bỏ áo vest/quần/giày để lộ lông, giữ phụ kiện nhỏ (kính, khăn, mũ, nơ…) để phân biệt 8 người; anh có thể yêu cầu mặc lại.
 - 2026-12-12: Độ dài anh đặt luôn thắng; bỏ luật cũ "~3 phút, dưới 5".

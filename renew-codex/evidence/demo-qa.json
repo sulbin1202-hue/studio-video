@@ -1,0 +1,21 @@
+{
+  "checks": {
+    "frameCount": true,
+    "resolution": true,
+    "duration": true,
+    "audio": true,
+    "decodes": true
+  },
+  "frames": 360,
+  "duration": 12,
+  "width": 1920,
+  "height": 1080,
+  "sha": "4793cc8a79c5680ff601f0664e5dd82d1a499e729c370857eed2e9cd2cd99fac",
+  "creativeAcceptance": "PENDING_OWNER",
+  "limitations": [
+    "No semantic source verification",
+    "No automatic AI editorial planning",
+    "Beat confidence does not certify musical accents",
+    "No motion blur or subject tracking"
+  ]
+}

@@ -1,0 +1,11 @@
+# Chỉ lưu code. Máy và footage của anh Bin không lên GitHub.
+tools.local.json
+*-plan.json
+pc-scores*.json
+bench-*/
+cpu-*/
+local-clip/*
+!local-clip/scan.py
+*.mp4
+*.wav
+*.zip

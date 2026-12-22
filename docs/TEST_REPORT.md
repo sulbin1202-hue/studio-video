@@ -2,6 +2,7 @@
 
 | Test ID | Ngày | Version | Input | Kỳ vọng | Thực tế | Kết quả |
 |---|---|---|---|---|---|---|
+| T-RENEW-CODEX | 2026-12-22 | renew-codex 0.3.0 | `cd renew-codex && npm test` | tất cả pass | 12/12 | PASS (cloud Linux, hình tổng hợp; chưa chạy nhận diện linh kiện, chưa Windows, chưa footage thật) |
 | T-H8-UNIT | 2026-12-18 | 2.1.0 / server 0.8.0-h8.0 | `node --test test/h8-server.test.mjs test/h8-client.test.mjs` | HTTP/SQLite/FFmpeg thật | 22/22 | PASS (cloud Linux, không GPU) |
 | T-H8-ALL | 2026-12-18 | 2.1.0 | `npm test` | cũ + H8 đều pass | 151/151 | PASS |
 | T-H8-E2E | 2026-12-18 | 2.1.0 | `e2e/server-control.mjs` (Electron thật, xvfb) | bật server local, thông số thật, gửi job, xem kết quả, đóng app job vẫn xong | 13/13 | PASS |

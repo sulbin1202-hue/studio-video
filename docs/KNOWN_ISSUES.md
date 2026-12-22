@@ -2,6 +2,8 @@
 
 | ID | Mức | Vấn đề | Phase sửa |
 |---|---|---|---|
+| RENEW-a | Observation | `renew-codex/local-clip/scan.py` thiếu model và thư viện (không đưa lên kho) nên chưa chạy được từ bản trên kho | Khi nạp vào app |
+| FLOW-a | Major | Chưa xuất được video mẫu không sub, không giọng cho dự án có lời; có lời hay không phải chọn từ đầu | Khi làm bước video mẫu |
 | H8-a | Major | Bộ cài Windows + server chưa chạy trên Windows/PC thật (chỉ kiểm cú pháp PowerShell 7 và chạy server trên Linux) | H8 nghiệm thu |
 | H8-b | Major | GPU/NVENC/OOM/benchmark GPU chưa chạy trên GPU thật (cloud không có GPU; OOM chỉ test bằng worker giả lập) | H8 nghiệm thu trên PC |
 | H8-c | Minor | ffmpeg-static (Linux) thiếu bộ lọc drawtext: cảnh animatic không có chữ; bản Windows cần kiểm | H8 |

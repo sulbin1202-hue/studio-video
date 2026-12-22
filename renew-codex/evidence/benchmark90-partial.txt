@@ -1,0 +1,7 @@
+Benchmark: synthetic 19x7 s, music pulses 120 BPM; planned frames 2700 shots 53
+shots 0 53
+shots 5 53
+shots 10 53
+shots 15 53
+
+INCOMPLETE: container execution time limit (200 s); no final output or PASS.

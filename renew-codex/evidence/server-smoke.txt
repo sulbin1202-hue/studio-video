@@ -1,0 +1,3 @@
+PASS: HTML, JS, CSS, unauthorized API rejected, authenticated status, isolated data directory, ffmpeg + ffprobe version
+ffmpeg version 7.1.5-0+deb13u1 Copyright (c) 2000-2026 the FFmpeg developers
+ffprobe version 7.1.5-0+deb13u1 Copyright (c) 2007-2026 the FFmpeg developers
