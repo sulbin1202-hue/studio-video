@@ -2,6 +2,18 @@
 
 | Test ID | Ngày | Version | Input | Kỳ vọng | Thực tế | Kết quả |
 |---|---|---|---|---|---|---|
+| T-U1-ALL | 2026-12-23 | 2.1.3 | `node --test` toàn bộ 30 file, chia 4 nhóm | mọi ca đạt | 221/221 đạt, 0 lỗi, 0 bỏ qua. Nhóm: 187 (144 s), 25 và 4 (40 s, song song), 5 (241 s) | PASS |
+| T-U1-RED | 2026-12-23 | 2.1.3 | 2 test hồi quy viền đen chạy trên mã trước khi sửa | phải đỏ | 2 đỏ trên mã cũ, xanh trên mã mới | PASS |
+| T-U1-E2E | 2026-12-23 | 2.1.3 | `e2e/unify.mjs`, app thật, 8 clip vạch màu | đi hết luồng, bản xuất ra file | 9 bước đạt. Bản xuất đạt 16/17 yêu cầu; mục "giữ một bộ phận vài giây" không đạt vì vạch màu không có vật thể, app báo đúng | PASS |
+| T-U1-FILM | 2026-12-23 | 2.1.3 | `e2e/film.mjs`, app thật, phim giả | chỉ dựng lại mảnh chạm cảnh sửa | 8/8 bước đạt | PASS |
+| T-U1-HAM | 2026-12-23 | 2.1.3 | `e2e/film.mjs` với phim "Về nhà là hết buồn" 900 khung 1080×1920 | dựng đủ, sửa 1 cảnh, cảnh khác giữ nguyên | 2/8 mảnh dựng lại (1617 s và 56 s), 657 khung đầu trùng MD5, máy soi 8/8. Bước "không lỗi giao diện" báo thiếu WebGL2 của máy thử; chạy lại có WebGL2 thì sạch | PASS có ghi chú |
+| T-U1-A | 2026-12-23 | 2.1.3 | `scripts/benchmark.mjs --name a`, 16:9, 1920×1080, footage tự tạo | 60 đến 120 s, đủ yêu cầu | 89,13 s, 95 shot, 19/19. Preview 112 s, bản xuất 175 s (1,96 lần thời lượng), RAM Node 1,1 GB | PASS (không phải footage thật) |
+| T-U1-B0 | 2026-12-23 | 2.1.3 | `--name b --tall`, 9:16, lần đầu | đủ yêu cầu | 18/19: 54 khung có dải đen ở mép. Tìm ra lỗi whip và phép đo nhầm góc tối | FAIL, đã sửa |
+| T-U1-B | 2026-12-23 | 2.1.3 | `--name b --tall`, 9:16, 1080×1920, sau khi sửa | đủ yêu cầu | 89,13 s, 19/19, 0 khung viền đen. Preview 118 s, bản xuất 279 s (3,13 lần), RAM Node 1,2 GB. Lúc này máy còn chạy test khác | PASS (không phải footage thật) |
+| T-U1-CLIP | 2026-12-23 | 2.1.3 | Model CLIP thật trong bản gộp, 5 clip PC tự tạo và phim hamster | tách PC với cảnh không liên quan | 60/60 khung mẫu PC, trừ 1, nhận là PC hoặc linh kiện; phim hamster 59/60 nhận là không liên quan. Tên linh kiện còn lẫn. 23 s cho 60 s video | PASS một phần |
+| T-U1-H8 | 2026-12-23 | 2.1.3 | `e2e/server-control.mjs` và `h8-production.test` | server cũ và việc sản xuất mới chạy | 13/13 và 4/4, bản dựng trên server trùng từng khung với máy này | PASS (một máy, chưa Tailscale) |
+| T-U1-OLD | 2026-12-23 | 2.1.3 | `e2e/ui-ca-luong.mjs`, video có lời 13 phút | ra file | 25/25 bước đạt, ra video 776 s trong khoảng 10 đến 15 phút. Lần chạy đầu dừng vì test chỉ chờ 300 s; đã đổi thành dừng khi 5 phút không có tiến độ mới | PASS (AI và giọng giả) |
+| T-U1-3D | 2026-12-23 | 2.1.3 | `e2e/office-life.mjs` | văn phòng 3D như cũ | 8/9: bước băng rôn họp demo lúc đạt lúc không. Bản 2.1.1 cũng vậy (đạt 1 trong 3 lần), mã 3D không đổi | FAIL có sẵn (H8-h) |
 | T-211-ALL | 2026-12-23 | 2.1.1 | `npm test` | cũ + 3 test nhập studio cũ đều pass | 159/159 | PASS (cloud Linux, AI giả) |
 | T-211-GIONG | 2026-12-23 | 2.1.1 | `ui/editor.js` trong Chromium, 3 câu: có lời, trống, chỉ hình | track Giọng chỉ có câu có lời | main cũ 3 khối, bản mới 1 khối | PASS (script tạm, chưa thành test tự động) |
 | T-H8-UNIT | 2026-12-18 | 2.1.0 / server 0.8.0-h8.0 | `node --test test/h8-server.test.mjs test/h8-client.test.mjs` | HTTP/SQLite/FFmpeg thật | 22/22 | PASS (cloud Linux, không GPU) |

@@ -8,7 +8,7 @@
 | U1-b | Major | NVENC, AMF, QSV chưa chạy trên GPU thật. Mới kiểm logic chọn và lùi về CPU | nghiệm thu trên PC RTX 3060 Ti |
 | U1-c | Major | H8 production mới chạy qua mạng nội bộ của một máy Linux, chưa chạy laptop ↔ PC qua Tailscale | nghiệm thu UNIFY-01 |
 | U1-d | Major | Chưa dựng video nào bằng footage RGB thật và nhạc có bản quyền của anh. Kết quả benchmark là footage và nhạc tự tạo | cần anh cấp quyền |
-| U1-e | Major | Dựng bản xuất trên CPU còn chậm, xem số đo ở TEST_REPORT | sau UNIFY-01 |
+| U1-e | Major | Dựng bản xuất trên CPU mất 2 đến 3 lần thời lượng video (máy 4 nhân). GPU chỉ giúp phần mã hóa | sau UNIFY-01 |
 | U1-f | Minor | Video theo nhạc chưa có chữ và giọng (bước tùy chọn sau khi duyệt) | roadmap bước 3 |
 | U1-g | Minor | 9:16 chỉ có ở đường video theo nhạc; đường video có lời vẫn 16:9 | roadmap |
 | U1-h | Minor | Kho file đầu vào trên máy chủ chưa tự dọn | H8.2 |
@@ -25,7 +25,7 @@
 | H8-d | Minor | Không có keyring trên Linux thì token thiết bị chỉ giữ trong phiên (Windows dùng DPAPI) | — |
 | H8-e | Minor | "Tắt máy khi xong" chỉ lưu thiết lập, chưa thực hiện | H8 Phase 6 |
 | H8-f | Observation | Tab Máy chủ chưa có giao diện quản lý thiết bị đã ghép (API có: GET/DELETE /devices) | H8.1 |
-| H8-g | Warning | e2e/ui-ca-luong.mjs: bước render (video 12:56) quá giới hạn chờ 300 s trên máy cloud 4 luồng; main 8c03392 cũng dừng y hệt. Lỗi môi trường/giới hạn test, chưa thấy lỗi app | backlog test |
+| H8-g | Đã sửa | e2e/ui-ca-luong.mjs chờ tối đa 300 s nên dừng oan khi dựng video dài. 2.1.3: chỉ dừng khi 5 phút không có tiến độ mới, chạy hết 25/25 bước | xong |
 | H8-h | Warning | e2e/office-life.mjs lỗi "băng rôn họp demo" trên cả main 8c03392 (có sẵn, thuộc văn phòng 3D) | luồng 3D |
 | H7-HAM-a | Minor | Văn phòng 3D: FPS với lông nhiều lớp chưa đo trên máy anh (Medium ≈ 2,1 triệu đỉnh/khung) | H7 |
 | H7-HAM-b | Minor | Hamster đi 4 chân: tay trước có lúc ấn xuống sàn 2–3 cm | H7 |
