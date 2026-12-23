@@ -70,6 +70,7 @@ export async function mixAudio(ct, {sfxDir, out, loudness = -14, signal}) {
   const args = ['-hide_banner', '-loglevel', 'error', '-y'];
   const f = [];
   const m = ct.audio.music;
+  if (!m) throw Error('Timeline có SFX nhưng không có nhạc nền: engine chưa trộn được kiểu này.');
   args.push('-ss', m.start.toFixed(4), '-t', (dur + 0.5).toFixed(4), '-i', m.file);
   const fadeOut = m.fadeOutFrames / fps;
   f.push(`[0:a]aresample=48000,aformat=channel_layouts=stereo,volume=${m.gainDb ?? 0}dB,afade=t=out:st=${(dur - fadeOut).toFixed(4)}:d=${fadeOut.toFixed(4)},atrim=0:${dur.toFixed(4)}[mus]`);

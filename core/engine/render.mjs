@@ -213,20 +213,24 @@ export async function renderVideo(ct, {out, mode = 'final', workDir, cacheDir = 
   const silent = path.join(workDir, `video-${mode}.mp4`);
   await runOk(['-hide_banner', '-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', silent], {signal});
   onProgress?.(0.92);
-  const audio = path.join(workDir, `audio-${mode}.wav`);
-  const mix = await mixAudio(ct, {sfxDir, out: audio, signal});
   const tmp = out.replace(/\.mp4$/, '.dang.mp4');
-  const mux = (gainDb) => runOk(['-hide_banner', '-loglevel', 'error', '-y', '-i', silent, '-i', audio, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', ...(gainDb ? ['-af', `volume=${gainDb.toFixed(2)}dB`] : []), '-c:a', 'aac', '-b:a', '256k', '-t', (N / ct.output.fps).toFixed(4), '-movflags', '+faststart', tmp], {signal});
-  await mux(0);
-  // Bộ mã hoá AAC làm đỉnh liên mẫu vọt lên (đo được +2 dB với nhạc bass nặng). Đo lại trên file đã mã hoá;
-  // nếu true peak > −1,2 dBTP thì hạ đúng phần vượt và mã hoá lại (một lần), ghi lại số liệu để QA thấy.
-  let loud = await measureLoudness(tmp);
-  let trimDb = 0;
-  if (loud.TP > -1.2) {
-    trimDb = -1.2 - loud.TP;
-    await mux(trimDb);
-    loud = await measureLoudness(tmp);
-  }
+  let sound = null; // timeline không nhạc, không SFX: file ra không có luồng tiếng
+  const audio = path.join(workDir, `audio-${mode}.wav`);
+  if (ct.audio.music || ct.audio.sfx.length) {
+    const mix = await mixAudio(ct, {sfxDir, out: audio, signal});
+    const mux = (gainDb) => runOk(['-hide_banner', '-loglevel', 'error', '-y', '-i', silent, '-i', audio, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', ...(gainDb ? ['-af', `volume=${gainDb.toFixed(2)}dB`] : []), '-c:a', 'aac', '-b:a', '256k', '-t', (N / ct.output.fps).toFixed(4), '-movflags', '+faststart', tmp], {signal});
+    await mux(0);
+    // Bộ mã hoá AAC làm đỉnh liên mẫu vọt lên (đo được +2 dB với nhạc bass nặng). Đo lại trên file đã mã hoá;
+    // nếu true peak > −1,2 dBTP thì hạ đúng phần vượt và mã hoá lại (một lần), ghi lại số liệu để QA thấy.
+    let loud = await measureLoudness(tmp);
+    let trimDb = 0;
+    if (loud.TP > -1.2) {
+      trimDb = -1.2 - loud.TP;
+      await mux(trimDb);
+      loud = await measureLoudness(tmp);
+    }
+    sound = {...mix, encoded: loud, aacTrimDb: Math.round(trimDb * 100) / 100};
+  } else await runOk(['-hide_banner', '-loglevel', 'error', '-y', '-i', silent, '-map', '0:v', '-c', 'copy', '-movflags', '+faststart', tmp], {signal});
   onProgress?.(0.97);
   // Kiểm file trước khi thay bản cũ: đếm khung GIẢI MÃ được (không tin số khung ghi trong vỏ file).
   const info = await probe(tmp);
@@ -240,7 +244,7 @@ export async function renderVideo(ct, {out, mode = 'final', workDir, cacheDir = 
   fs.renameSync(tmp, out);
   for (const f of [silent, audio, list]) fs.rmSync(f, {force: true});
   onProgress?.(1);
-  return {file: out, mode, width: W, height: H, frames: N, renderSeconds: Math.round((Date.now() - t0) / 100) / 10, encoder: enc.name, encoderTried: enc.tried, degraded, workers: stats.workers, chunks: {total: stats.total, rendered: stats.rendered, reused: stats.reused, renderedIds: stats.renderedIds}, audio: {...mix, encoded: loud, aacTrimDb: Math.round(trimDb * 100) / 100}};
+  return {file: out, mode, width: W, height: H, frames: N, renderSeconds: Math.round((Date.now() - t0) / 100) / 10, encoder: enc.name, encoderTried: enc.tried, degraded, workers: stats.workers, chunks: {total: stats.total, rendered: stats.rendered, reused: stats.reused, renderedIds: stats.renderedIds}, audio: sound};
 }
 
 const chunkFile = (dir, key) => path.join(dir, `ct-${key}.mp4`);

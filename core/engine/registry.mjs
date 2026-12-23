@@ -15,6 +15,8 @@ export const OPS = Object.freeze({
   'composition.fit-background': {status: 'verified', executor: 'composition.resolve + compositor.background', test: 'test/engine-composition.test.mjs'},
   'transform.keyframes': {status: 'verified', executor: 'timeline.sample', test: 'test/engine-timeline.test.mjs'},
   'motion.punch': {status: 'verified', executor: 'planner→transform.keyframes', test: 'test/engine-render.test.mjs'},
+  'motion.zoom': {status: 'verified', executor: 'camera.applyCam→transform.keyframes', test: 'test/camera.test.mjs'},
+  'camera.steady': {status: 'verified', executor: 'camera.measureMotion + camera.applyCam', test: 'test/camera.test.mjs'},
   'motion.shake': {status: 'verified', executor: 'timeline.shakeAt', test: 'test/engine-timeline.test.mjs'},
   'effect.flash': {status: 'verified', executor: 'compositor.flash', test: 'test/engine-render.test.mjs'},
   'effect.rgbSplit': {status: 'verified', executor: 'compositor.rgbSplit', test: 'test/engine-render.test.mjs'},
