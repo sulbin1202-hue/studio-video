@@ -57,7 +57,7 @@ function firstRun() {
   fs.mkdirSync(cfg.dataDir, {recursive: true});
   if (!fs.existsSync(CONFIG_FILE())) saveConfig(CONFIG_FILE(), cfg);
   if (PATHS.update && !listChannels(cfg.dataDir).length) {
-    const legacy = findLegacyStudio(os.homedir(), cfg.legacyStudioDir);
+    const legacy = findLegacyStudio(os.homedir(), cfg.legacyStudioDir, cfg.dataDir);
     if (legacy) {
       const r = importLegacyStudio(cfg.dataDir, legacy);
       if (r.ok) saveConfig(CONFIG_FILE(), {...cfg, legacyStudioDir: legacy, activeChannel: r.channel.id});
@@ -107,7 +107,7 @@ ipcMain.handle('legacy:pick', async () => {
   if (r.canceled || !r.filePaths[0]) return {ok: false, errors: []};
   const cfg = config();
   const out = importLegacyStudio(cfg.dataDir, r.filePaths[0]);
-  if (out.ok) saveConfig(CONFIG_FILE(), {...cfg, legacyStudioDir: r.filePaths[0], activeChannel: cfg.activeChannel || out.channel.id});
+  if (out.ok) saveConfig(CONFIG_FILE(), {...cfg, legacyStudioDir: out.channel.engineDir, activeChannel: cfg.activeChannel || out.channel.id});
   return out;
 });
 

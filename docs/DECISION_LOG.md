@@ -1,6 +1,7 @@
 # DECISION_LOG
 
 ## Đã quyết (từ anh Bin)
+- 2026-12-23: Đưa 2 bản sửa (nhập studio cũ 2 cấp, track Giọng) lên main, xóa 19 nhánh phụ, giữ 2 nhánh Renew. Các nhánh đã xóa có bản sao lưu git bundle trong thư mục dự án. Không gộp bản P0A của Claude (`claude/project-thread-dj4v4c`): main dùng bản của Codex; phần "viết lại đúng 1 chương" chỉ còn trong bản sao lưu.
 - 2026-12-18: H8 (anh Bin giao): Bin Studio thành hệ phân tán laptop điều khiển + PC ở nhà làm Worker Server qua Tailscale; bắt đầu Phase 0–3; không API trả phí, không tải model nặng, không merge main. Quyết định kỹ thuật của Claude (suy từ source, anh không cần trả lời lại): server Node riêng trong `server/` cùng repo, dùng `node:http` + `node:sqlite` + `ffmpeg-static` sẵn có (không thêm dependency/framework); không React (app hiện là JS thuần); tab Máy chủ là phần thêm, không đụng lõi sản xuất/3D; bảo mật = chỉ loopback + dải Tailscale, ghép thiết bị bằng mã 10 phút, token băm; render cảnh H8.0 là animatic FFmpeg, ghi rõ không phải hoạt hình nhân vật. Nhánh đặt tên theo anh: `codex/H8-remote-ai-server`.
 - 2026-12-16: Hamster văn phòng 3D làm lại theo ảnh thật (khối, lông, dáng đi hamster); anh duyệt mẫu trước rồi mới đẩy lên app. Claude chọn bỏ áo vest/quần/giày để lộ lông, giữ phụ kiện nhỏ (kính, khăn, mũ, nơ…) để phân biệt 8 người; anh có thể yêu cầu mặc lại.
 - 2026-12-12: Độ dài anh đặt luôn thắng; bỏ luật cũ "~3 phút, dưới 5".

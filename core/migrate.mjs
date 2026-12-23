@@ -4,21 +4,42 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {listChannels, saveChannel} from './channels.mjs';
 
-export function legacyCandidates(home) {
+export function legacyCandidates(home, dataDir = '') {
   const base = path.join(home, 'Downloads', 'memoryzone-studio');
-  return [path.join(base, 'memoryzone-studio'), base];
+  // Máy mới: anh hay chép bộ dựng vào cạnh thư mục dữ liệu (vd D:\Bin Studio\memoryzone-studio\memoryzone-studio).
+  const near = dataDir ? [path.join(dataDir, 'memoryzone-studio')] : [];
+  return [path.join(base, 'memoryzone-studio'), base, ...near];
 }
 
 export function isLegacyStudio(dir) {
   return !!dir && fs.existsSync(path.join(dir, 'package.json')) && fs.existsSync(path.join(dir, 'scripts', 'render.mjs'));
 }
 
-export function findLegacyStudio(home, extra = '') {
-  return [extra, ...legacyCandidates(home)].find(isLegacyStudio) || '';
+// Giải nén zip thường ra 2 cấp memoryzone-studio\memoryzone-studio: anh chọn cấp nào cũng nhận ra đúng thư mục bộ dựng.
+export function resolveLegacyStudio(dir) {
+  if (!dir) return '';
+  return [dir, path.join(dir, 'memoryzone-studio'), path.join(dir, 'memoryzone-studio', 'memoryzone-studio')].find(isLegacyStudio) || '';
+}
+
+// Báo đúng thiếu gì, để anh biết chọn lại thư mục nào (không tạo file giả để vượt kiểm tra).
+export function legacyProblem(dir) {
+  if (!dir || !fs.existsSync(dir)) return `Không thấy thư mục: ${dir || '(trống)'}`;
+  const miss = ['package.json', path.join('scripts', 'render.mjs')].filter((f) => !fs.existsSync(path.join(dir, f)));
+  return `Thư mục ${dir} không phải bộ dựng memoryzone-studio: thiếu ${miss.join(', ')}. Hãy chọn thư mục có file package.json và thư mục scripts.`;
+}
+
+export function findLegacyStudio(home, extra = '', dataDir = '') {
+  for (const d of [extra, ...legacyCandidates(home, dataDir)]) {
+    const r = resolveLegacyStudio(d);
+    if (r) return r;
+  }
+  return '';
 }
 
 export function importLegacyStudio(dataDir, legacyDir, {now = Date.now()} = {}) {
-  if (!isLegacyStudio(legacyDir)) return {ok: false, errors: ['Không thấy studio cũ ở thư mục này.']};
+  const picked = legacyDir;
+  legacyDir = resolveLegacyStudio(picked);
+  if (!legacyDir) return {ok: false, errors: [legacyProblem(picked)]};
   const existing = listChannels(dataDir).find((c) => path.resolve(c.engineDir || '.') === path.resolve(legacyDir));
   if (existing) return {ok: true, channel: existing, already: true};
   const rulesFile = path.join(legacyDir, 'NOI-QUY.md');

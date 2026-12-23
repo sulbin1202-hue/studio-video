@@ -2,6 +2,8 @@
 
 | Test ID | Ngày | Version | Input | Kỳ vọng | Thực tế | Kết quả |
 |---|---|---|---|---|---|---|
+| T-211-ALL | 2026-12-23 | 2.1.1 | `npm test` | cũ + 3 test nhập studio cũ đều pass | 159/159 | PASS (cloud Linux, AI giả) |
+| T-211-GIONG | 2026-12-23 | 2.1.1 | `ui/editor.js` trong Chromium, 3 câu: có lời, trống, chỉ hình | track Giọng chỉ có câu có lời | main cũ 3 khối, bản mới 1 khối | PASS (script tạm, chưa thành test tự động) |
 | T-H8-UNIT | 2026-12-18 | 2.1.0 / server 0.8.0-h8.0 | `node --test test/h8-server.test.mjs test/h8-client.test.mjs` | HTTP/SQLite/FFmpeg thật | 22/22 | PASS (cloud Linux, không GPU) |
 | T-H8-ALL | 2026-12-18 | 2.1.0 | `npm test` | cũ + H8 đều pass | 151/151 | PASS |
 | T-H8-E2E | 2026-12-18 | 2.1.0 | `e2e/server-control.mjs` (Electron thật, xvfb) | bật server local, thông số thật, gửi job, xem kết quả, đóng app job vẫn xong | 13/13 | PASS |
