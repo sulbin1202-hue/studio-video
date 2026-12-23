@@ -105,11 +105,13 @@ export function validate(ct) {
       const a = srcTimeAt(L, c, -pre, fps);
       const b = srcTimeAt(L, c, c.dur + post, fps);
       if (a < -1e-6) errors.push(`clip ${i}: nguồn âm (${a.toFixed(3)} s)`);
+      if (L.range && (a < L.range[0] - 0.02 || b > L.range[1] + 0.02)) errors.push(`clip ${i}: ra ngoài đoạn nguồn đã chọn (${a.toFixed(2)}–${b.toFixed(2)} ngoài ${L.range[0]}–${L.range[1]})`);
       if (L.srcDuration && b > L.srcDuration + 1e-6) errors.push(`clip ${i}: vượt cuối nguồn ${L.assetId} (${b.toFixed(3)} > ${L.srcDuration})`);
     }
     for (const fx of c.effects || []) if (!usable(fx.op)) errors.push(`clip ${i}: hiệu ứng ${fx.op} chưa có executor`);
   });
   if (t !== ct.durationFrames) errors.push(`track chính dài ${t} khung, CT khai ${ct.durationFrames}`);
+  for (const o of ct.overlays || []) if (!usable(o.op)) errors.push(`lớp phủ ${o.op} chưa có executor`);
   for (const tr of ct.transitions) if (!usable(tr.op)) errors.push(`chuyển cảnh ${tr.op} chưa có executor`);
   // lặp nguồn: hai layer dùng chồng cùng khúc của cùng một asset
   const used = new Map();

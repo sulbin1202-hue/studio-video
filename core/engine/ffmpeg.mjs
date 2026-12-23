@@ -7,8 +7,15 @@ import {createRequire} from 'node:module';
 
 const require = createRequire(import.meta.url);
 
+// App (main process) và máy chủ H8 đã tìm sẵn ffmpeg thì chỉ định ở đây; worker_threads nhận lại qua workerData.
+let chosen = '';
+export function setFfmpeg(bin) {
+  chosen = bin && bin !== 'ffmpeg' ? String(bin) : '';
+}
+
 export function ffmpegPath() {
-  if (process.env.SUBIN_FFMPEG) return process.env.SUBIN_FFMPEG;
+  if (chosen) return chosen;
+  if (process.env.BIN_STUDIO_FFMPEG) return process.env.BIN_STUDIO_FFMPEG;
   try {
     const p = require('ffmpeg-static');
     if (p) {
@@ -20,13 +27,18 @@ export function ffmpegPath() {
 }
 
 // Chạy ffmpeg. Trả {done: Promise<{ok, code, stderr}>, child, cancel}.
-export function run(args, {cwd, timeoutMs = 2 * 3600e3, onProgress, stdio} = {}) {
+export function run(args, {cwd, timeoutMs = 2 * 3600e3, onProgress, stdio, signal, onStdout = false} = {}) {
   const child = spawn(ffmpegPath(), args, {cwd, windowsHide: true, stdio: stdio || ['ignore', 'pipe', 'pipe']});
   let err = '';
+  let out = '';
   const done = new Promise((resolve) => {
     const timer = setTimeout(() => child.kill('SIGKILL'), timeoutMs);
     timer.unref(); // bộ hẹn giờ an toàn không được giữ tiến trình sống
+    const abort = () => child.kill('SIGKILL');
+    if (signal?.aborted) abort();
+    signal?.addEventListener('abort', abort, {once: true});
     child.stderr?.on('data', (d) => (err = (err + d).slice(-40000)));
+    if (onStdout) child.stdout?.on('data', (d) => (out = (out + d).slice(-40000)));
     if (onProgress)
       child.stdout?.on('data', (d) => {
         const m = String(d).match(/out_time_us=(\d+)/g);
@@ -38,7 +50,8 @@ export function run(args, {cwd, timeoutMs = 2 * 3600e3, onProgress, stdio} = {})
     });
     child.on('close', (code) => {
       clearTimeout(timer);
-      resolve({ok: code === 0, code, stderr: err});
+      signal?.removeEventListener('abort', abort);
+      resolve({ok: code === 0, code, stderr: err, stdout: out});
     });
   });
   return {done, child, cancel: () => child.kill('SIGKILL')};
@@ -46,6 +59,7 @@ export function run(args, {cwd, timeoutMs = 2 * 3600e3, onProgress, stdio} = {})
 
 export async function runOk(args, opts) {
   const r = await run(args, opts).done;
+  opts?.signal?.throwIfAborted();
   if (!r.ok) throw new Error(`ffmpeg lỗi (${r.code}): ${r.stderr.slice(-1200)}`);
   return r;
 }
@@ -112,13 +126,14 @@ export const sha256 = (x) => crypto.createHash('sha256').update(typeof x === 'st
 
 // Đọc luồng raw có kích thước khung cố định: gọi onFrame(buf) cho từng khung đủ byte.
 export class FrameReader {
-  constructor(args, frameBytes) {
+  constructor(args, frameBytes, {signal} = {}) {
     this.frameBytes = frameBytes;
     this.queue = [];
     this.waiters = [];
     this.ended = false;
     this.buf = Buffer.alloc(0);
-    this.proc = run(args, {stdio: ['ignore', 'pipe', 'pipe']});
+    this.proc = run(args, {stdio: ['ignore', 'pipe', 'pipe'], signal});
+    signal?.addEventListener('abort', () => this.close(), {once: true});
     this.proc.child.stdout.on('data', (d) => {
       this.buf = this.buf.length ? Buffer.concat([this.buf, d]) : d;
       while (this.buf.length >= frameBytes) {

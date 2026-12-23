@@ -9,12 +9,13 @@ const SR = 22050;
 const NFFT = 2048;
 const HOP = 256;
 
-export async function decodeMono(file, sr = SR) {
+export async function decodeMono(file, sr = SR, {signal} = {}) {
   const chunk = sr; // 1 giây mỗi lần đọc
-  const rd = new FrameReader(['-hide_banner', '-loglevel', 'error', '-i', file, '-vn', '-ac', '1', '-ar', String(sr), '-f', 'f32le', 'pipe:1'], chunk * 4);
+  const rd = new FrameReader(['-hide_banner', '-loglevel', 'error', '-i', file, '-vn', '-ac', '1', '-ar', String(sr), '-f', 'f32le', 'pipe:1'], chunk * 4, {signal});
   const parts = [];
   for (let b; (b = await rd.next()); ) parts.push(new Float32Array(b.buffer, b.byteOffset, b.length / 4).slice());
   if (rd.buf.length >= 4) parts.push(new Float32Array(rd.buf.buffer.slice(rd.buf.byteOffset, rd.buf.byteOffset + (rd.buf.length - (rd.buf.length % 4)))));
+  signal?.throwIfAborted();
   if (!rd.result?.ok) throw new Error('Không giải mã được nhạc: ' + (rd.result?.stderr || '').slice(-300));
   const out = new Float32Array(parts.reduce((a, p) => a + p.length, 0));
   let o = 0;
@@ -431,8 +432,8 @@ export function sectionize(bars, bpm, meter = 4) {
   });
 }
 
-export async function analyzeFile(file) {
-  const x = await decodeMono(file);
+export async function analyzeFile(file, {signal} = {}) {
+  const x = await decodeMono(file, SR, {signal});
   return {schema: 'subin.musicmap/1', file, fileHash: fingerprint(file), ...analyzePcm(x)};
 }
 export const musicMapHash = (m) => sha256({a: m.analyzer, h: m.fileHash, b: m.beats.map((b) => b.t), d: m.downbeats.map((d) => d.t)});

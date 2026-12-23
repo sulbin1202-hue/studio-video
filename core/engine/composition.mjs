@@ -29,6 +29,14 @@ function placeCrop(S, m, cxWanted, cyWanted) {
   return {x, y, w: m.w, h: m.h};
 }
 
+// Tỉ lệ (rộng/cao) của một ô khi chia khung thành n ô.
+export function cellRatio(output, n = 3, gap = 0.006) {
+  const c = (1 - gap * (n - 1)) / n;
+  return output.height > output.width ? output.width / (c * output.height) : (c * output.width) / output.height;
+}
+// Nguồn "ngược chiều" khung ra (footage dọc trong khung ngang, footage ngang trong khung dọc): phủ kín sẽ cắt nhiều.
+export const isCross = (asset, output) => (output.width >= output.height ? asset.orientation === 'portrait' : asset.orientation !== 'portrait');
+
 // output: {width, height}. opts: {mode, zoom (thu khung cắt để vào gần hơn, ≥1), cells, cell, from, to}
 export function compose(asset, output, opts = {}) {
   const ro = output.width / output.height;
@@ -60,11 +68,14 @@ export function compose(asset, output, opts = {}) {
   }
   if (mode === 'split') {
     // n ô dọc cạnh nhau; ô `cell` của clip này. Mỗi ô có tỉ lệ (ro / n); khe hở `gap`.
+    // Khung ra dọc (9:16): xếp các ô NẰM NGANG chồng lên nhau, hợp footage ngang; khe hở tính theo cạnh dài.
     const n = opts.cells || 3;
     const gap = opts.gap ?? 0.006;
     const cw = (1 - gap * (n - 1)) / n;
-    const dest = {x: (opts.cell || 0) * (cw + gap), y: 0, w: cw, h: 1};
-    const rcell = (cw * output.width) / output.height;
+    const rows = output.height > output.width;
+    const off = (opts.cell || 0) * (cw + gap);
+    const dest = rows ? {x: 0, y: off, w: 1, h: cw} : {x: off, y: 0, w: cw, h: 1};
+    const rcell = cellRatio(output, n, gap);
     const m = maxCrop(W, H, rcell);
     const crop = placeCrop(S, m);
     return {mode, layers: [{crop, dest}], cover: cw, safe: containsRect(crop, S)};

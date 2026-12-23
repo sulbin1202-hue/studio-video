@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {runOk, probe} from '../core/engine/ffmpeg.mjs';
+import {runOk, probe, fingerprint} from '../core/engine/ffmpeg.mjs';
 import {renderVideo, renderStill} from '../core/engine/render.mjs';
 import {measureFrames} from '../core/engine/qa.mjs';
 import {CT_SCHEMA, validate} from '../core/engine/timeline.mjs';
@@ -21,7 +21,7 @@ test.before(async () => {
   await runOk(['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=30:duration=4', '-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-crf', '16', path.join(dir, 'h.mp4')]);
   await runOk(['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=360x640:rate=30:duration=4', '-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-crf', '16', path.join(dir, 'v.mp4')]);
   writeWav(path.join(dir, 'm.wav'), synthPhonk({bpm: 120, layout: [['drop', 4]]}));
-  const L = (file, w, h, inn, comp, time = {mode: 'constant', speed: 1}) => ({assetId: path.basename(file), file, video: {w, h, transfer: 'sdr'}, fps: 30, srcDuration: 4, in: inn, time, ...comp.layers[0], mode: comp.mode});
+  const L = (file, w, h, inn, comp, time = {mode: 'constant', speed: 1}) => ({assetId: fingerprint(file), file, video: {w, h, transfer: 'sdr'}, fps: 30, srcDuration: 4, in: inn, time, ...comp.layers[0], mode: comp.mode});
   const aH = {video: {w: 640, h: 360}, safeRegion: {x: 0, y: 0, w: 1, h: 1}};
   const aV = {video: {w: 360, h: 640}, safeRegion: {x: 0, y: 0.2, w: 1, h: 0.6}};
   ct = {

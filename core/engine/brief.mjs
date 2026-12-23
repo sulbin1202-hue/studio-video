@@ -26,6 +26,9 @@ export const REQUIREMENT_KINDS = Object.freeze({
   'hero-shots': {ops: ['composition.track'], qa: 'hero-shots'},
   'no-filler': {ops: [], qa: 'no-filler'},
   'preview-parity': {ops: [], qa: 'preview-parity'},
+  opening: {ops: [], qa: 'opening'},
+  'source-product': {ops: [], qa: 'source-product'},
+  logo: {ops: ['overlay.logo'], qa: 'logo'},
 });
 
 // Brief mẫu benchmark A (Gaming PC RGB Phonk showcase) — đúng nội dung Owner yêu cầu ở issue #20 §4.
@@ -77,6 +80,9 @@ export function compileBrief(input) {
     sourcePolicy: {finished: !!input.sourcePolicy?.finished, rgbOn: !!input.sourcePolicy?.rgbOn},
     voice: !!input.voice,
     style: String(input.style || ''),
+    ...(input.pin ? {pin: String(input.pin)} : {}), // đoạn anh ghim mở đầu
+    ...(input.vision ? {vision: String(input.vision)} : {}), // bộ nhãn nhận diện bắt buộc (vd 'pc')
+    ...(input.logo?.file ? {logo: {file: input.logo.file, assetId: input.logo.assetId}} : {}),
     requirements: reqs,
   };
   if (!(brief.duration.min > 0 && brief.duration.max >= brief.duration.min)) throw new Error('Khoảng thời lượng sai');

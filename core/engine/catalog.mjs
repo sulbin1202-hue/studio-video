@@ -2,8 +2,9 @@
 // chuyển động, vùng sản phẩm (safe region) theo thời gian. Nhãn Owner (finished/rgbOn) luôn thắng nhãn máy.
 import path from 'node:path';
 import {probe, fingerprint, FrameReader} from './ffmpeg.mjs';
+import {aiRange} from './vision.mjs';
 
-export const ANALYSIS_VERSION = 'subin-footage@1.2.1';
+export const ANALYSIS_VERSION = 'subin-footage@1.3.0';
 const BINS = 24; // hồ sơ trọng số theo hàng/cột để chọn khung cận (interest band)
 const SAMPLE_FPS = 4;
 const LONG = 128; // cạnh dài ảnh phân tích
@@ -81,13 +82,13 @@ export function massBox(weight, w, h, mass = 0.92) {
   return {x: x0, y: y0, w: x1 - x0, h: y1 - y0};
 }
 
-export async function analyzeSource(file, {labels = null, labelSource = null} = {}) {
+export async function analyzeSource(file, {labels = null, labelSource = null, signal} = {}) {
   const info = await probe(file);
   if (!info.video) throw new Error(`Không có hình: ${file}`);
   const {w: W, h: H} = info.video;
   const aw = W >= H ? LONG : Math.max(8, Math.round((LONG * W) / H / 2) * 2);
   const ah = W >= H ? Math.max(8, Math.round((LONG * H) / W / 2) * 2) : LONG;
-  const rd = new FrameReader(['-hide_banner', '-loglevel', 'error', '-i', file, '-vf', `fps=${SAMPLE_FPS},scale=${aw}:${ah}:flags=area`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', 'pipe:1'], aw * ah * 3);
+  const rd = new FrameReader(['-hide_banner', '-loglevel', 'error', '-i', file, '-vf', `fps=${SAMPLE_FPS},scale=${aw}:${ah}:flags=area`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', 'pipe:1'], aw * ah * 3, {signal});
   const samples = [];
   let prev = null;
   for (let buf, k = 0; (buf = await rd.next()); k++) {
@@ -98,13 +99,14 @@ export async function analyzeSource(file, {labels = null, labelSource = null} = 
       motion /= (buf.length / 3) * 255;
     }
     prev = buf;
-    samples.push({t: k / SAMPLE_FPS, luma: a.luma, sat: a.sat, vivid: a.vivid, motion, box: massBox(a.weight, aw, ah), rows: a.rows, cols: a.cols, objects: findObjects(a.weight, aw, ah)});
+    samples.push({t: k / SAMPLE_FPS, luma: a.luma, sat: a.sat, vivid: a.vivid, motion, box: massBox(a.weight, aw, ah), rows: a.rows, cols: a.cols, ...(k % SAMPLE_FPS === 0 ? {sig: signature(buf, aw, ah)} : {}), objects: findObjects(a.weight, aw, ah)});
   }
+  signal?.throwIfAborted();
   if (!samples.length) throw new Error(`Không giải mã được hình: ${file}`);
   const avg = (k) => samples.reduce((s, x) => s + x[k], 0) / samples.length;
   const union = samples.reduce((u, s) => ({x0: Math.min(u.x0, s.box.x), y0: Math.min(u.y0, s.box.y), x1: Math.max(u.x1, s.box.x + s.box.w), y1: Math.max(u.y1, s.box.y + s.box.h)}), {x0: 1, y0: 1, x1: 0, y1: 0});
   const vivid = avg('vivid');
-  const machine = {rgbOn: vivid > 0.04, rgbScore: Math.round(vivid * 1000) / 1000};
+  const machine = {rgbOn: vivid > RGB_ON, rgbScore: Math.round(vivid * 1000) / 1000};
   const final = {
     finished: labels?.finished ?? null, // máy không tự kết luận "đã hoàn thiện": cần Owner xác nhận
     rgbOn: labels?.rgbOn ?? machine.rgbOn,
@@ -126,12 +128,47 @@ export async function analyzeSource(file, {labels = null, labelSource = null} = 
     labels: final,
     labelSource: labels ? labelSource || 'owner' : 'machine',
     safeRegion: {x: round3(union.x0), y: round3(union.y0), w: round3(union.x1 - union.x0), h: round3(union.y1 - union.y0), source: 'machine', confidence: 0.6},
-    track: samples.map((s) => ({t: s.t, luma: round3(s.luma), motion: round3(s.motion), box: Object.fromEntries(Object.entries(s.box).map(([k, v]) => [k, round3(v)])), rows: s.rows, cols: s.cols})),
+    track: samples.map((s) => ({t: s.t, luma: round3(s.luma), vivid: round3(s.vivid), motion: round3(s.motion), ...(s.sig ? {sig: s.sig} : {}), box: Object.fromEntries(Object.entries(s.box).map(([k, v]) => [k, round3(v)])), rows: s.rows, cols: s.cols})),
     sceneCuts: scenes,
     tracks: buildTracks(samples),
     hdr: info.video.transfer !== 'sdr',
   };
 }
+// Chữ ký hình 16×16 xám mỗi giây (từ Renew Codex): so hai shot có giống nhau không để tránh lặp cảm giác hình.
+export function signature(buf, w, h) {
+  const out = Buffer.alloc(256);
+  for (let y = 0; y < 16; y++)
+    for (let x = 0; x < 16; x++) {
+      const x0 = Math.floor((x * w) / 16);
+      const x1 = Math.max(x0 + 1, Math.floor(((x + 1) * w) / 16));
+      const y0 = Math.floor((y * h) / 16);
+      const y1 = Math.max(y0 + 1, Math.floor(((y + 1) * h) / 16));
+      let s = 0;
+      for (let j = y0; j < y1; j++) for (let i = x0; i < x1; i++) s += (buf[(j * w + i) * 3] + 2 * buf[(j * w + i) * 3 + 1] + buf[(j * w + i) * 3 + 2]) / 4;
+      out[y * 16 + x] = s / ((x1 - x0) * (y1 - y0));
+    }
+  return out.toString('base64');
+}
+export function sigAt(asset, t) {
+  const S = (asset.track || []).filter((s) => s.sig);
+  return S.length ? S.reduce((a, b) => (Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a)).sig : null;
+}
+// 0 (giống hệt) … 1 (khác hẳn); null nếu thiếu chữ ký.
+export function sigDiff(a, b) {
+  if (!a || !b) return null;
+  const x = Buffer.from(a, 'base64');
+  const y = Buffer.from(b, 'base64');
+  let d = 0;
+  for (let i = 0; i < 256; i++) d += Math.abs(x[i] - y[i]);
+  return d / 256 / 255;
+}
+// Độ "rực màu" (LED) trung bình của một khúc nguồn: dùng kiểm yêu cầu đèn RGB bật cho TỪNG ĐOẠN, không chỉ cả file.
+export function vividIn(asset, t0, t1) {
+  const S = (asset.track || []).filter((s) => s.t >= t0 - 0.13 && s.t <= t1 + 0.13 && s.vivid != null);
+  return S.length ? S.reduce((a, s) => a + s.vivid, 0) / S.length : asset.stats?.vivid ?? 0;
+}
+export const RGB_ON = 0.04;
+
 const round3 = (x) => Math.round(x * 1000) / 1000;
 
 // Đoạn đủ điều kiện theo brief. Trả {eligible, rejected:[{id, reason}]}.
@@ -139,6 +176,24 @@ export function eligibility(assets, brief) {
   const eligible = [];
   const rejected = [];
   for (const a of assets) {
+    // Nguồn chia đoạn (dự án Bin Studio): xét TỪNG ĐOẠN. Đoạn nào sai chính sách thì bỏ riêng đoạn đó.
+    if (a.ranges) {
+      const ok = [];
+      for (const r of a.ranges) {
+        const why = [];
+        if (brief.sourcePolicy.finished && r.finished !== true) why.push('chưa đánh dấu là kết quả hoàn thiện');
+        const vivid = vividIn(a, r.from, r.to);
+        if (brief.sourcePolicy.rgbOn && r.rgbOn !== true && !(r.rgbOn == null && vivid > RGB_ON)) why.push(`không thấy LED sáng (độ rực ${vivid.toFixed(3)})`);
+        const ai = aiRange(a, r.from, r.to);
+        if (brief.vision && !ai) why.push('chưa nhận diện');
+        else if (brief.vision && ai.product < 0.5) why.push(`nhận diện: không phải sản phẩm (${ai.label})`);
+        if (r.to - r.from < 0.7) why.push('quá ngắn');
+        if (why.length) rejected.push({id: r.seg, name: a.name, reason: why.join(', ')});
+        else ok.push({...r, vivid: round3(vivid), ai});
+      }
+      if (ok.length) eligible.push({...a, ranges: ok});
+      continue;
+    }
     const why = [];
     if (brief.sourcePolicy.finished && a.labels.finished !== true) why.push(a.labels.finished === false ? 'chưa hoàn thiện' : 'chưa xác nhận hoàn thiện');
     if (brief.sourcePolicy.rgbOn && a.labels.rgbOn !== true) why.push('LED không bật');

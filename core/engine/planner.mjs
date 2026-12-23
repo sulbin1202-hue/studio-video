@@ -1,11 +1,12 @@
 // Editorial planner theo LUẬT (rule-based, KHÔNG phải AI): biến brief + Music Map + catalog thành Canonical Timeline.
 // Mỗi quyết định có lý do, mốc neo (beat/downbeat/section) và REQ-ID. Đây là "plan mẫu có nhãn rõ" để kiểm engine
 // (issue #20 R1); planner AI ở R2 sẽ xuất cùng định dạng quyết định và đi qua cùng validator.
-import {compose, fitsSafe, maxCrop, trackFraming} from './composition.mjs';
+import {cellRatio, compose, fitsSafe, isCross, maxCrop, trackFraming} from './composition.mjs';
 import {CT_SCHEMA, srcSpan, srcTimeAt, validate, remapTable} from './timeline.mjs';
-import {eligibility, interestCenter, trackAt, visibleSpan} from './catalog.mjs';
+import {eligibility, interestCenter, sigAt, sigDiff, trackAt, visibleSpan} from './catalog.mjs';
+import {aiRange, LABEL_SETS} from './vision.mjs';
 
-export const PLANNER = 'rule-velocity@1.1.0';
+export const PLANNER = 'rule-velocity@1.2.0';
 
 const reqOf = (brief, kind) => brief.requirements.filter((r) => r.kind === kind).map((r) => r.id);
 
@@ -73,6 +74,45 @@ export function cutGrid(music, win, fps) {
   });
 }
 
+// Đoạn nguồn dùng được: cả file (benchmark) hoặc từng đoạn anh đã chọn trong dự án.
+function poolOf(assets) {
+  return assets.flatMap((a) =>
+    a.ranges
+      ? a.ranges.map((r) => {
+          const from = Math.max(0, r.from);
+          const to = Math.min(a.duration, r.to);
+          return {a, seg: r.seg, from, to, free: Math.max(0.05, from), end: Math.min(a.duration - 0.1, to), src: {finished: r.finished === true, rgbOn: r.rgbOn ?? null, vivid: r.vivid, ...(r.ai ? {label: r.ai.label, product: Math.round(r.ai.product * 100) / 100} : {})}};
+        })
+      : [{a, free: 0.15, end: a.duration - 0.15}],
+  );
+}
+// Track phủ trọn [t0, t1] của nguồn, đủ nổi bật; chọn track nặng nhất.
+const bestTrack = (a, t0, t1) => (a.tracks || []).filter((tr) => tr.t0 <= t0 + 0.13 && tr.t1 >= t1 - 0.13 && tr.mass >= 0.06).sort((x, y) => y.mass - x.mass)[0] || null;
+
+// Bố cục cho một shot dùng MỘT nguồn (dùng chung khi lên kế hoạch và khi anh đổi cảnh của một shot).
+export function frameShot(a, {t0, need, dur, label, isLast = false, timeAt, out, rand = () => 0.5}) {
+  const ro = out.width / out.height;
+  const wide = ro > 1;
+  if (!isCross(a, out) && (a.orientation !== 'square' || fitsSafe(a, ro))) return {comp: compose(a, out, {mode: 'fill'}), reason: `Footage ${wide ? 'ngang' : 'dọc'}: phủ kín khung, giữ vùng sản phẩm`};
+  if (fitsSafe(a, ro)) return {comp: compose(a, out, {mode: 'reframe'}), reason: wide ? 'Dọc nhưng sản phẩm lọt khung ngang: reframe bám vùng sản phẩm' : 'Ngang nhưng sản phẩm lọt khung dọc: reframe bám vùng sản phẩm'};
+  if (isLast) return {comp: compose(a, out, {mode: 'fit-background', cx: 0.5}), reason: 'Kết: thấy trọn sản phẩm trên nền thiết kế (chính clip phóng to, mờ, tối)'};
+  if (label === 'drop' || label === 'build') {
+    // Cận chi tiết từ footage ngược chiều: ưu tiên khung bám vật thể (track); không có track thì đặt vào dải nhiều chi tiết nhất.
+    const tr = bestTrack(a, t0, t0 + need);
+    const fr = tr && trackFraming(a, tr, {dur, timeAt, output: out, trackAt, fill: 0.32, push: 0, drift: 0});
+    if (fr) return {comp: {mode: 'track', layers: [{crop: fr.crop, dest: {x: 0, y: 0, w: 1, h: 1}}], framing: 'detail', info: fr.info, trackId: tr.id}, reason: `Cận chi tiết bám vật thể ${tr.id} (vật thể ~${Math.round(fr.info.objectFill * 100)}% chiều cao khung, tâm khung theo vật thể)`};
+    const S = a.safeRegion;
+    const m = maxCrop(a.video.w, a.video.h, ro);
+    const axis = m.h < 1 ? 'y' : 'x';
+    const ic = interestCenter(a, t0, t0 + need, axis === 'y' ? m.h : m.w, axis);
+    const c = ic ? ic.center : axis === 'y' ? S.y + S.h * (0.2 + 0.6 * rand()) : S.x + S.w * (0.2 + 0.6 * rand());
+    const comp = compose(a, out, {mode: 'reframe', ...(axis === 'y' ? {cy: c} : {cx: c})});
+    comp.framing = 'detail';
+    return {comp, reason: ic ? `Cận chi tiết (footage ${wide ? 'dọc' : 'ngang'}): khung đặt vào dải nhiều chi tiết nhất (${Math.round(ic.share * 100)}% trọng số hình trong khung)` : 'Cận chi tiết: khung đặt trong vùng sản phẩm'};
+  }
+  return {comp: compose(a, out, {mode: 'panscan', from: 0, to: 1, dur, ease: 'inOutCubic'}), reason: 'Quét (pan & scan) để thấy trọn sản phẩm theo thời gian'};
+}
+
 export function planVelocity({brief, assets, music, seed = 7, fromSection = null}) {
   const fps = brief.output.fps;
   const out = {width: brief.output.width, height: brief.output.height, fps};
@@ -91,10 +131,13 @@ export function planVelocity({brief, assets, music, seed = 7, fromSection = null
     src: [...reqOf(brief, 'source-finished'), ...reqOf(brief, 'source-rgb-on')],
     hero: reqOf(brief, 'hero-shots'),
   };
+  if (brief.pin && !assets.some((a) => a.ranges?.some((r) => r.seg === brief.pin))) return {ok: false, code: 'pin', error: 'Đoạn anh ghim mở đầu không còn trong nguồn của dự án.'};
   const {eligible, rejected} = eligibility(assets, brief);
   if (!eligible.length) return {ok: false, error: 'Không có footage đúng chính sách nguồn.', rejected};
   const win = musicWindow(music, brief, fromSection);
   if (win.error) return {ok: false, error: win.error};
+  // Nhịp yếu thì mọi điểm cắt "đúng beat" chỉ là đoán (cổng tin cậy từ Renew Codex): chặn, không bịa lưới nhịp.
+  if (music.warnings?.includes('beat-low-confidence')) return {ok: false, code: 'weak-beat', error: `Bài nhạc không có nhịp đủ rõ để cắt theo beat (độ tin cậy ${music.beatConfidence}). Anh chọn bài khác có trống/bass rõ.`};
   const shots = cutGrid(music, win, fps);
   const N = shots.at(-1).b;
   const rand = rng(seed);
@@ -126,21 +169,31 @@ export function planVelocity({brief, assets, music, seed = 7, fromSection = null
   const trAt = new Map(transitions.map((t) => [t.at, t]));
 
   // ---- nguồn còn trống của từng asset (không lặp, không freeze) ----
-  const pool = eligible.map((a) => ({a, free: 0.15, end: a.duration - 0.15, uses: 0}));
-  const pickAsset = (need, avoid, prefer, ok = () => true) => {
-    const cands = pool.filter((p) => p.end - p.free >= need && !avoid.has(p.a.id) && ok(p.a));
-    if (!cands.length) return null;
-    cands.sort((x, y) => x.uses - y.uses || (prefer ? prefer(y.a) - prefer(x.a) : 0) || y.end - y.free - (x.end - x.free));
-    return cands[0];
+  const pool = poolOf(eligible);
+  const uses = new Map(); // số lần đã dùng của từng FILE (nhiều đoạn chung một file vẫn tính chung)
+  let lastSig = null;
+  let lastSeg = '';
+  const recentLabels = [];
+  const parts = brief.vision ? LABEL_SETS[brief.vision]?.parts || [] : [];
+  // Ưu tiên: file ít dùng → tiêu chí của shot → khác hình shot trước (chữ ký 16×16) → sản phẩm rõ, đổi bộ phận (CLIP) → còn dài.
+  const rank = (p, need, prefer) => {
+    const mid = p.free + need / 2;
+    const ai = brief.vision ? aiRange(p.a, p.free, p.free + need) : null;
+    return -10 * (uses.get(p.a.id) || 0) + (prefer ? 3 * prefer(p.a) : 0) + 4 * (sigDiff(lastSig, sigAt(p.a, mid)) ?? 0) + (ai ? 8 * ai.margin - (recentLabels.includes(ai.label) ? 0.6 : 0) : 0) + 0.01 * Math.min(12, p.end - p.free);
   };
-  // Track phủ trọn [t0, t1] của nguồn, đủ nổi bật; chọn track nặng nhất.
-  const bestTrack = (a, t0, t1) => (a.tracks || []).filter((tr) => tr.t0 <= t0 + 0.13 && tr.t1 >= t1 - 0.13 && tr.mass >= 0.06).sort((x, y) => y.mass - x.mass)[0] || null;
+  const pickAsset = (need, avoid, prefer, ok = () => true, only = null) => {
+    const cands = pool.filter((p) => p.end - p.free >= need && (only ? p.seg === only : !avoid.has(p.a.id)) && ok(p.a)).map((p) => ({p, r: rank(p, need, prefer)}));
+    // Dự án ít file nhiều đoạn: hết file khác thì cho lấy đoạn KHÁC của cùng file (vẫn không lặp khúc đã dùng).
+    if (!cands.length && !only && lastSeg) for (const p of pool) if (p.seg && p.seg !== lastSeg && p.end - p.free >= need && ok(p.a)) cands.push({p, r: rank(p, need, prefer)});
+    cands.sort((x, y) => y.r - x.r);
+    return cands[0]?.p || null;
+  };
   // Shot highlight: tìm (nguồn, track, điểm vào) sao cho track phủ trọn đoạn cần, ưu tiên vật thể nổi bật, đổi vật thể giữa các highlight.
   const usedHero = new Set();
-  const pickHero = (need, avoid) => {
+  const pickHero = (need, avoid, only = null) => {
     let best = null;
     for (const p of pool) {
-      if (avoid.has(p.a.id)) continue;
+      if (only ? p.seg !== only : avoid.has(p.a.id)) continue;
       for (const tr of p.a.tracks || []) {
         const vis = visibleSpan(tr);
         if (!vis) continue;
@@ -150,15 +203,22 @@ export function planVelocity({brief, assets, music, seed = 7, fromSection = null
         const compact = Math.min(1, 1.6 / Math.max(asp, 1 / asp));
         const start = Math.max(p.free + 0.05, vis.t0 + 0.05);
         if (start + need > Math.min(vis.t1 - 0.05, p.end) || tr.mass < 0.08) continue;
-        const score = (tr.mass * compact ** 2 * (usedHero.has(p.a.id) ? 0.3 : 1)) / (1 + p.uses);
-        if (!best || score > best.score) best = {p, track: tr, start, score};
+        // CLIP (nếu có): ưu tiên khúc nhìn rõ MỘT bộ phận, giữ nguyên bộ phận đó suốt shot, và không lặp bộ phận đã khoe
+        const ai = brief.vision ? aiRange(p.a, start, start + need) : null;
+        const part = ai ? (parts.includes(ai.label) && ai.share >= 0.6 ? 1.6 : 1) * (usedHero.has('part:' + ai.label) ? 0.6 : 1) : 1;
+        const score = (tr.mass * compact ** 2 * part * (usedHero.has(p.a.id) ? 0.3 : 1)) / (1 + (uses.get(p.a.id) || 0));
+        if (!best || score > best.score) best = {p, track: tr, start, score, part: ai && parts.includes(ai.label) ? ai.label : ''};
       }
     }
-    if (best) usedHero.add(best.p.a.id);
+    if (best) {
+      usedHero.add(best.p.a.id);
+      if (best.part) usedHero.add('part:' + best.part);
+    }
     return best;
   };
   let heroN = 0;
   const shortage = [];
+  let pinError = '';
   const video = [];
   let lastAsset = null;
   let splitUsed = 0;
@@ -189,13 +249,14 @@ export function planVelocity({brief, assets, music, seed = 7, fromSection = null
     const wantSplit = isDropStart && splitUsed < 3;
     const layers = [];
     let compReason = '';
+    const only = i === 0 && brief.pin ? brief.pin : null; // đoạn anh ghim mở đầu
     const avoid = new Set(lastAsset ? [lastAsset] : []);
-    if (wantSplit) {
+    if (wantSplit && !only) {
       const ps = [];
       for (let c = 0; c < 3; c++) {
         // chỉ nguồn mà ô dọc chứa trọn vùng sản phẩm (lỗi cũ: thiếu nguồn dọc thì lấy nguồn ngang, cắt mất sản phẩm)
-        const cellRatio = (((1 - 0.006 * 2) / 3) * out.width) / out.height;
-        const p = pickAsset(need, new Set([...avoid, ...ps.map((x) => x.a.id)]), (a) => (a.orientation === 'portrait' ? 1 : 0), (a) => fitsSafe(a, cellRatio));
+        const rc = cellRatio(out, 3);
+        const p = pickAsset(need, new Set([...avoid, ...ps.map((x) => x.a.id)]), (a) => (isCross(a, out) ? 1 : 0), (a) => fitsSafe(a, rc));
         if (p) ps.push(p);
       }
       if (ps.length === 3) {
@@ -204,7 +265,7 @@ export function planVelocity({brief, assets, music, seed = 7, fromSection = null
           layers.push({...mkLayer(p, comp.layers[0], time, need), mode: 'split'});
         });
         splitUsed++;
-        compReason = 'Split 3 ô dọc ở nhịp mở drop: giữ trọn sản phẩm footage dọc, đủ khung ngang';
+        compReason = ro > 1 ? 'Split 3 ô dọc ở nhịp mở drop: giữ trọn sản phẩm footage dọc, đủ khung ngang' : 'Split 3 ô chồng ở nhịp mở drop: giữ trọn sản phẩm footage ngang, đủ khung dọc';
       }
     }
     const preHandle = preT ? Math.ceil(preT.dur / 2) : 0;
@@ -215,7 +276,7 @@ export function planVelocity({brief, assets, music, seed = 7, fromSection = null
     const isLastOutro = label === 'outro' && i === shots.length - 1;
     if (s.hero && !layers.length && !isLastOutro) {
       // Shot highlight: 1 vật thể có track phủ trọn đoạn nguồn cần dùng; khung bám vật thể, tỉ lệ ổn định, hành trình thiết kế.
-      const h = pickHero(need, avoid);
+      const h = pickHero(need, avoid, only);
       if (h) {
         h.p.free = h.start - 0.05; // bỏ qua (không dùng) phần nguồn trước vật thể; không lặp nguồn
         const L0 = mkLayer(h.p, {crop: {x: 0, y: 0, w: 1, h: 1}, dest: {x: 0, y: 0, w: 1, h: 1}}, time, need, 'hero');
@@ -226,51 +287,34 @@ export function planVelocity({brief, assets, music, seed = 7, fromSection = null
           L0.framingInfo = fr.info;
           layers.push({...L0, mode: 'track'});
           heroN++;
-          compReason = `Shot highlight ${(dur / fps).toFixed(1)} s: bám 1 vật thể (${h.track.id} của ${h.p.a.name}), vật thể chiếm ~${Math.round(fr.info.objectFill * 100)}% chiều cao khung, đi từ đường 1/3 về giữa`;
+          compReason = `Shot highlight ${(dur / fps).toFixed(1)} s: bám 1 vật thể (${h.part ? 'nhận diện: ' + h.part + ', ' : ''}${h.track.id} của ${h.p.a.name}), vật thể chiếm ~${Math.round(fr.info.objectFill * 100)}% chiều cao khung, đi từ đường 1/3 về giữa`;
         }
       }
     }
     if (!layers.length) {
-      const p = pickAsset(need, avoid, (a) => (label === 'drop' ? a.stats.vivid : 0));
+      const p = pickAsset(need, avoid, (a) => (label === 'drop' ? a.stats.vivid : 0), undefined, only);
+      if (!p && only) {
+        pinError = `Đoạn anh ghim mở đầu không đủ dài cho shot đầu (cần ${need.toFixed(1)} s liên tục) hoặc bị loại theo chính sách nguồn.`;
+        return;
+      }
       if (!p) {
         shortage.push({shot: i, needSec: Math.round(need * 100) / 100, section: label});
         return;
       }
-      const a = p.a;
-      let comp = null;
-      const t0 = p.free + 0.05;
-      if (a.orientation !== 'portrait') {
-        comp = compose(a, out, {mode: 'fill'});
-        compReason = 'Footage ngang: phủ kín khung, giữ vùng sản phẩm';
-      } else if (fitsSafe(a, ro)) {
-        comp = compose(a, out, {mode: 'reframe'});
-        compReason = 'Dọc nhưng sản phẩm lọt khung ngang: reframe bám vùng sản phẩm';
-      } else if (isLastOutro) {
-        comp = compose(a, out, {mode: 'fit-background', cx: 0.5});
-        compReason = 'Kết: thấy trọn sản phẩm trên nền thiết kế (chính clip phóng to, mờ, tối)';
-      } else if (label === 'drop' || label === 'build') {
-        // Cận chi tiết từ footage dọc: ưu tiên khung bám vật thể (track); không có track thì đặt vào dải nhiều chi tiết nhất.
-        const tr = bestTrack(a, t0, t0 + need);
-        const fr = tr && trackFraming(a, tr, {dur, timeAt: timeAtFor(t0), output: out, trackAt, fill: 0.32, push: 0, drift: 0});
-        if (fr) {
-          comp = {mode: 'track', layers: [{crop: fr.crop, dest: {x: 0, y: 0, w: 1, h: 1}}], framing: 'detail', info: fr.info, trackId: tr.id};
-          compReason = `Cận chi tiết bám vật thể ${tr.id} (vật thể ~${Math.round(fr.info.objectFill * 100)}% chiều cao khung, tâm khung theo vật thể)`;
-        } else {
-          const S = a.safeRegion;
-          const span = maxCrop(a.video.w, a.video.h, ro).h;
-          const ic = interestCenter(a, t0, t0 + need, span, 'y');
-          const cy = ic ? ic.center : S.y + S.h * (0.2 + 0.6 * rand());
-          comp = compose(a, out, {mode: 'reframe', cy});
-          comp.framing = 'detail';
-          compReason = ic ? `Cận chi tiết (footage dọc): khung ngang đặt vào dải nhiều chi tiết nhất (${Math.round(ic.share * 100)}% trọng số hình trong khung)` : 'Cận chi tiết (footage dọc): khung ngang đặt trong vùng sản phẩm';
-        }
-      } else {
-        comp = compose(a, out, {mode: 'panscan', from: 0, to: 1, dur, ease: 'inOutCubic'});
-        compReason = 'Quét dọc (pan & scan) để thấy trọn sản phẩm theo thời gian';
-      }
+      const {comp, reason} = frameShot(p.a, {t0: p.free + 0.05, need, dur, label, isLast: isLastOutro, timeAt: timeAtFor(p.free + 0.05), out, rand});
+      compReason = reason;
       for (const L of comp.layers) layers.push({...mkLayer(p, L, time, need, comp.framing), mode: comp.mode, ...(comp.trackId ? {trackId: comp.trackId, framingInfo: comp.info} : {})});
     }
-    lastAsset = layers.find((L) => !L.background)?.assetId;
+    const lead = layers.find((L) => !L.background);
+    lastAsset = lead?.assetId;
+    lastSeg = lead?.seg || '';
+    if (lead) {
+      const a = eligible.find((x) => x.id === lead.assetId);
+      lastSig = sigAt(a, lead.in + span / 2);
+      const ai = brief.vision ? aiRange(a, lead.in, lead.in + span) : null;
+      if (ai) recentLabels.push(ai.label);
+      if (recentLabels.length > 2) recentLabels.shift();
+    }
 
     // ---- chuyển động + hiệu ứng ----
     const effects = [];
@@ -315,6 +359,7 @@ export function planVelocity({brief, assets, music, seed = 7, fromSection = null
     video.push(clip);
     decisions.push({clip: clip.id, frames: [s.a, s.b], section: label, reason: clip.reason, reqIds: clip.reqIds});
   });
+  if (pinError) return {ok: false, code: 'pin', error: pinError, rejected};
   if (shortage.length)
     return {ok: false, error: `Thiếu footage đúng brief: ${shortage.length} shot không có nguồn chưa dùng (cần thêm khoảng ${Math.ceil(shortage.reduce((a, s) => a + s.needSec, 0))} s). Không lặp/freeze để lấp — đề xuất quay thêm cảnh PC đã hoàn thiện, LED bật.`, shortage, rejected};
 
@@ -336,16 +381,19 @@ export function planVelocity({brief, assets, music, seed = 7, fromSection = null
     },
     video,
     transitions,
-    audio: {music: {file: music.file, start: win.start, fadeOutFrames: Math.round((60 / music.tempo.bpm) * 4 * fps), gainDb: 0, reqIds: reqOf(brief, 'music')}, sfx},
+    ...(brief.logo ? {overlays: [{op: 'overlay.logo', file: brief.logo.file, assetId: brief.logo.assetId, start: 0, dur: N, w: 0.115, opacity: 0.9}]} : {}),
+    audio: {music: {file: music.file, hash: music.fileHash, start: win.start, fadeOutFrames: Math.round((60 / music.tempo.bpm) * 4 * fps), gainDb: 0, reqIds: reqOf(brief, 'music')}, sfx},
     grade: {look: {contrast: 1.12, saturation: 1.12, gamma: 1.0, lift: [0.0, 0.012, 0.03], gain: [1.02, 0.99, 1.03]}, vignette: 0.32, reqIds: R.color, reason: 'Look tối tương phản, đổ bóng xanh, giữ màu RGB rực'},
-    provenance: {planner: PLANNER, kind: 'rule-based (không phải AI)', brief: brief.hash, music: {file: music.file, analyzer: music.analyzer, bpm: music.tempo.bpm}, window: win, seed},
+    provenance: {planner: PLANNER, kind: 'rule-based (không phải AI)', brief: brief.hash, music: {file: music.file, analyzer: music.analyzer, bpm: music.tempo.bpm, confidence: music.beatConfidence}, window: win, seed},
   };
   const v = validate(fixHandles(ct));
   return {ok: v.ok, error: v.ok ? '' : v.errors.slice(0, 8).join('; '), ct, decisions, rejected, eligible: eligible.map((a) => a.id)};
 
   function mkLayer(p, L, time, need, framing) {
     const a = p.a;
+    uses.set(a.id, (uses.get(a.id) || 0) + (L.background ? 0 : 1));
     const layer = {
+      ...(p.seg ? {seg: p.seg, range: [p.from, p.to], src: p.src} : {}),
       assetId: a.id,
       file: a.file,
       video: {w: a.video.w, h: a.video.h, transfer: a.video.transfer},
@@ -364,7 +412,6 @@ export function planVelocity({brief, assets, music, seed = 7, fromSection = null
       // tiêu thụ nguồn liên tục (không chồng, không lặp); handle đầu chuyển cảnh được cộng ở fixHandles()
       layer.in = Math.round((p.free + 0.05) * 1000) / 1000;
       p.free += need;
-      p.uses++;
     } else {
       // nền dùng chính khúc của lớp chính (cùng asset) → đặt sau khi lớp chính đã nhận điểm vào
       layer.in = Math.round((p.free + 0.05) * 1000) / 1000;

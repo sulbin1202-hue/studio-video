@@ -12,7 +12,9 @@ export class SourceStream {
   // region: vùng nguồn chuẩn hóa {x,y,w,h} (hợp mọi crop của layer); work: kích thước bộ đệm làm việc
   constructor({file, video, region, workW, workH, start, fps, blur = 0}) {
     this.fps = fps;
-    this.start = Math.max(0, start);
+    // Điểm mở nguồn bám LƯỚI KHUNG NGUỒN: cùng một khung nguồn được chọn dù clip được mở ở khung ra nào
+    // (render theo đoạn, dùng lại đoạn cũ và preview phải ra đúng cùng một hình).
+    this.start = Math.max(0, Math.floor(start * fps + 1e-6) / fps);
     this.w = workW;
     this.h = workH;
     this.region = region;
@@ -26,7 +28,7 @@ export class SourceStream {
     const cy = Math.min(video.h - ch, px(region.y, video.h));
     const tone = video.transfer && video.transfer !== 'sdr' ? 'zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p,' : '';
     const vf = `${tone}fps=${fps},crop=${cw}:${ch}:${cx}:${cy},scale=${workW}:${workH}:flags=bicubic,format=rgb24`;
-    this.reader = new FrameReader(['-hide_banner', '-loglevel', 'error', '-ss', this.start.toFixed(4), '-i', file, '-an', '-vf', vf, '-f', 'rawvideo', 'pipe:1'], workW * workH * 3);
+    this.reader = new FrameReader(['-hide_banner', '-loglevel', 'error', '-ss', Math.max(0, this.start - 0.002).toFixed(6), '-i', file, '-an', '-vf', vf, '-f', 'rawvideo', 'pipe:1'], workW * workH * 3);
   }
   async frameAt(i) {
     i = Math.max(0, i);
@@ -394,4 +396,23 @@ export async function renderFrame(desc, W, H, streams, fps) {
   }
   grade(out, W, H, desc.grade);
   return out;
+}
+
+// Logo kênh: vẽ sau cùng (sau look màu) để màu logo giữ nguyên. logo: {w, h, rgba, x, y, opacity} đã thu đúng cỡ khung ra.
+export function drawLogo(buf, W, H, {w, h, rgba, x, y, opacity = 0.9}) {
+  for (let j = 0; j < h; j++) {
+    const Y = y + j;
+    if (Y < 0 || Y >= H) continue;
+    for (let i = 0; i < w; i++) {
+      const X = x + i;
+      if (X < 0 || X >= W) continue;
+      const s = (j * w + i) * 4;
+      const a = (rgba[s + 3] / 255) * opacity;
+      if (!a) continue;
+      const o = (Y * W + X) * 3;
+      buf[o] += (rgba[s] - buf[o]) * a;
+      buf[o + 1] += (rgba[s + 1] - buf[o + 1]) * a;
+      buf[o + 2] += (rgba[s + 2] - buf[o + 2]) * a;
+    }
+  }
 }

@@ -63,7 +63,7 @@ export function ensureSfx(dir) {
 }
 
 // Dựng file âm thanh cuối: nhạc (đoạn [music.start, +dur], fade theo CT) + SFX theo CT → chuẩn loudness → WAV.
-export async function mixAudio(ct, {sfxDir, out, loudness = -14}) {
+export async function mixAudio(ct, {sfxDir, out, loudness = -14, signal}) {
   const fps = ct.output.fps;
   const dur = ct.durationFrames / fps;
   const files = ensureSfx(sfxDir);
@@ -84,16 +84,16 @@ export async function mixAudio(ct, {sfxDir, out, loudness = -14}) {
   });
   f.push(`${labels.join('')}amix=inputs=${labels.length}:normalize=0:duration=first,atrim=0:${dur.toFixed(4)}[mix]`);
   const pre = out.replace(/\.wav$/, '.pre.wav');
-  await runOk([...args, '-filter_complex', f.join(';'), '-map', '[mix]', '-c:a', 'pcm_s24le', pre]);
+  await runOk([...args, '-filter_complex', f.join(';'), '-map', '[mix]', '-c:a', 'pcm_s24le', pre], {signal});
   // Chặn đỉnh trước (alimiter, oversampling bằng aresample 4x) để loudnorm chạy được chế độ linear,
   // rồi loudnorm 2 lượt với TP −2 dBTP: chừa ~0,5 dB cho đỉnh liên mẫu sinh ra khi mã hoá AAC.
   const lim = out.replace(/\.wav$/, '.lim.wav');
-  await runOk(['-hide_banner', '-loglevel', 'error', '-y', '-i', pre, '-af', 'aresample=192000,alimiter=limit=0.5:level=false:attack=1:release=60,aresample=48000', '-c:a', 'pcm_s24le', lim]);
+  await runOk(['-hide_banner', '-loglevel', 'error', '-y', '-i', pre, '-af', 'aresample=192000,alimiter=limit=0.5:level=false:attack=1:release=60,aresample=48000', '-c:a', 'pcm_s24le', lim], {signal});
   fs.rmSync(pre, {force: true});
   fs.renameSync(lim, pre.replace(/\.wav$/, '.wav'));
   const meas = await run(['-hide_banner', '-i', pre, '-af', `loudnorm=I=${loudness}:TP=-2:LRA=11:print_format=json`, '-f', 'null', '-']).done;
   const js = JSON.parse(meas.stderr.slice(meas.stderr.lastIndexOf('{'), meas.stderr.lastIndexOf('}') + 1));
-  await runOk(['-hide_banner', '-loglevel', 'error', '-y', '-i', pre, '-af', `loudnorm=I=${loudness}:TP=-2:LRA=11:measured_I=${js.input_i}:measured_TP=${js.input_tp}:measured_LRA=${js.input_lra}:measured_thresh=${js.input_thresh}:offset=${js.target_offset}:linear=true,aresample=48000`, '-c:a', 'pcm_s16le', out]);
+  await runOk(['-hide_banner', '-loglevel', 'error', '-y', '-i', pre, '-af', `loudnorm=I=${loudness}:TP=-2:LRA=11:measured_I=${js.input_i}:measured_TP=${js.input_tp}:measured_LRA=${js.input_lra}:measured_thresh=${js.input_thresh}:offset=${js.target_offset}:linear=true,aresample=48000`, '-c:a', 'pcm_s16le', out], {signal});
   fs.rmSync(pre, {force: true});
   return {file: out, measuredInput: {I: Number(js.input_i), TP: Number(js.input_tp)}};
 }

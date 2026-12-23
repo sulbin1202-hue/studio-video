@@ -5,14 +5,15 @@ import {probe, run, runOk, FrameReader} from './ffmpeg.mjs';
 import {measureLoudness} from './audio.mjs';
 import {containsRect} from './composition.mjs';
 import {cutFrames, sample, evaluate, srcTimeAt} from './timeline.mjs';
-import {analyzeFrame, findObjects, trackAt} from './catalog.mjs';
+import {analyzeFrame, findObjects, trackAt, RGB_ON} from './catalog.mjs';
 
-const TW = 160;
-const TH = 90;
+// Cỡ khung đo: 160×90 cho khung ngang, 90×160 cho khung dọc.
+const sizeOf = (tall) => (tall ? [90, 160] : [160, 90]);
 
 // Đọc mọi khung ở 160×90: độ sáng trung bình + chênh lệch với khung trước + tỉ lệ cột đen ở hai mép.
-export async function measureFrames(file) {
-  const rd = new FrameReader(['-hide_banner', '-loglevel', 'error', '-i', file, '-vf', `scale=${TW}:${TH}:flags=area`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', 'pipe:1'], TW * TH * 3);
+export async function measureFrames(file, {tall = false, signal} = {}) {
+  const [TW, TH] = sizeOf(tall);
+  const rd = new FrameReader(['-hide_banner', '-loglevel', 'error', '-i', file, '-vf', `scale=${TW}:${TH}:flags=area`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', 'pipe:1'], TW * TH * 3, {signal});
   const luma = [];
   const diff = [];
   const edgeBlack = [];
@@ -45,6 +46,7 @@ export async function measureFrames(file) {
     thumbs.push(b);
     prev = b;
   }
+  signal?.throwIfAborted();
   return {luma, diff, edgeBlack, thumbs};
 }
 
@@ -62,7 +64,9 @@ export function detectCuts(diff) {
 const nearest = (xs, v) => xs.reduce((best, x) => (Math.abs(x - v) < Math.abs(best - v) ? x : best), Infinity);
 const pct = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : 0);
 
-export async function runQa({ct, brief, assets, finalFile, previewFile, outDir}) {
+export async function runQa({ct, brief, assets, finalFile, previewFile, signal}) {
+  const tall = ct.output.height > ct.output.width;
+  const [TW, TH] = sizeOf(tall);
   const fps = ct.output.fps;
   const N = ct.durationFrames;
   const results = [];
@@ -70,8 +74,8 @@ export async function runQa({ct, brief, assets, finalFile, previewFile, outDir})
     for (const r of brief.requirements.filter((x) => x.kind === kind)) results.push({id: r.id, kind, level: r.level, text: r.text, status, evidence, ...extra});
   };
   const info = await probe(finalFile);
-  const dec = await run(['-v', 'error', '-xerror', '-i', finalFile, '-f', 'null', '-']).done;
-  const M = await measureFrames(finalFile);
+  const dec = await run(['-v', 'error', '-xerror', '-i', finalFile, '-f', 'null', '-'], {signal}).done;
+  const M = await measureFrames(finalFile, {tall, signal});
   const tech = {
     duration: info.duration,
     expected: N / fps,
@@ -94,10 +98,18 @@ export async function runQa({ct, brief, assets, finalFile, previewFile, outDir})
   // ---- nguồn ----
   const byId = new Map(assets.map((a) => [a.id, a]));
   const used = [...new Set(ct.video.flatMap((c) => c.layers.map((L) => L.assetId)))].map((id) => byId.get(id));
-  const notFinished = used.filter((a) => a?.labels.finished !== true);
-  const notRgb = used.filter((a) => a?.labels.rgbOn !== true);
-  add('source-finished', notFinished.length ? 'FAIL' : 'PASS', `${used.length} nguồn dùng, ${notFinished.length} chưa xác nhận hoàn thiện (nhãn: ${[...new Set(used.map((a) => a.labelSource))].join(', ')})`);
-  add('source-rgb-on', notRgb.length ? 'FAIL' : 'PASS', `${notRgb.length} nguồn không bật LED; điểm RGB máy đo thấp nhất ${Math.min(...used.map((a) => a.machine.rgbScore)).toFixed(3)}`);
+  // Nguồn chia đoạn: nhãn lấy theo ĐÚNG ĐOẠN đã dùng (layer.src), không theo cả file.
+  const cuts = ct.video.flatMap((c) => c.layers.map((L) => ({name: L.seg || byId.get(L.assetId)?.name, finished: L.src ? L.src.finished : byId.get(L.assetId)?.labels.finished, rgbOn: L.src?.rgbOn ?? (L.src ? L.src.vivid > RGB_ON : byId.get(L.assetId)?.labels.rgbOn), vivid: L.src?.vivid ?? byId.get(L.assetId)?.machine.rgbScore, product: L.src?.product, label: L.src?.label})));
+  const names = (xs) => [...new Set(xs.map((x) => x.name))].slice(0, 5).join(', ');
+  const notFinished = cuts.filter((x) => x.finished !== true);
+  const notRgb = cuts.filter((x) => x.rgbOn !== true);
+  add('source-finished', notFinished.length ? 'FAIL' : 'PASS', `${used.length} nguồn, ${cuts.length} khúc dùng, ${notFinished.length} khúc chưa xác nhận hoàn thiện${notFinished.length ? ': ' + names(notFinished) : ''}. Dựa trên nhãn của anh hoặc bước đọc source, máy không tự kết luận.`);
+  add('source-rgb-on', notRgb.length ? 'FAIL' : 'PASS', `${notRgb.length} khúc không thấy LED sáng; độ rực thấp nhất ${Math.min(...cuts.map((x) => x.vivid ?? 0)).toFixed(3)} (ngưỡng ${RGB_ON})`);
+  const notProduct = cuts.filter((x) => !(x.product >= 0.5));
+  add('source-product', notProduct.length ? 'FAIL' : 'PASS', `Nhận diện CLIP cục bộ: ${cuts.length - notProduct.length}/${cuts.length} khúc có sản phẩm (${[...new Set(cuts.map((x) => x.label).filter(Boolean))].join(', ')}). Đây là ước lượng của máy theo nhóm, không phải nhận đúng tên linh kiện.`, {ownerReview: true});
+  add('opening', brief.pin && ct.video[0].layers.some((L) => L.seg === brief.pin) ? 'PASS' : 'FAIL', `Shot đầu dùng ${ct.video[0].layers.map((L) => L.seg).filter(Boolean).join(', ') || '(không rõ)'}, đoạn anh ghim: ${brief.pin || 'không ghim'}`);
+  const logo = (ct.overlays || []).find((o) => o.op === 'overlay.logo');
+  add('logo', logo && logo.start === 0 && logo.dur === N ? 'PASS' : 'FAIL', logo ? `Logo ${path.basename(logo.file)} đặt góc phải trên ở mọi khung (đối chiếu timeline)` : 'Không có logo trong timeline', {ownerReview: true});
   add('no-voice', 'PASS', 'CT không có track giọng/sub; âm thanh = nhạc + SFX');
 
   // ---- nhịp ----
@@ -124,8 +136,8 @@ export async function runQa({ct, brief, assets, finalFile, previewFile, outDir})
   const unexplained = offBeat.filter((f) => !explainedBy(f));
   const beatPlanOk = plannedOff.filter((d) => d <= 1).length / planned.length;
   const beatMeasOk = measured.length ? measuredOff.filter((d) => d <= 1).length / measured.length : 0;
-  add('beat-sync', beatPlanOk >= 0.95 && matched.length / hard.length >= 0.9 && unexplained.length === 0 ? 'PASS' : 'FAIL', `Kế hoạch: ${pct(plannedOff.filter((d) => d <= 1).length, planned.length)}% trong ${planned.length} điểm cắt lệch beat ≤ 1 khung. Đo trên file xuất: phát hiện ${measured.length} cắt cứng, ${pct(matched.length, hard.length)}% cắt cứng kế hoạch thấy đúng khung (±1), ${pct(measuredOff.filter((d) => d <= 1).length, measured.length)}% gián đoạn đo được nằm ≤ 1 khung so với beat; ${offBeat.length - unexplained.length} gián đoạn lệch beat là đuôi flash/zoom blur/transition đã lên kế hoạch, ${unexplained.length} không giải thích được${unexplained.length ? ' (khung ' + unexplained.slice(0, 10).join(', ') + ')' : ''}. Beat từ Music Map (nhạc fixture biết trước beat; với nhạc thật phải ghi độ tin cậy).`, {metrics: {plannedCuts: planned.length, hardCuts: hard.length, measuredCuts: measured.length, maxPlannedOffset: Math.max(...plannedOff), unexplained}});
-  add('music', ct.audio.music.file ? 'PASS' : 'FAIL', `Nhạc: ${path.basename(ct.audio.music.file)} (fixture tự tổng hợp, CC0 của dự án), đoạn từ ${ct.audio.music.start.toFixed(2)} s, BPM ${ct.provenance.music.bpm}`);
+  add('beat-sync', beatPlanOk >= 0.95 && matched.length >= hard.length * 0.9 && unexplained.length === 0 ? 'PASS' : 'FAIL', `Kế hoạch: ${pct(plannedOff.filter((d) => d <= 1).length, planned.length)}% trong ${planned.length} điểm cắt lệch beat ≤ 1 khung. Đo trên file xuất: phát hiện ${measured.length} cắt cứng, ${pct(matched.length, hard.length)}% cắt cứng kế hoạch thấy đúng khung (±1), ${pct(measuredOff.filter((d) => d <= 1).length, measured.length)}% gián đoạn đo được nằm ≤ 1 khung so với beat; ${offBeat.length - unexplained.length} gián đoạn lệch beat là đuôi flash/zoom blur/transition đã lên kế hoạch, ${unexplained.length} không giải thích được${unexplained.length ? ' (khung ' + unexplained.slice(0, 10).join(', ') + ')' : ''}. Beat do máy đo từ bài nhạc (độ tin cậy ${ct.provenance.music.confidence ?? 'chưa ghi'}).`, {metrics: {plannedCuts: planned.length, hardCuts: hard.length, measuredCuts: measured.length, maxPlannedOffset: Math.max(...plannedOff), unexplained}});
+  add('music', ct.audio.music.file ? 'PASS' : 'FAIL', `Nhạc: ${path.basename(ct.audio.music.file)}, đoạn từ ${ct.audio.music.start.toFixed(2)} s, BPM ${ct.provenance.music.bpm}. Quyền dùng bài nhạc do anh xác nhận, máy không kiểm được.`);
 
   // ---- hiệu ứng (đếm trong CT + đo trên file) ----
   const ramps = ct.video.filter((c) => c.layers.some((L) => L.time.mode === 'curve'));
@@ -249,7 +261,7 @@ export async function runQa({ct, brief, assets, finalFile, previewFile, outDir})
   }
   // ---- preview = render ----
   if (previewFile) {
-    const P = await measureFrames(previewFile);
+    const P = await measureFrames(previewFile, {tall, signal});
     const sampleF = Array.from({length: 40}, (_, k) => Math.floor(((k + 0.5) * N) / 40));
     let worst = 0;
     let sum = 0;
@@ -265,7 +277,7 @@ export async function runQa({ct, brief, assets, finalFile, previewFile, outDir})
     const pc = detectCuts(P.diff);
     const sameCuts = measured.filter((f) => pc.some((g) => Math.abs(g - f) <= 1)).length;
     const ok = P.luma.length === N && worst < 6 && sameCuts / Math.max(1, measured.length) >= 0.95;
-    add('preview-parity', ok ? 'PASS' : 'FAIL', `Preview ${P.luma.length}/${N} khung; sai khác trung bình ${(sum / sampleF.length).toFixed(2)}/255, lớn nhất ${worst.toFixed(2)}/255 trên 40 khung mẫu (so ở 160×90); ${sameCuts}/${measured.length} điểm cắt trùng khung. Cùng Canonical Timeline + cùng compositor, chỉ khác độ phân giải.`);
+    add('preview-parity', ok ? 'PASS' : 'FAIL', `Preview ${P.luma.length}/${N} khung; sai khác trung bình ${(sum / sampleF.length).toFixed(2)}/255, lớn nhất ${worst.toFixed(2)}/255 trên 40 khung mẫu (so ở khung thu nhỏ); ${sameCuts}/${measured.length} điểm cắt trùng khung. Cùng Canonical Timeline + cùng compositor, chỉ khác độ phân giải.`);
   }
   const must = results.filter((r) => r.level === 'MUST');
   return {
@@ -273,7 +285,7 @@ export async function runQa({ct, brief, assets, finalFile, previewFile, outDir})
     tech,
     loudness: loud,
     results,
-    summary: {pass: results.filter((r) => r.status === 'PASS').length, fail: results.filter((r) => r.status === 'FAIL').length, mustFail: must.filter((r) => r.status !== 'PASS').map((r) => r.id)},
+    summary: {total: results.length, pass: results.filter((r) => r.status === 'PASS').length, fail: results.filter((r) => r.status === 'FAIL').length, mustFail: must.filter((r) => r.status !== 'PASS').map((r) => r.id)},
     measured: {cuts: measured, flashes: flashSeen},
   };
 }
