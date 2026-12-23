@@ -57,6 +57,7 @@ contextBridge.exposeInMainWorld('bs', {
   reviewApprove: (channelId, id, exceptions = {}) => ipcRenderer.invoke('review:approve', {channelId, id, exceptions}),
   gapAccept: (channelId, id, reason) => ipcRenderer.invoke('gap:accept', {channelId, id, reason}),
   renderRun: (channelId, id, confirmed) => ipcRenderer.invoke('render:run', {channelId, id, confirmed}),
+  filmRender: (channelId, id, confirmed) => ipcRenderer.invoke('film:render', {channelId, id, confirmed}),
   renderCancel: (channelId, id) => ipcRenderer.invoke('render:cancel', {channelId, id}),
   renderOpen: (channelId, id) => ipcRenderer.invoke('render:open', {channelId, id}),
   nguonConfirm: (channelId, id) => ipcRenderer.invoke('nguon:confirm', {channelId, id}),

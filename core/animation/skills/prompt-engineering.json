@@ -1,0 +1,71 @@
+{
+ "schema": "bin-skill/1",
+ "version": "1.0.0",
+ "date": "2026-12-23",
+ "id": "prompt-engineering",
+ "title": "Prompt Engineering",
+ "vi": "Viết đề bài cho AI",
+ "roles": [
+  1,
+  3,
+  4
+ ],
+ "goal": "Đề bài đủ để người dựng sửa đúng nguyên nhân ở mọi chỗ, không chắp vá từng chỗ.",
+ "process": [
+  "Mỗi góp ý đổi thành phiếu lỗi: giây, thấy gì, muốn gì, bộ phận nào.",
+  "Tìm cùng bộ phận đó ở TẤT CẢ các cảnh trước khi sửa.",
+  "Sửa ở cấu trúc dùng chung, rồi liệt kê cảnh bị ảnh hưởng để kiểm lại.",
+  "Đính kèm ảnh mẫu và bản hiện tại ở cùng tư thế.",
+  "Nền và nhân vật viết đề bài riêng. Ghi rõ: không chữ, không nhân vật trong ảnh nền."
+ ],
+ "acceptance": [
+  "Đề bài nêu nguyên nhân cần sửa, không chỉ nêu triệu chứng.",
+  "Có danh sách cảnh cần kiểm lại sau khi sửa.",
+  "Không yêu cầu nào thiếu cách kiểm tra."
+ ],
+ "lessons": [
+  {
+   "id": "PE-01",
+   "status": "verified",
+   "versions": "V11 đến V17",
+   "error": "Làm việc chắp vá, chỉ đâu sửa đó.",
+   "cause": "Mỗi vòng chỉ sửa chỗ anh khoanh. V16 thêm tay áo riêng cho cảnh ôm nên sinh lỗi hai kiểu tay.",
+   "causeBasis": "Đọc mã V16 và chuỗi góp ý",
+   "fix": "Tìm nguyên nhân chung rồi áp dụng một cấu trúc cho mọi cảnh, kiểm lại cả các cảnh trước.",
+   "bad": "V16: hold16 chỉ dùng cho cảnh ôm",
+   "good": "V17: sleeve17 dùng cho mọi cảnh có hamster chính",
+   "evidence": [
+    "Góp ý của anh 22/12 09:50 trên bản V16",
+    "build17.py"
+   ]
+  },
+  {
+   "id": "PE-02",
+   "status": "verified",
+   "versions": "V9 trở đi",
+   "error": "Mô tả \"gần giống mẫu\" không giúp tìm ra chỗ khác.",
+   "cause": "Không so cùng tư thế.",
+   "causeBasis": "So quy trình các vòng",
+   "fix": "Ghép mẫu, bản cũ, bản mới ở cùng pha chuyển động, kèm đoạn chậm 0,5×.",
+   "bad": "Các vòng trước V6",
+   "good": "compare9.jpg, Stride-V13.jpg",
+   "evidence": [
+    "compare12.ps1 đến compare18.ps1"
+   ]
+  },
+  {
+   "id": "PE-03",
+   "status": "verified",
+   "versions": "V5",
+   "error": "Ảnh nền có sẵn nhân vật hoặc xe thì không điều khiển được chuyển động.",
+   "cause": "Vật thể nằm chết trong ảnh.",
+   "causeBasis": "Cách dựng V5",
+   "fix": "Tạo riêng con phố trống, xe và nhân vật dựng 3D.",
+   "bad": "Dùng cảnh quay mẫu ở V4",
+   "good": "street.png + xe buýt 3D ở V5",
+   "evidence": [
+    "Nhật ký dựng V5 13:48 20/12"
+   ]
+  }
+ ]
+}

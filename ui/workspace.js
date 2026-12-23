@@ -5,7 +5,7 @@
  const field=(key,label,value='',type='text')=>`<label>${label}<input id="ws-${key}" type="${type}" value="${esc(value)}"></label>`;
  const select=(key,items,value)=>`<select id="ws-${key}">${items.map(([id,name])=>`<option value="${esc(id)}" ${id===value?'selected':''}>${esc(name)}</option>`).join('')}</select>`;
  const check=(id,label,on)=>`<label><input type="checkbox" id="ws-${id}" ${on?'checked':''}> ${label}</label>`;
- const pages=['Văn phòng','Brief & nguồn','Bàn dựng','Phòng chiếu','Academy','Publishing Hub','Lịch sử'];
+ const pages=['Văn phòng','Brief & nguồn','Bàn dựng','Phòng chiếu','Academy','Publishing Hub','Lịch sử','Hoạt hình'];
  window.BSWorkspace=async(v,P)=>{
  let p=v.project,scene,receiving=false;
  const c=p.channelId,id=p.id,names=window.BSCrew.names;
@@ -74,7 +74,7 @@
  }
  const dlg=document.createElement('dialog');dlg.className='bs2';document.body.append(dlg);
  const el=k=>dlg.querySelector('#ws-'+k),val=k=>el(k)?.value||'',on=k=>!!el(k)?.checked;
- let role=1,tab=0,view3=true,info,exam,interval,locked=false;
+ let role=1,tab=0,view3=true,info,exam,film,interval,locked=false;
  dlg.onclose=()=>{scene?.stop();clearInterval(interval);dlg.remove();if(P.isOpen(c,id))P.reload()};
  dlg.showModal();
  const call=async(op,args={})=>{
@@ -162,9 +162,10 @@
    dlg.innerHTML=`<header><b>Văn phòng 3D · Xem trước</b>${b('close','Đóng')}</header><article>${room()}<h3>Tạo bản sao 2.0 để giao việc</h3>Đọc thử · ${x.sources} nguồn, ${x.heads} cảnh. Tệp thiếu · ${esc(x.missing.join(', ')||'không có')}. Bản sao mới dùng chung đường dẫn nguồn và giọng, giữ bản gốc. Cần duyệt lại và render mới. ${x.missing.length?'Cần nối lại nguồn trước.':b('clone','Tạo bản sao 2.0')}</article>`;mount();return;
  }
  if(tab===4)exam=await call('exam',{role});
+ if(tab===7)film=await call('film');
  dlg.innerHTML=`<header><b>BIN STUDIO / 02</b><small>${esc(p.title)}</small>${b('close','Trở về dự án')}</header>
  <nav>${pages.map((x,i)=>`<button data-op="tab" data-id="${i}" class="${i===tab?'chosen':''}">${x}</button>`).join('')}</nav>
- <main>${[office,brief,mix,screen,academy,publishing,history][tab]()}</main>`;
+ <main>${[office,brief,mix,screen,academy,publishing,history,()=>window.BSFilm.view(film,{esc,b,field,select,date,roles:info.roles,p})][tab]()}</main>`;
  mount();
  }
  dlg.onchange=e=>{if(e.target.id==='ws-role'){role=+e.target.value;if(tab===4)draw().catch(error=>alert(error.message))}};
@@ -188,6 +189,12 @@
   drafts.set(role,[drafts.get(role),note].filter(Boolean).join(' '));
  }
  else if(op==='tab')tab=+key;
+ else if(op.startsWith('film-')){
+  const r=await window.BSFilm.act(op,key,{el,val,call,film,c,id,p,player:el('film-player')});
+  if(r==='stay')return;
+  if(r==='close'){dlg.close();return}
+  if(r?.rev){const next=await window.bs.project(c,id);v=next;p=v.project}
+ }
  else if(op==='toggle')view3=!view3;
  else if(op==='role')role=+key;
  else if(op==='time'){el('second').value=el('player').currentTime.toFixed(2);return}

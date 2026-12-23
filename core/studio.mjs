@@ -1,4 +1,6 @@
-import {contextFor,employeeCall,training} from './academy.mjs';
+import {contextFor,employeeCall,training,skillsOf} from './academy.mjs';
+import {isFilm,loadedFor,buildFilm,effectiveFilm} from './animation/film.mjs';
+import {setFfmpeg} from './engine/ffmpeg.mjs';
 import {randomUUID} from 'node:crypto';
 import {phase,trackCall,stamp,workspace} from './workspace.mjs';
 import {masterHash} from './delivery.mjs';
@@ -146,7 +148,7 @@ export function createStudio(deps) {
     let p = get(channelId, id);
     const ctx = p && ctxFor(channelId, p);
     if (!ctx) return {ok: false, error: 'Không thấy dự án.'};
-    const role=typeof type==='object'?type.role:({refine:2,doc:2,hop:1,'kich-ban':3,sua:3,giong:6,render:5})[type]||2;
+    const role=typeof type==='object'?type.role:({refine:2,doc:2,hop:1,'kich-ban':3,sua:3,giong:6,render:5,phim:5})[type]||2;
     if(p.ownerId&&workspace(ctx.projDir,db=>db.prepare("SELECT 1 FROM attempts WHERE status='UNKNOWN_OUTCOME'").get()) && (typeof type==='object'||type in RUN_LABEL))
       return {ok:false,error:'Có giao dịch chưa rõ kết quả. Đối soát trong Studio trước khi gọi tiếp.'};
     const activeJob=p.ownerId?{id:randomUUID(),type:typeof type==='object'?'employee':type,role}:null;
@@ -383,7 +385,8 @@ export function createStudio(deps) {
   function enrich(c,ctx,p,step){
     if(!p.ownerId||c.credit||step==='employee')return c;
     const role=({refine:2,doc:2,hop:1,'kich-ban':3,sua:3})[step]||1;
-    return {...c,prompt:contextFor(ctx.projDir,p,role)+'\n'+c.prompt};
+    const skills=skillsOf(p,role,ctx.cfg.dataDir);
+    return {...c,...(skills.length?{skills}:{}),prompt:contextFor(ctx.projDir,p,role,ctx.cfg.dataDir)+'\n'+c.prompt};
   }
   function estimateOf(ctx, plan, p) {
     if (plan.credit) {
@@ -436,7 +439,10 @@ export function createStudio(deps) {
               if(training(db,taskRole).week!==task.examWeek)throw Error('Đề đã đổi tuần.');
               training(db,taskRole,response.structured.answer);
             });
-            const result={...response.structured,task:request,job:p.activeJob.id,role:taskRole,at:now()};
+            if(task.filmExam)workspace(ctx.projDir,db=>db.prepare("INSERT OR REPLACE INTO exams VALUES(?,'phim',?,?,?)").run(task.filmExam.task,taskRole,Number(response.structured.answer===task.filmExam.key),now()));
+            const known=new Set(isFilm(p)?loadedFor(p,taskRole,ctx.cfg.dataDir).lessons:[]);
+            const used=response.structured.lessonsUsed;
+            const result={...response.structured,...(task.skills?{skills:task.skills}:{}),...(used?{lessonsUsed:used.filter(x=>known.has(x)),lessonsUnknown:used.filter(x=>!known.has(x))}:{}),task:request,job:p.activeJob.id,role:taskRole,at:now()};
             return {project:{...p,lastEmployee:result,employeeResults:{...p.employeeResults,[request]:result}}};
           }
           const gctx = {...ctx, ai};
@@ -798,6 +804,30 @@ export function createStudio(deps) {
       const bl = [...renderIssues(ctx,p).filter(x=>x.code==='review-approval'), ...reviewIssues(ctx,p)].filter((x) => x.kind === KIND.BLOCKER);
       if (bl.length) return {ok: false, blockers: bl, error: 'Chưa render được: ' + bl.map((b) => `${b.label}${b.detail ? ` (${b.detail})` : ''}`).join('; ')};
       return runStep(channelId, id, 'Máy đang render video...', renderProject,'render');
+    },
+    // Phim hoạt hình: dựng theo cảnh. Mảnh không đổi thì dùng lại, nên sửa một cảnh không dựng lại cả phim.
+    renderFilm: ({channelId, id, confirmed}) => {
+      if (confirmed !== true) return {ok: false, needConfirm: true};
+      const p = get(channelId, id);
+      const ctx = p && ctxFor(channelId, p);
+      if (!ctx || !isFilm(p)) return {ok: false, error: 'Dự án chưa gắn phim hoạt hình.'};
+      try {
+        effectiveFilm(p);
+      } catch (e) {
+        return {ok: false, error: e.message};
+      }
+      const stop = new AbortController();
+      const item = {owner: keyOf(channelId, id), cancel: () => stop.abort()};
+      const r = runStep(channelId, id, 'Máy đang dựng phim theo cảnh...', async (c, q) => {
+        setFfmpeg(deps.ffmpeg(c.engineDir));
+        const film = deps.film?.() || {};
+        return buildFilm(q, {projDir: c.projDir, dataDir: c.cfg.dataDir, python: film.python || process.env.BIN_STUDIO_PYTHON || (process.platform === 'win32' ? 'python' : 'python3'), launcher: film.launcher, parallel: film.parallel || 1, signal: stop.signal, onProgress: ({ready, total, id: part, reused}) => setProgress(q, `${reused ? 'Dùng lại' : 'Đã dựng'} ${part} · ${ready}/${total} khung`, Math.round((ready / total) * 95))});
+      }, 'phim');
+      if (r.ok) {
+        renders.add(item);
+        r.done.finally(() => renders.delete(item));
+      }
+      return r;
     },
     // Dừng render của đúng một dự án. Không truyền dự án (UI cũ) thì không hủy gì, tránh dừng nhầm dự án khác.
     renderCancel: ({channelId, id} = {}) => {

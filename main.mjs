@@ -255,6 +255,11 @@ on('studio:operate', async a=>{
     if(r.canceled)return {cancelled:true};
     input.chosen=r.filePaths[0];
   }
+  if(a.op==='film-attach'){
+    const r=await dialog.showOpenDialog(win,{title:'Chọn thư mục phim có tệp phim.json',properties:['openDirectory']});
+    if(r.canceled)return {cancelled:true};
+    input.chosen=r.filePaths[0];
+  }
   if(a.op==='cue'){
    const result=await dialog.showOpenDialog(win,{properties:['openFile'],filters:[{name:'Âm thanh',extensions:['mp3','wav','m4a','aac']}]});
    if(result.canceled)return {cancelled:true};
@@ -301,6 +306,7 @@ on('voice:estimate', (a) => estimateStep(a, 'giong'));
 on('voice:run', (a) => runStepTicket(a, 'giong'));
 on('review:approve', (a) => studio.reviewApprove(a));
 on('render:run', (a) => studio.render(a));
+on('film:render', (a) => studio.renderFilm(a));
 on('render:cancel', (a) => studio.renderCancel(a));
 on('render:open', (a) => {
   const f = studio.renderFile(a);

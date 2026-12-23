@@ -92,7 +92,7 @@ export async function trackCall(dir,p,c,call){
  const id=uid();
  workspace(dir,db=>{
    if(readHead(db).rev!==p.rev)throw Error('STALE');
-   db.prepare('INSERT INTO attempts VALUES(?,?,?,?,?,?,NULL)').run(id,p.activeJob.id,Date.now(),c.kind||'voice',JSON.stringify({model:c.model,chars:(c.text||c.prompt||'').length}),'UNKNOWN_OUTCOME');
+   db.prepare('INSERT INTO attempts VALUES(?,?,?,?,?,?,NULL)').run(id,p.activeJob.id,Date.now(),c.kind||'voice',JSON.stringify({model:c.model,chars:(c.text||c.prompt||'').length,...(c.skills?.length?{skills:c.skills}:{})}),'UNKNOWN_OUTCOME');
  });
  const r=await call();
  workspace(dir,db=>db.prepare('UPDATE attempts SET status=?,usage=? WHERE id=?').run(r?.ok?'RECEIVED':r?.status?'FAILED':'UNKNOWN_OUTCOME',JSON.stringify({status:r?.status,usage:r?.usage??null}),id));

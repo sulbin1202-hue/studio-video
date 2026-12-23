@@ -1,0 +1,71 @@
+{
+ "schema": "bin-skill/1",
+ "version": "1.0.0",
+ "date": "2026-12-23",
+ "id": "creative-qa",
+ "title": "Creative QA",
+ "vi": "Kiểm định sáng tạo",
+ "roles": [
+  7,
+  4
+ ],
+ "goal": "Phát hiện lỗi trước khi đưa anh xem, và không gọi là đạt khi anh chưa duyệt.",
+ "process": [
+  "Chạy danh sách lỗi cũ của mọi skill trên bản mới, từng cảnh.",
+  "Kiểm bằng máy phần đo được, ghi rõ phần phải nhìn bằng mắt.",
+  "Xem đoạn chuyển động ở tốc độ thường và 0,5×, không chỉ ảnh tĩnh.",
+  "Báo cáo điểm còn yếu trước điểm đã làm."
+ ],
+ "acceptance": [
+  "Mọi lỗi cũ có kết quả: hết, còn, hoặc chưa kiểm.",
+  "Không ghi \"đạt\" cho mục chưa kiểm.",
+  "Chỉ anh mới đánh dấu nghiệm thu."
+ ],
+ "lessons": [
+  {
+   "id": "QA-01",
+   "status": "verified",
+   "versions": "V5 đến V17",
+   "error": "Báo \"hoàn thành\" nhưng anh đánh giá chưa đạt nhiều vòng liền.",
+   "cause": "Tiêu chí hoàn thành là xuất được file, không phải chất lượng.",
+   "causeBasis": "Chuỗi góp ý 20 đến 22/12",
+   "fix": "Tách \"đã xuất\" khỏi \"đạt\". Nêu điểm yếu và để anh quyết.",
+   "bad": "Báo cáo V8 đến V13",
+   "good": "Chờ anh nghiệm thu",
+   "evidence": [
+    "Góp ý của anh 20/12 15:12 đến 22/12 12:11 trên bản V6 đến V17"
+   ]
+  },
+  {
+   "id": "QA-02",
+   "status": "verified",
+   "versions": "V14 đến V17",
+   "error": "Phép đo báo đạt nhưng nhìn vẫn cứng.",
+   "cause": "Máy đo khoảng cách và chiều dài, không đo được vẻ tự nhiên.",
+   "causeBasis": "So kết quả đo với góp ý sau đó",
+   "fix": "Luôn kèm bước xem bằng mắt ở nhiều góc.",
+   "bad": "V16: đo đạt, anh vẫn chỉ ra hai kiểu tay",
+   "good": "Ghi rõ phần máy không đo được",
+   "evidence": [
+    "motion17.py",
+    "Góp ý của anh 22/12 09:50 trên bản V16"
+   ]
+  },
+  {
+   "id": "QA-03",
+   "status": "verified",
+   "versions": "V18",
+   "error": "Khung thử tốt nhưng file dài lỗi.",
+   "cause": "Chỉ kiểm khung thử.",
+   "causeBasis": "Lỗi vỡ hình V18",
+   "fix": "Quét toàn bộ khung file giao.",
+   "bad": "Bản render đầu V18",
+   "good": "Bản giao V18",
+   "evidence": [
+    "check18.py",
+    "glitch18.py"
+   ],
+   "check": "glitch"
+  }
+ ]
+}

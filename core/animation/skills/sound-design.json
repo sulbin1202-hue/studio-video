@@ -1,0 +1,84 @@
+{
+ "schema": "bin-skill/1",
+ "version": "1.0.0",
+ "date": "2026-12-23",
+ "id": "sound-design",
+ "title": "Sound Design",
+ "vi": "Thiết kế âm thanh",
+ "roles": [
+  6,
+  7
+ ],
+ "goal": "Tiếng động rơi đúng khoảnh khắc va chạm, nhạc dẫn cảm xúc, không tiếng nào lấn tiếng cần nghe.",
+ "process": [
+  "Xuất danh sách thời điểm chạm (chân, phím, tay lên áo) từ chuyển động rồi mới đặt tiếng.",
+  "Đặt lại tiếng mỗi khi chuyển động đổi.",
+  "Hạ tiếng xe và nền dưới bước chân.",
+  "Nghe lại toàn phim trên file xuất."
+ ],
+ "acceptance": [
+  "Tiếng bước chân, gõ phím lệch không quá 1 khung so với lúc chạm.",
+  "Không méo tiếng, cuối phim nhỏ dần.",
+  "Âm lượng cả phim đều."
+ ],
+ "lessons": [
+  {
+   "id": "SD-01",
+   "status": "verified",
+   "versions": "V8 đến V18",
+   "error": "Chạy không có sức nặng vì thiếu tiếng chân đúng nhịp.",
+   "cause": "Tiếng nền chung không gắn với bước chân.",
+   "causeBasis": "Cách dựng V8, V9, V11",
+   "fix": "Lấy thời điểm tiếp đất từ mô hình, đặt 11 tiếng chân.",
+   "bad": "V7",
+   "good": "V11, sound18.py",
+   "evidence": [
+    "contacts11.json",
+    "land14.json"
+   ]
+  },
+  {
+   "id": "SD-02",
+   "status": "verified",
+   "versions": "V9 → V10",
+   "error": "Tiếng xe lấn nhịp chân, cuối phim có tiếng rít.",
+   "cause": "Chưa hạ nền theo cảnh.",
+   "causeBasis": "Nghe lại khi dựng V10",
+   "fix": "Hạ tiếng xe ở cảnh chạy, giảm dần cuối phim.",
+   "bad": "V9",
+   "good": "V10",
+   "evidence": [
+    "Nhật ký dựng V10 16:04 20/12",
+    "sound18.py: gain"
+   ]
+  },
+  {
+   "id": "SD-03",
+   "status": "verified",
+   "versions": "V12, V16",
+   "error": "Tiếng gõ không khớp ngón tay.",
+   "cause": "Dùng một đoạn tiếng gõ có sẵn.",
+   "causeBasis": "So hình và tiếng",
+   "fix": "18 tiếng gõ gắn với 18 nhịp ngón, độ mạnh theo ngón.",
+   "bad": "V11",
+   "good": "V16",
+   "evidence": [
+    "sound18.py: keys12"
+   ]
+  },
+  {
+   "id": "SD-04",
+   "status": "proposed",
+   "versions": "V1 đến V18",
+   "error": "Chưa bản nào có giọng thoại nhân vật.",
+   "cause": "Chưa có hồ sơ giọng.",
+   "causeBasis": "Đọc toàn bộ nhật ký dựng",
+   "fix": "Chốt giọng từng nhân vật trong Character Memory trước khi thu.",
+   "bad": "",
+   "good": "",
+   "evidence": [
+    "Báo cáo V6: chưa bổ sung giọng thoại"
+   ]
+  }
+ ]
+}

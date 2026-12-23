@@ -1,0 +1,107 @@
+{
+ "schema": "bin-skill/1",
+ "version": "1.0.0",
+ "date": "2026-12-23",
+ "id": "character-consistency",
+ "title": "Character Consistency",
+ "vi": "Giữ nhân vật nhất quán",
+ "roles": [
+  2,
+  4,
+  5,
+  7,
+  8
+ ],
+ "goal": "Một nhân vật phải giữ nguyên cấu tạo, tỉ lệ, trang phục và phụ kiện ở mọi khung hình, mọi cảnh, mọi tập.",
+ "process": [
+  "Nạp hồ sơ nhân vật (Character Memory) trước khi viết cảnh, không tả lại theo trí nhớ.",
+  "Mỗi nhân vật chỉ có MỘT cấu trúc tay, vai, tay áo cho cả phim. Đổi tư thế thì đổi góc khớp, không đổi mô hình.",
+  "Lập bảng trang phục và phụ kiện theo cảnh: món nào có, tay nào đeo, khi nào được tháo và vì sao.",
+  "Sau khi dựng, đặt các cảnh cạnh nhau ở cùng cỡ mặt để so đầu, má, mắt, tay áo, phụ kiện."
+ ],
+ "acceptance": [
+  "Không có khung nào đổi kiểu tay áo, chiều dài cẳng tay hay phụ kiện mà kịch bản không nói tới.",
+  "Tỉ lệ đầu so với thân không đổi giữa cảnh chạy và cảnh đứng.",
+  "Không trộn cảnh lấy từ video khác với cảnh dựng mới."
+ ],
+ "lessons": [
+  {
+   "id": "CC-01",
+   "status": "verified",
+   "versions": "V16 → V17",
+   "error": "Trong cùng cảnh về nhà, tay nhân vật có hai kiểu tay áo.",
+   "cause": "Khoảng giây 25 mô hình chuyển từ tay áo ngắn sang một bộ tay áo khác, cổ tay áo và chiều dài cẳng tay đổi theo.",
+   "causeBasis": "Đọc mã dựng V16",
+   "fix": "Bỏ lần chuyển mô hình. Dùng một cấu trúc vai, khuỷu, cổ tay liên tục, ranh giới tay áo và da gắn cố định trên cùng một lưới.",
+   "bad": "V16 giây 24 so với giây 28: hai kiểu tay",
+   "good": "V17: tay áo xắn giữ nguyên từ lúc bước vào đến lúc ôm",
+   "evidence": [
+    "Góp ý của anh 22/12 09:50 trên bản V16, kèm 2 ảnh",
+    "build17.py: sleeve17 thay hold16",
+    "So-sanh-V16-V17.jpg"
+   ],
+   "check": "single-rig"
+  },
+  {
+   "id": "CC-02",
+   "status": "verified",
+   "versions": "V4 → V5",
+   "error": "Nhân vật ở cảnh ngoài phố khác nhân vật các cảnh còn lại.",
+   "cause": "V4 lấy 4 giây từ video mẫu ghép với cảnh dựng mới.",
+   "causeBasis": "Báo cáo V4 của người dựng",
+   "fix": "Dựng mới toàn bộ các cảnh bằng cùng một mô hình.",
+   "bad": "V4: 4 giây lấy từ video mẫu",
+   "good": "V5: đủ 720 khung dựng mới",
+   "evidence": [
+    "Góp ý của anh 20/12 13:48 trên bản V4",
+    "Báo cáo V5"
+   ]
+  },
+  {
+   "id": "CC-03",
+   "status": "verified",
+   "versions": "V17 → V18",
+   "error": "Đồng hồ mất khi về nhà, đuôi quá dài ở cảnh chạy.",
+   "cause": "Cảnh về nhà dùng đường dựng tay riêng nên không vẽ đồng hồ.",
+   "causeBasis": "Người dựng tự phát hiện 22/12 17:24, mã V18 có vẽ đồng hồ trong cảnh này",
+   "fix": "Đưa phụ kiện vào cấu trúc tay chung để cảnh nào cũng có.",
+   "bad": "V17 cảnh về nhà không có đồng hồ",
+   "good": "V18 gọi watch12 trong cảnh về nhà",
+   "evidence": [
+    "Nhật ký dựng V18",
+    "hero18.py: paw17 gọi watch12"
+   ]
+  },
+  {
+   "id": "CC-04",
+   "status": "partial",
+   "versions": "V12 → V13",
+   "error": "Tỉ lệ nhân vật trông dị, chưa chân thật.",
+   "cause": "Đầu đổi kích thước khi chuyển từ chạy sang đứng, thân áo quá rộng, khuỷu tay chìa ngang.",
+   "causeBasis": "Đối chiếu V12 với video mẫu",
+   "fix": "Khóa tỉ lệ đầu, thu vai, chỉnh bụng và chân theo mẫu.",
+   "bad": "V12",
+   "good": "V13 gần mẫu hơn, nhưng anh vẫn đánh giá chưa đạt và yêu cầu chỉnh tỉ lệ tiếp ở V14",
+   "evidence": [
+    "Góp ý của anh 21/12 19:32 trên bản V12",
+    "Góp ý của anh 21/12 20:04 trên bản V13",
+    "Face-V13.jpg"
+   ]
+  },
+  {
+   "id": "CC-05",
+   "status": "partial",
+   "versions": "V5 → V6",
+   "error": "Nhân vật không giống mẫu, điểm 3/10, khối 3D 2/10.",
+   "cause": "Mắt gần như đen hết, má bè ngang, cổ áo che cằm.",
+   "causeBasis": "Đặt hai khuôn mặt cạnh nhau",
+   "fix": "Dựng lại mắt có lòng trắng, tròng nâu, mõm kem, mí và lông mày cử động riêng.",
+   "bad": "V5",
+   "good": "V6 rõ khối hơn, anh vẫn đánh giá chưa đạt ở phần lông và chuyển động",
+   "evidence": [
+    "Góp ý của anh 20/12 13:58 trên bản V5 (nền 8, đồ họa nền 9, nhân vật 3, khối 2, âm thanh 7, sub 6)",
+    "V5-V6.jpg"
+   ]
+  }
+ ]
+}

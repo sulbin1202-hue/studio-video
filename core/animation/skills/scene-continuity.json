@@ -1,0 +1,56 @@
+{
+ "schema": "bin-skill/1",
+ "version": "1.0.0",
+ "date": "2026-12-23",
+ "id": "scene-continuity",
+ "title": "Scene Continuity",
+ "vi": "Nối cảnh liền mạch",
+ "roles": [
+  2,
+  4,
+  5
+ ],
+ "goal": "Chuyển cảnh không làm người xem mất phương hướng, mất thời gian hay thấy đồ vật nhảy chỗ.",
+ "process": [
+  "Lập bảng nối cảnh: hướng đi, hướng nhìn, giờ trong ngày, đồ đang cầm ở cuối cảnh trước và đầu cảnh sau.",
+  "Cảnh di chuyển nối bằng chuyển động cùng hướng. Nhảy thời gian nối bằng hòa hình ngắn.",
+  "Xem riêng 12 khung quanh mỗi điểm nối."
+ ],
+ "acceptance": [
+  "Hướng di chuyển không đổi khi chưa có lý do.",
+  "Đồ vật và trang phục ở hai đầu mỗi điểm nối khớp nhau.",
+  "Không khung đứng, không nháy ở điểm nối."
+ ],
+ "lessons": [
+  {
+   "id": "SC-01",
+   "status": "partial",
+   "versions": "V1 → V2",
+   "error": "Chuyển cảnh chưa mượt.",
+   "cause": "Cắt giữa hai cảnh không có chuyển động hoặc thời gian nối nhau.",
+   "causeBasis": "Góp ý và so hai bản",
+   "fix": "Chuyển động đồng hướng cho cảnh di chuyển, hòa hình ngắn khi nhảy thời gian.",
+   "bad": "V1",
+   "good": "V18 hòa hình 0,24 giây ở giây 18 và 22. Anh không nhắc lại lỗi này sau V2, cũng chưa xác nhận đạt",
+   "evidence": [
+    "Góp ý của anh 20/12 13:20 trên bản V1",
+    "film3d/README.md"
+   ],
+   "check": "cut-freeze"
+  },
+  {
+   "id": "SC-02",
+   "status": "verified",
+   "versions": "V4 bản thử",
+   "error": "Chân hai nhân vật không bám thảm ở cảnh cuối.",
+   "cause": "Nền là ảnh phẳng, mặt sàn của mô hình không khớp phối cảnh ảnh.",
+   "causeBasis": "Xem khung thử",
+   "fix": "Căn mặt sàn mô hình theo ảnh nền, thêm bóng tiếp xúc.",
+   "bad": "Bản thử V4",
+   "good": "V18 cảnh về nhà",
+   "evidence": [
+    "Nhật ký dựng V4 13:43 20/12"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,69 @@
+{
+ "schema": "bin-skill/1",
+ "version": "1.0.0",
+ "date": "2026-12-23",
+ "id": "cinematography",
+ "title": "Cinematography",
+ "vi": "Máy quay và ánh sáng",
+ "roles": [
+  4,
+  5
+ ],
+ "goal": "Khung hình dẫn mắt vào hành động, nhân vật và nền thuộc cùng một thế giới.",
+ "process": [
+  "Chọn cỡ cảnh theo thông tin cần thấy: cảm xúc thì cận mặt, bước chân thì toàn thân.",
+  "Chừa đường đi cho tay, chân và phụ kiện trong khung.",
+  "Khớp hướng nắng, bóng đổ và viền sáng của nhân vật với nền.",
+  "Kiểm vùng phụ đề và khung tin nhắn không che tay, chân, đạo cụ."
+ ],
+ "acceptance": [
+  "Đạo cụ không che chân khi chạy.",
+  "Bóng tiếp xúc có ở mọi chỗ chân chạm sàn, tay chạm áo.",
+  "Phụ đề không che hành động chính."
+ ],
+ "lessons": [
+  {
+   "id": "CI-01",
+   "status": "verified",
+   "versions": "V13 → V14",
+   "error": "Cặp che chân khi chạy.",
+   "cause": "Quai cặp và ngón tay xoay hai hướng, quỹ đạo cặp cắt qua chân.",
+   "causeBasis": "Đo mặt nạ cặp và chân trên 120 khung",
+   "fix": "Tay và quai chung một điểm nắm, dời quỹ đạo cặp, giữ kích thước cặp.",
+   "bad": "V13",
+   "good": "V14: 120 khung không chồng, khe nhỏ nhất khoảng 6 điểm ảnh ở giây 6,6",
+   "evidence": [
+    "Góp ý của anh 21/12 20:04 trên bản V13",
+    "gap14.py"
+   ]
+  },
+  {
+   "id": "CI-02",
+   "status": "partial",
+   "versions": "V5 → V8",
+   "error": "Nhân vật không đồng nhất với nền: nền 8 đến 9 điểm, nhân vật 3 điểm.",
+   "cause": "Nền là ảnh vẽ giàu chi tiết, nhân vật thiếu lông, viền sáng và bóng tiếp xúc.",
+   "causeBasis": "Điểm anh chấm và so khung",
+   "fix": "Thêm viền nắng, bóng tiếp xúc, giảm nét hậu cảnh.",
+   "bad": "V5",
+   "good": "V8 nổi khối hơn, chưa đạt theo anh",
+   "evidence": [
+    "Góp ý của anh 20/12 13:58 trên bản V5"
+   ]
+  },
+  {
+   "id": "CI-03",
+   "status": "verified",
+   "versions": "V5 → V6, bản thử V15",
+   "error": "Phụ đề và khung tin nhắn che chân, cặp, bàn tay.",
+   "cause": "Đặt chữ theo vị trí cố định, chưa xét hành động.",
+   "causeBasis": "Xem khung thử",
+   "fix": "Đặt chữ theo từng cảnh, ngoài vùng tay và chân.",
+   "bad": "Bản thử V15: khung tin che tay",
+   "good": "V15",
+   "evidence": [
+    "Nhật ký dựng V6 15:07 20/12, V15 09:27 22/12"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,70 @@
+{
+ "schema": "bin-skill/1",
+ "version": "1.0.0",
+ "date": "2026-12-23",
+ "id": "storytelling",
+ "title": "Storytelling",
+ "vi": "Kể chuyện",
+ "roles": [
+  1,
+  3,
+  4
+ ],
+ "goal": "Mỗi cảnh trả lời: chuyện gì xảy ra, vì sao, và đẩy sang cảnh sau thế nào.",
+ "process": [
+  "Viết một câu cho mỗi cảnh theo dạng \"vì vậy\" hoặc \"nhưng\", không dùng \"rồi thì\".",
+  "Đặt chi tiết thời gian và lý do lên hình (giờ, tuyến xe, tin nhắn).",
+  "Kiểm tính hợp lý của từng cảnh với cảnh trước và cảnh sau.",
+  "Gieo sớm chi tiết sẽ giải quyết ở cuối."
+ ],
+ "acceptance": [
+  "Người chưa đọc kịch bản kể lại đúng câu chuyện sau một lần xem.",
+  "Không chi tiết nào trái với mạch truyện.",
+  "Cảm xúc cuối phim có nguyên nhân thấy được ở giữa phim."
+ ],
+ "lessons": [
+  {
+   "id": "ST-01",
+   "status": "verified",
+   "versions": "V2 → V3",
+   "error": "Câu chuyện chưa rõ ràng.",
+   "cause": "Các cảnh thiếu lý do: không rõ trễ việc gì, vì sao bị mắng, vì sao vui lại.",
+   "causeBasis": "So V2 và V3",
+   "fix": "Thêm giờ họp 9 giờ, xe rời bến, cả phòng phải chờ, tin nhắn vợ đợi cơm.",
+   "bad": "V2",
+   "good": "V3 đến V18 giữ nguyên mạch này",
+   "evidence": [
+    "Góp ý của anh 20/12 13:29 trên bản V2",
+    "Báo cáo V3"
+   ]
+  },
+  {
+   "id": "ST-02",
+   "status": "verified",
+   "versions": "V4",
+   "error": "Cảnh tham khảo trái mạch truyện: hamster lên được xe trong khi chuyện là lỡ xe.",
+   "cause": "Lấy hình mẫu theo vẻ đẹp, chưa đối chiếu cốt truyện.",
+   "causeBasis": "Người dựng phát hiện khi xem mẫu",
+   "fix": "Bỏ đoạn bước lên xe, chỉ giữ chạy theo và nhìn đồng hồ.",
+   "bad": "Đoạn mẫu bước lên xe",
+   "good": "V4",
+   "evidence": [
+    "Nhật ký dựng 13:41 20/12"
+   ]
+  },
+  {
+   "id": "ST-03",
+   "status": "proposed",
+   "versions": "V18",
+   "error": "Nhân vật ngủ mà mặc sơ mi, thắt cà vạt.",
+   "cause": "Một bộ trang phục dùng cho mọi cảnh.",
+   "causeBasis": "Claude xem khung giây 1 của V18 ngày 23/12, anh chưa góp ý điểm này",
+   "fix": "Cho mặc đồ ngủ ở cảnh giường, hoặc thêm chi tiết giải thích vì sao ngủ nguyên bộ đồ đi làm.",
+   "bad": "V18 giây 1",
+   "good": "Chưa có",
+   "evidence": [
+    "V18 giây 0 đến 6"
+   ]
+  }
+ ]
+}
