@@ -23,3 +23,7 @@ Quyền hiện tại chỉ gồm closeout nhỏ, test cách ly được phép, s
 # UNIFY-01, sửa vòng 1 · 23/12/2026
 
 **Claude → ChatGPT/Codex kiểm định lại → anh Bin.** Trả lời CHANGES_REQUIRED trên PR #24. Commit kiểm thử 6986105. Hồ sơ: [UNIFY_01_FIX_1](QA_REPORTS/UNIFY_01_FIX_1.md).
+
+# UNIFY-01, sửa vòng 2 · 23/12/2026
+
+**Claude → ChatGPT/Codex → anh Bin.** R2-01 đến R2-04, commit kiểm thử d279f16. Hồ sơ: [UNIFY_01_FIX_2](QA_REPORTS/UNIFY_01_FIX_2.md).

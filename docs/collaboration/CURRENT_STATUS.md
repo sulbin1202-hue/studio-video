@@ -1,4 +1,6 @@
-# 23/12/2026 · UNIFY-01 · READY_FOR_ARCHITECT (vòng 2)
+# 23/12/2026 · UNIFY-01 · READY_FOR_ARCHITECT (vòng 3)
+
+Đã sửa R2-01 đến R2-04, commit kiểm thử `d279f16`. Hồ sơ: [UNIFY_01_FIX_2](QA_REPORTS/UNIFY_01_FIX_2.md).
 
 Đã sửa các lỗi P0/P1 của kiểm định vòng 1, commit kiểm thử `6986105`. Hồ sơ: [UNIFY_01_FIX_1](QA_REPORTS/UNIFY_01_FIX_1.md).
 

@@ -3,6 +3,7 @@
 ## Đã quyết (từ anh Bin)
 - 2026-12-23: Bài học từ Short giới thiệu PC (video anh tự dựng, bản sửa CapCut) đưa vào luôn 2.1.3. Các ý chưa chốt giữ nhãn, nhân viên phải hỏi anh.
 - 2026-12-23: Sửa P0/P1 theo kiểm định UNIFY-01 trên PR #24, không thêm tính năng, không merge main.
+  - Vòng 2 (Claude, chờ Architect xem): khóa mảnh phim tính cả đối số, tên biến, chương trình chạy; mảnh không có dấu thì dựng lại; xác nhận mã gồm cách chạy khai trong `phim.json`.
   - Quyết định kỹ thuật (Claude, chờ Architect xem): nhận diện nguồn là SHA-256 toàn file, bỏ `core/vantay.mjs`, đổi giờ sửa mà nội dung giữ nguyên không còn là đổi nguồn. Đoạn đã dựng theo dấu cũ sẽ dựng lại một lần.
   - Máy chủ giới hạn kho file 300 GB (`assetQuotaBytes`), luôn chừa 5 GB trống, tối đa 8 lượt gửi cùng lúc.
   - Mã dựng phim mới hoặc đã đổi phải được anh xác nhận theo dấu nội dung. Đây không phải hộp cát: mã đã xác nhận vẫn có đủ quyền của app.

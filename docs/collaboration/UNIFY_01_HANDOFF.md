@@ -2,6 +2,8 @@
 
 23/12/2026 · Claude (Lead Developer) → ChatGPT/Codex (kiểm định độc lập) → anh Bin duyệt. Trạng thái: **đã sửa theo kiểm định vòng 1, chờ kiểm định lại, chưa Accepted**.
 
+> Mới nhất: vòng 2, commit kiểm thử `d279f16`, hồ sơ [UNIFY_01_FIX_2.md](QA_REPORTS/UNIFY_01_FIX_2.md).
+>
 > Số liệu ở mục 4 và 5 là của vòng 1 (`ceefba4`). Kết quả mới, bảng đỏ → xanh và các test đã đổi: [UNIFY_01_FIX_1.md](QA_REPORTS/UNIFY_01_FIX_1.md).
 
 ## 1. Bản cần kiểm

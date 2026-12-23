@@ -2,6 +2,9 @@
 
 | Test ID | Ngày | Version | Input | Kỳ vọng | Thực tế | Kết quả |
 |---|---|---|---|---|---|---|
+| T-U1F2-ALL | 2026-12-23 | 2.1.3 `d279f16` | `node --test` toàn bộ | mọi ca đạt | 253/253, 0 bỏ qua, 205 s | PASS (cloud Linux, AI giả) |
+| T-U1F2-RED | 2026-12-23 | `084b843` | 5 test R2-01 đến R2-04 trước khi sửa | phải đỏ | 5/5 đỏ | PASS |
+| T-U1F2-E2E | 2026-12-23 | 2.1.3 `d279f16` | bấm thử app: film, unify | như cũ | 7/7, 8/8 | PASS |
 | T-U1F-ALL | 2026-12-23 | 2.1.3 `6986105` | `node --test` toàn bộ | mọi ca đạt | 248/248, 0 bỏ qua | PASS (cloud Linux, AI giả) |
 | T-U1F-RED | 2026-12-23 | `bd1c6cb` | `architect-review.test.mjs` trên bản bị kiểm | phải đỏ | 20 đỏ, 1 xanh (test giữ). Test tham số cảnh viết sau, cũng đỏ trước khi sửa | PASS |
 | T-U1F-BAR | 2026-12-23 | 2.1.3 `6986105` | đo lại 2 benchmark đã dựng | 0 khung viền đen | 0/2674 ở cả hai bản, hai bên và trên dưới | PASS |
