@@ -41,7 +41,7 @@ export function reviewHash(p, {logo = ''} = {}) {
     subs: (tl?.subs || []).map((s) => [s.t, s.s, s.e]),
     music: tl?.music ? [tl.music.file || '', tl.music.vol ?? null] : null,
     voice: (p?.voice?.beats || []).map((v) => [v?.say || '', v?.hash || '', v?.file || '',v?.dur]),
-    logo,
+    logo, ...(p?.sample ? {sample: p.sample.hash} : {}), // dự án không có video mẫu: dấu cũ giữ nguyên
   });
 }
 

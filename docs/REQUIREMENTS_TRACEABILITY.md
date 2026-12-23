@@ -9,7 +9,7 @@ Trạng thái: Not Started / Planned / In Progress / Implemented / Tested / Acce
 | R04 | Render cần duyệt + QA | gates.mjs | P0A | T-P0A-04,07 | Tested (P0A, chưa Accepted) |
 | R05 | ID bền, revision, không ghi đè dữ liệu đã duyệt | Project Engine | P0B | T-F11 | Planned |
 | R06 | Sửa → STALE + hủy duyệt đúng phần | gates.mjs (P0A: dấu nội dung) → dependency graph (P0B) | P0A/P0B | T-P0A-05,06 | Tested phần P0A (phần còn lại Planned) |
-| R07 | Cache an toàn (vân tay nguồn, engine ver, tmp+rename) | vantay.mjs, edit.mjs, studio.mjs | P0A | T-P0A-10,11 | Tested (P0A, chưa Accepted) |
+| R07 | Cache an toàn (vân tay nguồn, engine ver, tmp+rename) | engine/identity.mjs, edit.mjs, studio.mjs | P0A | T-P0A-10,11 | Tested (P0A, chưa Accepted) |
 | R08 | Clip trong biên nguồn | edit.mjs, gates.mjs | P0A | T-P0A-08,09 | Tested (P0A, chưa Accepted) |
 | R09 | Job bền, phục hồi, không trả tiền lại | Job Queue | P0B | kill giữa đọc | Planned |
 | R10 | Cách ly dự án (nội dung, footage, cache, metadata, feedback) | gates.mjs (P0A) → Project Engine (P0B) | P0A/P0B | T-P0A-13,14 | Tested phần P0A (phần còn lại Planned) |
@@ -98,3 +98,27 @@ Trạng thái: Not Started / Planned / In Progress / Implemented / Tested / Acce
 | H8-10 | CapCut Bridge / Seedance / provider trả phí | server/lib/providers.mjs (khai báo) | H8 P5 | — | Planned |
 | H8-11 | Business & Analytics | — | H8 P6 | — | Not Started |
 | H8-T11 | BIN & FRIENDS EP001 60 s 9:16 1080x1920 30 fps 6 cảnh | render.scenes (animatic) | H8 P1/P5 | h8-server TEST11 | Tested (animatic; chưa có hoạt hình nhân vật) |
+
+## UNIFY-01 (2.1.3)
+| ID | Yêu cầu | Module | Phase | Acceptance test | Trạng thái |
+|---|---|---|---|---|---|
+| U1-01 | Một app, giữ lịch sử 2 nhánh Renew, không lối vào thứ hai | cả repo | Phase 0, 5 | UNIFY_01_INVENTORY | Implemented |
+| U1-02 | Một nguồn thời lượng, preview và bản xuất cùng timeline đã duyệt | core/sample.mjs, core/engine/timeline.mjs | Phase 2 | sample.test, e2e/unify | Tested (cloud Linux) |
+| U1-03 | Video không lời không đi qua kịch bản, sub, giọng | core/production.mjs, ui/sample.js | Phase 2 | sample.test, e2e/unify | Tested (cloud Linux) |
+| U1-04 | Sửa một shot chỉ dựng lại phần liên quan | ct-edit.mjs, render.mjs | Phase 2 | unify-engine.test, e2e/unify | Tested (cloud Linux) |
+| U1-05 | Yêu cầu bắt buộc không làm được thì chặn và báo | brief.mjs, registry.mjs | Phase 2 | engine-timeline.test, sample.test | Tested (cloud Linux) |
+| U1-06 | Nhận diện hình cục bộ, không nhãn giả | vision.mjs, scan.py | Phase 1 | unify-engine.test | Tested (cloud Linux) |
+| U1-07 | NVENC có thử thật, lùi về CPU | encoder.mjs | Phase 1 | unify-engine.test | Implemented (GPU thật chưa chạy) |
+| U1-08 | 16:9 và 9:16 | brief.mjs, sample.mjs | Phase 1 | benchmark a, b | Tested (cloud Linux, footage tự tạo) |
+| U1-09 | H8 chạy việc sản xuất thật, không trùng job, khôi phục, hủy | server/workers/production.mjs, core/remote-engine.mjs | Phase 3 | h8-production.test | Tested (một máy Linux; chưa Tailscale) |
+| U1-10 | Benchmark footage thật 60 đến 120 giây |  | Phase 4 |  | Blocked (chờ anh cấp footage và nhạc) |
+| U1-11 | 10 kỹ năng phim từ lỗi có thật, có phiên bản và bằng chứng | core/animation/skills | Animation | animation.test | Tested (cấu trúc và nguồn) |
+| U1-12 | Nhân viên nạp kỹ năng khi nhận việc, có sổ ghi | film.mjs, studio.mjs, academy.mjs | Animation | animation.test | Tested (AI giả) |
+| U1-13 | Hồ sơ nhân vật dùng lại giữa các dự án | characters.mjs | Animation | animation.test | Tested; dữ liệu còn thiếu tên, tính cách, giọng |
+| U1-14 | Vòng góp ý: sửa đúng cảnh, xem lại, duyệt bài học | film.mjs, ui/film.js | Animation | animation.test, e2e/film | Tested (cloud Linux) |
+| U1-15 | Dựng một tập hamster hoàn chỉnh | episode.mjs, film-qa.mjs | Animation | e2e/film với phim thật | Tested (máy soi); anh chưa xem |
+| U1-16 | Sửa 6 nhóm lỗi P0/P1 của kiểm định vòng 1 | engine/identity.mjs, engine/timeline.mjs, engine/qa.mjs, animation/film-qa.mjs, animation/episode.mjs, server/ | Kiểm định | architect-review.test | Tested (cloud Linux) |
+| U1-17 | Nạp bài học Short giới thiệu PC, giữ nhãn mức chắc chắn | core/short-pc.mjs, core/skills | Kỹ năng | short-pc.test | Tested (AI giả) |
+| U1-18 | Cảnh rung: chống rung và zoom nhẹ vào mục tiêu | engine/camera.mjs, sample.mjs | Góp ý 23/12 | camera.test, arrange.test | Tested (cloud Linux, footage tự tạo) |
+| U1-19 | Chỉnh từng đoạn trong app: cảnh, điểm vào, độ dài, khung, zoom, chống rung, thứ tự, thêm, bỏ | engine/arrange.mjs, engine/ct-edit.mjs, ui/sample.js | Góp ý 23/12 | arrange.test, e2e/xep-tay | Tested (cloud Linux, footage tự tạo) |
+| U1-20 | Short lắp PC: xong bước mới cắt, VGA gắn hẳn rồi mới bắt ốc | core/skills/short-gioi-thieu-pc.json (PC-17) | Góp ý 23/12 | xem bằng mắt | In Progress |

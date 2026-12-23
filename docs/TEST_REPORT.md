@@ -2,6 +2,34 @@
 
 | Test ID | Ngày | Version | Input | Kỳ vọng | Thực tế | Kết quả |
 |---|---|---|---|---|---|---|
+| T-U1E-SHORT | 2026-12-23 | 2.1.3 `3173a67` | Short lắp PC bản 2 từ footage thật, xếp và dựng trong app trên laptop Windows | 59 giây, đủ bước, bớt rung | 42 cảnh, 59 giây, không tiếng, máy kiểm 7/7. Bảy cảnh chống rung giảm rung (vd 11,3 còn 3,5 px); ấn VGA và khóa nắp CPU còn rung thấy được | PASS kỹ thuật; chờ anh Bin xem |
+| T-U1E-ALL | 2026-12-23 | 2.1.3 | `node --test` toàn bộ sau khi thêm chống rung, xếp tay, sửa từng shot | mọi ca đạt | 265/265, 0 lỗi | PASS (cloud Linux, footage tự tạo) |
+| T-U1E-CAM | 2026-12-23 | 2.1.3 | clip tự tạo có rung biết trước, đo lại trên file đã dựng | rung còn dưới 35% | đạt cả lắc ngang dọc lẫn lắc kèm xoay; tay cử động trên nền yên không bị nhầm là rung; không hở mép | PASS |
+| T-U1E-E2E | 2026-12-23 | 2.1.3 | bấm thử app: unify, film | như cũ | 8/8, 7/7 | PASS |
+| T-U1E-UI | 2026-12-23 | 2.1.3 | `e2e/xep-tay.mjs`, app thật | xếp, chọn focus trên hình, đổi độ dài, zoom, thứ tự, thêm, bỏ, không cuộn ngang | 12/12 | PASS |
+| T-U1W-ALL | 2026-12-23 | 2.1.3 `c5fa951` | toàn bộ test trên laptop Windows 11 (Ryzen 5 PRO 5650U, card AMD) | mọi ca đạt | 252/253. Trượt 1: Git đổi kiểu xuống dòng của `docs/animation/*.md`. Đã tái hiện trên Linux với `core.autocrlf=true` và sửa bằng `.gitattributes`; chưa chạy lại trên Windows | FAIL, đã sửa |
+| T-U1W-UI | 2026-12-23 | 2.1.3 `c5fa951` | mở app hồ sơ Dev, e2e unify và film trên Windows | chạy hết luồng | chạy hết, 16/17 (hero-shots, nguồn giả) và 13/13. Bản 2.1.1 không đổi | PASS |
+| T-U1W-SHORT | 2026-12-23 | 2.1.3 `c5fa951` | Short 9:16 từ clip lắp PC thật, cảnh xếp bằng tay ngoài app, dựng bằng engine | 59 giây, 1080x1920, không tiếng | 1770 khung, 39 cảnh, máy kiểm 7/7, 200 s, encoder amf | PASS kỹ thuật; anh Bin chưa duyệt. App tự xếp cảnh: CHƯA CHẠY |
+| T-U1F2-ALL | 2026-12-23 | 2.1.3 `d279f16` | `node --test` toàn bộ | mọi ca đạt | 253/253, 0 bỏ qua, 205 s | PASS (cloud Linux, AI giả) |
+| T-U1F2-RED | 2026-12-23 | `084b843` | 5 test R2-01 đến R2-04 trước khi sửa | phải đỏ | 5/5 đỏ | PASS |
+| T-U1F2-E2E | 2026-12-23 | 2.1.3 `d279f16` | bấm thử app: film, unify | như cũ | 7/7, 8/8 | PASS |
+| T-U1F-ALL | 2026-12-23 | 2.1.3 `6986105` | `node --test` toàn bộ | mọi ca đạt | 248/248, 0 bỏ qua | PASS (cloud Linux, AI giả) |
+| T-U1F-RED | 2026-12-23 | `bd1c6cb` | `architect-review.test.mjs` trên bản bị kiểm | phải đỏ | 20 đỏ, 1 xanh (test giữ). Test tham số cảnh viết sau, cũng đỏ trước khi sửa | PASS |
+| T-U1F-BAR | 2026-12-23 | 2.1.3 `6986105` | đo lại 2 benchmark đã dựng | 0 khung viền đen | 0/2674 ở cả hai bản, hai bên và trên dưới | PASS |
+| T-U1F-HAM | 2026-12-23 | 2.1.3 `6986105` | soi lại phim hamster đã dựng | báo đúng mức đã đo | 11 đạt, 0 lỗi, 2 chưa đo, 36 chờ nhìn bằng mắt | PARTIAL |
+| T-U1F-E2E | 2026-12-23 | 2.1.3 `6986105` | bấm thử app | các luồng như cũ | unify 8/8, film 7/7, server-control 13/13, ui-ca-luong 25/25 (lần đầu bị cắt giờ ở phút 10, chạy lại xong) | PASS |
+| T-U1-ALL | 2026-12-23 | 2.1.3 | `node --test` toàn bộ 30 file, chia 4 nhóm | mọi ca đạt | 221/221 đạt, 0 lỗi, 0 bỏ qua. Nhóm: 187 (144 s), 25 và 4 (40 s, song song), 5 (241 s) | PASS |
+| T-U1-RED | 2026-12-23 | 2.1.3 | 2 test hồi quy viền đen chạy trên mã trước khi sửa | phải đỏ | 2 đỏ trên mã cũ, xanh trên mã mới | PASS |
+| T-U1-E2E | 2026-12-23 | 2.1.3 | `e2e/unify.mjs`, app thật, 8 clip vạch màu | đi hết luồng, bản xuất ra file | 8/8 bước đạt. Bản xuất đạt 16/17 yêu cầu; mục "giữ một bộ phận vài giây" không đạt vì vạch màu không có vật thể, app báo đúng | PASS |
+| T-U1-FILM | 2026-12-23 | 2.1.3 | `e2e/film.mjs`, app thật, phim giả | chỉ dựng lại mảnh chạm cảnh sửa | 7/7 bước đạt | PASS |
+| T-U1-HAM | 2026-12-23 | 2.1.3 | `e2e/film.mjs` với phim "Về nhà là hết buồn" 900 khung 1080×1920 | dựng đủ, sửa 1 cảnh, cảnh khác giữ nguyên | 2/8 mảnh dựng lại (1617 s và 56 s), 657 khung đầu trùng MD5, máy soi 8/8. Bước "không lỗi giao diện" báo thiếu WebGL2 của máy thử; chạy lại có WebGL2 thì sạch | PASS có ghi chú |
+| T-U1-A | 2026-12-23 | 2.1.3 | `scripts/benchmark.mjs --name a`, 16:9, 1920×1080, footage tự tạo | 60 đến 120 s, đủ yêu cầu | 89,13 s, 95 shot, 19/19. Preview 112 s, bản xuất 175 s (1,96 lần thời lượng), RAM Node 1,1 GB | PASS (không phải footage thật) |
+| T-U1-B0 | 2026-12-23 | 2.1.3 | `--name b --tall`, 9:16, lần đầu | đủ yêu cầu | 18/19: 54 khung có dải đen ở mép. Tìm ra lỗi whip và phép đo nhầm góc tối | FAIL, đã sửa |
+| T-U1-B | 2026-12-23 | 2.1.3 | `--name b --tall`, 9:16, 1080×1920, sau khi sửa | đủ yêu cầu | 89,13 s, 19/19, 0 khung viền đen. Preview 118 s, bản xuất 279 s (3,13 lần), RAM Node 1,2 GB. Lúc này máy còn chạy test khác | PASS (không phải footage thật) |
+| T-U1-CLIP | 2026-12-23 | 2.1.3 | Model CLIP thật trong bản gộp, 5 clip PC tự tạo và phim hamster | tách PC với cảnh không liên quan | 59/60 khung mẫu PC nhận là PC hoặc linh kiện; phim hamster 59/60 nhận là không liên quan. Tên linh kiện còn lẫn. 23 s cho 60 s video | PASS một phần |
+| T-U1-H8 | 2026-12-23 | 2.1.3 | `e2e/server-control.mjs` và `h8-production.test` | server cũ và việc sản xuất mới chạy | 13/13 và 4/4, bản dựng trên server trùng từng khung với máy này | PASS (một máy, chưa Tailscale) |
+| T-U1-OLD | 2026-12-23 | 2.1.3 | `e2e/ui-ca-luong.mjs`, video có lời 13 phút | ra file | 25/25 bước đạt, ra video 776 s trong khoảng 10 đến 15 phút. Lần chạy đầu dừng vì test chỉ chờ 300 s; đã đổi thành dừng khi 5 phút không có tiến độ mới | PASS (AI và giọng giả) |
+| T-U1-3D | 2026-12-23 | 2.1.3 | `e2e/office-life.mjs` | văn phòng 3D như cũ | 8/9: bước băng rôn họp demo lúc đạt lúc không. Bản 2.1.1 cũng vậy (đạt 1 trong 3 lần), mã 3D không đổi | FAIL có sẵn (H8-h) |
 | T-211-ALL | 2026-12-23 | 2.1.1 | `npm test` | cũ + 3 test nhập studio cũ đều pass | 159/159 | PASS (cloud Linux, AI giả) |
 | T-211-GIONG | 2026-12-23 | 2.1.1 | `ui/editor.js` trong Chromium, 3 câu: có lời, trống, chỉ hình | track Giọng chỉ có câu có lời | main cũ 3 khối, bản mới 1 khối | PASS (script tạm, chưa thành test tự động) |
 | T-H8-UNIT | 2026-12-18 | 2.1.0 / server 0.8.0-h8.0 | `node --test test/h8-server.test.mjs test/h8-client.test.mjs` | HTTP/SQLite/FFmpeg thật | 22/22 | PASS (cloud Linux, không GPU) |

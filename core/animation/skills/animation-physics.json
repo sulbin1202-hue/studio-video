@@ -1,0 +1,203 @@
+{
+ "schema": "bin-skill/1",
+ "version": "1.0.0",
+ "date": "2026-12-23",
+ "id": "animation-physics",
+ "title": "Animation & Physics",
+ "vi": "Chuyển động và vật lý",
+ "roles": [
+  4,
+  5,
+  7
+ ],
+ "goal": "Cơ thể có xương, có trọng lượng, chạm vào nhau mà không xuyên qua nhau.",
+ "process": [
+  "Khóa chiều dài bắp tay và cẳng tay. Không với tới thì di chuyển thân, vai, chân.",
+  "Chân trụ đứng yên trên mặt đất suốt pha chịu lực.",
+  "Dựng các điểm tiếp xúc trước (tay trên áo, tay trên phím, chân trên sàn), rồi giải khớp ngược lại.",
+  "Đo khoảng cách tay với tay, tay với đầu, tay với thân trên TỪNG khung hình, kể cả tay phía khuất.",
+  "Đo gia tốc khớp để bắt lúc khuỷu tay lật hướng đột ngột.",
+  "Kiểm lại phép đo bằng mắt ở tốc độ 0,5×. Đo đạt chưa có nghĩa là nhìn tự nhiên."
+ ],
+ "acceptance": [
+  "Chiều dài xương tay đổi không quá 1% trong cả cảnh.",
+  "Điểm đặt chân trụ không trôi trong pha chịu lực.",
+  "Không khung nào có hai khối xuyên nhau.",
+  "Không khớp nào nhảy hướng trong một khung."
+ ],
+ "lessons": [
+  {
+   "id": "PH-01",
+   "status": "verified",
+   "versions": "V1 → V2, tái diễn ở bản thử V17",
+   "error": "Tay bị kéo dài ra để chạm nhau thay vì nhân vật bước tới.",
+   "cause": "Điểm cuối của tay được kéo tới đích mà không giữ chiều dài xương.",
+   "causeBasis": "Xem V1; bản thử V17 đo lại 240 khung",
+   "fix": "Tay dài cố định quay quanh vai, nhân vật bước lại gần. Khi né va chạm thì xoay cả vai và khuỷu.",
+   "bad": "V1 cảnh ôm",
+   "good": "V17: bắp tay và cẳng tay giữ nguyên chiều dài trong 240 khung cuối",
+   "evidence": [
+    "Góp ý của anh 20/12 13:20 trên bản V1",
+    "film3d/README.md",
+    "measure17/motion17"
+   ],
+   "check": "bone-length"
+  },
+  {
+   "id": "PH-02",
+   "status": "partial",
+   "versions": "V7 → V13",
+   "error": "Chạy như đứng tại chỗ, chân trượt khi hai người bước lại gần.",
+   "cause": "Chân trụ lùi nhanh hơn mặt đường.",
+   "causeBasis": "Đo điểm đặt chân V8, V9, V13",
+   "fix": "Khớp bước chân với tốc độ nền, cố định bàn chân chịu lực.",
+   "bad": "V7",
+   "good": "V9: 9 nhịp chịu lực không trôi trong mô hình. Anh vẫn đánh giá dáng chạy chưa đạt tới V13",
+   "evidence": [
+    "Góp ý của anh 20/12 15:33 trên bản V8",
+    "motion_check14.py"
+   ],
+   "check": "foot-plant"
+  },
+  {
+   "id": "PH-03",
+   "status": "verified",
+   "versions": "V11 → V12",
+   "error": "Tay dính vào thân ở cảnh gõ máy, chỉ còn cổ tay ló ra.",
+   "cause": "Khuỷu tay gập vào trong trong khi bàn tay đưa ra trước. Cùng lỗi ở cảnh thức dậy và cảnh cầm điện thoại.",
+   "causeBasis": "Sửa cách tính khớp và đo lại 240 khung",
+   "fix": "Đặt khuỷu tay ra phía ngoài mặt phẳng gập, dời vai theo tay.",
+   "bad": "V11 giây 17",
+   "good": "V12: thấy liền vai, khuỷu, cổ tay",
+   "evidence": [
+    "Góp ý của anh 21/12 19:04 trên bản V11, kèm ảnh",
+    "BeforeAfter12.jpg",
+    "hero12: arms12"
+   ],
+   "check": "arm-clearance"
+  },
+  {
+   "id": "PH-04",
+   "status": "partial",
+   "versions": "V15 → V17",
+   "error": "Khối tay và khối đầu đè vào nhau khi ôm.",
+   "cause": "Mũi chạm nhau quá sớm, bàn tay nằm trên cánh tay kia, hai cẳng tay phía khuất xuyên nhau khoảng giây 25,3.",
+   "causeBasis": "Đo 167 khung cuối V16 và 240 khung cuối V17",
+   "fix": "Tách đường đi hai cánh tay, mở lòng bàn tay trước khi chạm, tính điểm đặt tay theo bề mặt áo.",
+   "bad": "V15 giây 28",
+   "good": "V17 giữ được khoảng cách, vai còn cứng",
+   "evidence": [
+    "Góp ý của anh 22/12 09:34 trên bản V15, kèm ảnh khoanh đỏ",
+    "Góp ý của anh 22/12 09:50 trên bản V16",
+    "checkHug16.py"
+   ],
+   "check": "arm-clearance"
+  },
+  {
+   "id": "PH-05",
+   "status": "verified",
+   "versions": "V13 → V14, V17 → V18",
+   "error": "Các khối 3D không khớp: hở vai, cổ áo, khuỷu tay, cổ tay của sếp.",
+   "cause": "Tay áo và cổ tay dựng từ các ống rời.",
+   "causeBasis": "Đọc mã và soi ảnh anh gửi",
+   "fix": "Dựng một vỏ liền từ trong vai tới cổ tay.",
+   "bad": "V13 và V17 cảnh sếp",
+   "good": "V18: khép khe tối ở cổ tay áo vest",
+   "evidence": [
+    "Góp ý của anh 21/12 20:04 trên bản V13, kèm ảnh",
+    "Góp ý của anh 22/12 12:11 trên bản V17, kèm ảnh",
+    "So-sanh-V17-V18.jpg"
+   ]
+  },
+  {
+   "id": "PH-06",
+   "status": "partial",
+   "versions": "V6 → V11",
+   "error": "Lông đúng màu nhưng phẳng, chuyển động cứng.",
+   "cause": "Chỉ có một lớp sợi gần như cùng độ dài.",
+   "causeBasis": "So V6 với video mẫu",
+   "fix": "Ba lớp: lông tơ bám da, lông phủ, sợi dài có độ trễ riêng; chuyển động theo cụm.",
+   "bad": "V6",
+   "good": "V11 mềm hơn, người dựng tự nhận má còn xòe",
+   "evidence": [
+    "Góp ý của anh 20/12 15:12 trên bản V6",
+    "V6-V7.jpg"
+   ]
+  },
+  {
+   "id": "PH-07",
+   "status": "partial",
+   "versions": "V15 → V16",
+   "error": "Ngón tay cứng và quá đều.",
+   "cause": "Các ngón dùng chung độ dày, độ cong và cùng nhịp.",
+   "causeBasis": "Đọc mã V15",
+   "fix": "Mỗi ngón có độ dày, chiều dài, độ cong và độ trễ riêng. 18 nhịp gõ gắn với từng ngón và phím.",
+   "bad": "V15",
+   "good": "V16, anh vẫn nhận xét vai và cánh tay cứng",
+   "evidence": [
+    "Góp ý của anh 22/12 09:34 trên bản V15",
+    "build16.py: digit16"
+   ]
+  },
+  {
+   "id": "PH-08",
+   "status": "verified",
+   "versions": "V14 → V15",
+   "error": "Điện thoại như lơ lửng giữa hai tay.",
+   "cause": "Bàn tay dùng lại tư thế khum của cảnh gõ phím.",
+   "causeBasis": "Đối chiếu ảnh anh gửi",
+   "fix": "Một tay đỡ cạnh dưới, một tay ôm cạnh bên, ngón cái chạm màn hình, cổ tay xoay theo máy.",
+   "bad": "V14 giây 20",
+   "good": "V15: ngón út đỡ đáy máy",
+   "evidence": [
+    "Góp ý của anh 22/12 09:23 trên bản V14, kèm ảnh",
+    "Hands-V15.jpg"
+   ]
+  },
+  {
+   "id": "PH-09",
+   "status": "partial",
+   "versions": "V17 → V18",
+   "error": "Áo không biến dạng khi bị ôm.",
+   "cause": "Ngón tay bám theo áo nhưng mặt áo giữ nguyên hình.",
+   "causeBasis": "Đọc mã V17",
+   "fix": "Lún áo quanh bàn tay, nếp nhăn tập trung ở bàn tay và nách. Tránh nếp đều thành sọc.",
+   "bad": "V17",
+   "good": "V18 mềm hơn, vẫn là biến dạng hình học chứ chưa phải mô phỏng vải. Chưa có đánh giá của anh cho V18",
+   "evidence": [
+    "Góp ý của anh 22/12 12:11 trên bản V17",
+    "So-sanh-V17-V18.jpg"
+   ]
+  },
+  {
+   "id": "PH-10",
+   "status": "verified",
+   "versions": "Bản thử V18",
+   "error": "Khuỷu tay phía khuất lật hướng đột ngột ở giây 25,23.",
+   "cause": "Hướng gập đổi dấu khi tay vòng qua người kia.",
+   "causeBasis": "Đo vận tốc và gia tốc khớp",
+   "fix": "Đổi hướng gập, cho tay vòng ra ngoài sớm hơn, đo lại 240 khung.",
+   "bad": "Bản thử V18",
+   "good": "V18",
+   "evidence": [
+    "motion18.py",
+    "Nhật ký dựng V18 17:26 22/12"
+   ],
+   "check": "joint-jump"
+  },
+  {
+   "id": "PH-11",
+   "status": "verified",
+   "versions": "Bản thử V10 và V13",
+   "error": "Lông xuyên qua áo.",
+   "cause": "Sợi lông dài quá ở vùng có áo, áo không nghiêng theo thân.",
+   "causeBasis": "Soi cận bản thử",
+   "fix": "Giới hạn chiều dài lông theo vùng cơ thể, cho áo nghiêng theo thân.",
+   "bad": "Bản thử V13 lúc chúi người",
+   "good": "V13",
+   "evidence": [
+    "Nhật ký dựng V10 15:59 20/12, V13 19:35 21/12"
+   ]
+  }
+ ]
+}

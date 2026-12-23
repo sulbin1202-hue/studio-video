@@ -2,6 +2,33 @@
 
 | ID | Mức | Vấn đề | Phase sửa |
 |---|---|---|---|
+| U1-aa | Minor | Thời lượng đề bài làm tròn 0,1 phút (`normalizeLength`), nên không đặt đúng 59 giây được; phải đặt 0,9 đến 1 phút | sau 2.1.3 |
+| U1-ab | Minor | Tự đoán rung tay trên footage lắp PC thật lệch với người xem ở 11/42 cảnh: bỏ sót 10, báo nhầm 1. Trong 10 cảnh bỏ sót, chống rung giúp được 5. Anh vẫn bật tắt tay từng shot | cần chỉnh ngưỡng theo số đo thật |
+| U1-y | Minor | Chống rung không khử được nhòe do rung và méo cuộn khung (rolling shutter). Rung quá mạnh thì chỉ bù một phần để không phóng quá 1,16 lần | theo góp ý của anh |
+| U1-z | Minor | Bản xếp tay chưa có chuyển cảnh, chữ, và chưa thêm được nhạc vào sau. Bản theo nhạc không đổi được độ dài và thứ tự shot vì điểm cắt bám nhịp | roadmap |
+| U1-w | Minor | Phiên bản thư viện Python (moderngl, numpy) chưa vào khóa mảnh phim; đổi thư viện thì phải xóa kho mảnh để dựng lại | luồng phim |
+| U1-r | Minor | Viền đen vừa có nhiễu vừa ám màu (ba kênh lệch hơn 3/255) chưa bị máy bắt. Nới thêm thì báo nhầm nền case tối | cần footage thật để chỉnh |
+| U1-s | Minor | Phim hamster: chương trình dựng không ghi số đo khớp tay cho 240/900 khung, nên hai mục xương tay ghi "chưa đo" | luồng phim |
+| U1-t | Minor | Mã dựng phim đã được anh xác nhận chạy với đủ quyền của app, không có hộp cát. Tìm mã phụ dựa vào tên tệp có trong mã, không bắt được tên ghép lúc chạy | sau UNIFY-01 |
+| U1-u | Observation | Băm toàn file tốn thời gian đọc đĩa ở lần đầu với footage 4K lớn; chưa đo trên máy anh | nghiệm thu Windows |
+| U1-v | Minor | Bài học Short giới thiệu PC chỉ vào đề bài nhân viên. Bộ xếp cảnh video mẫu chạy bằng công thức, không đọc | roadmap |
+| U1-p | Minor | Nhận diện CLIP tách đúng PC với cảnh không liên quan, nhưng nhãn từng linh kiện (quạt, RAM, tản nhiệt) còn lẫn nhau trên footage mẫu. Chưa thử footage thật | cần footage của anh |
+| U1-q | Minor | Máy không có WebGL2: văn phòng 3D báo "Không tải được WebGL2" đúng như thiết kế nhưng còn một lỗi ngầm trong trang 3D (`Cannot access 'unit' before initialization`) | luồng 3D |
+| U1-a | Major | 2.1.3 đã chạy trên một laptop Windows (app, engine, encoder AMD). Chưa thử: bộ cài máy chủ 0.9.0-h8.1, NVENC, máy PC ở nhà | nghiệm thu UNIFY-01 |
+| U1-x | Major | Bộ xếp cảnh theo nhạc không hiểu thứ tự lắp ráp. Đã có bản xếp tay theo thứ tự đoạn, nhưng máy vẫn chưa tự biết bước nào đã xong: người hoặc trợ lý phải chọn khúc | roadmap |
+| U1-b | Major | NVENC, AMF, QSV chưa chạy trên GPU thật. Mới kiểm logic chọn và lùi về CPU | nghiệm thu trên PC RTX 3060 Ti |
+| U1-c | Major | H8 production mới chạy qua mạng nội bộ của một máy Linux, chưa chạy laptop ↔ PC qua Tailscale | nghiệm thu UNIFY-01 |
+| U1-d | Major | Chưa dựng video nào bằng footage RGB thật và nhạc có bản quyền của anh. Kết quả benchmark là footage và nhạc tự tạo | cần anh cấp quyền |
+| U1-e | Major | Dựng bản xuất trên CPU mất 2 đến 3 lần thời lượng video (máy 4 nhân). GPU chỉ giúp phần mã hóa | sau UNIFY-01 |
+| U1-f | Minor | Video theo nhạc chưa có chữ và giọng (bước tùy chọn sau khi duyệt) | roadmap bước 3 |
+| U1-g | Minor | 9:16 chỉ có ở đường video theo nhạc; đường video có lời vẫn 16:9 | roadmap |
+| U1-h | Minor | Kho file đầu vào trên máy chủ chưa tự dọn | H8.2 |
+| U1-i | Minor | Model CLIP phải chép tay vào thư mục dữ liệu, app chưa có nút tải | sau UNIFY-01 |
+| U1-k | Major | Bài học và hồ sơ nhân vật đã được nạp vào nội dung giao việc (kiểm bằng AI giả). Chưa có lượt Claude thật nào, nên chưa biết nhân viên làm tốt hơn hay không | cần anh duyệt hạn mức |
+| U1-l | Major | Chương trình dựng phim hamster chưa chạy qua app trên Windows | nghiệm thu UNIFY-01 |
+| U1-m | Minor | Phim hamster: chăn cảnh ngủ trông như tấm phẳng; nhân vật ngủ mà vẫn mặc sơ mi, cà vạt | chờ góp ý của anh |
+| U1-n | Minor | Tên, tính cách, giọng nhân vật và ảnh mẫu của vợ, sếp chưa có. App ghi "chưa chốt" | chờ anh |
+| U1-o | Observation | Chưa có đường gọi CapCut, Seedance, Dreamina. App không giả lập | roadmap |
 | 211-a | Minor | 2.1.1: nhập studio cũ 2 cấp và track Giọng chưa thử trên Windows; track Giọng chưa có test hồi quy tự động | nghiệm thu 2.1.1 |
 | H8-a | Major | Bộ cài Windows + server chưa chạy trên Windows/PC thật (chỉ kiểm cú pháp PowerShell 7 và chạy server trên Linux) | H8 nghiệm thu |
 | H8-b | Major | GPU/NVENC/OOM/benchmark GPU chưa chạy trên GPU thật (cloud không có GPU; OOM chỉ test bằng worker giả lập) | H8 nghiệm thu trên PC |
@@ -9,7 +36,7 @@
 | H8-d | Minor | Không có keyring trên Linux thì token thiết bị chỉ giữ trong phiên (Windows dùng DPAPI) | — |
 | H8-e | Minor | "Tắt máy khi xong" chỉ lưu thiết lập, chưa thực hiện | H8 Phase 6 |
 | H8-f | Observation | Tab Máy chủ chưa có giao diện quản lý thiết bị đã ghép (API có: GET/DELETE /devices) | H8.1 |
-| H8-g | Warning | e2e/ui-ca-luong.mjs: bước render (video 12:56) quá giới hạn chờ 300 s trên máy cloud 4 luồng; main 8c03392 cũng dừng y hệt. Lỗi môi trường/giới hạn test, chưa thấy lỗi app | backlog test |
+| H8-g | Đã sửa | e2e/ui-ca-luong.mjs chờ tối đa 300 s nên dừng oan khi dựng video dài. 2.1.3: chỉ dừng khi 5 phút không có tiến độ mới, chạy hết 25/25 bước | xong |
 | H8-h | Warning | e2e/office-life.mjs lỗi "băng rôn họp demo" trên cả main 8c03392 (có sẵn, thuộc văn phòng 3D) | luồng 3D |
 | H7-HAM-a | Minor | Văn phòng 3D: FPS với lông nhiều lớp chưa đo trên máy anh (Medium ≈ 2,1 triệu đỉnh/khung) | H7 |
 | H7-HAM-b | Minor | Hamster đi 4 chân: tay trước có lúc ấn xuống sàn 2–3 cm | H7 |

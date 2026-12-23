@@ -48,3 +48,27 @@ Bin Studio Dev tách Stable: cấu hình, DB dự án, cache, log, fixture, thư
 
 ## I. H8 Remote AI Production Server (2.1.0, nhánh H8)
 Laptop: `ui/server.js` → IPC `server:*` (main.mjs) → `core/server-control.mjs` (URL + token mã hóa, Local mode) → `core/remote.mjs` (REST + SSE, Idempotency-Key). PC: `server/` (Node 22 thuần: `lib/api.mjs`, `lib/queue.mjs` SQLite bền, `lib/hardware.mjs`, `lib/budget.mjs`, `lib/qa.mjs`, `workers/`). Server không import gì từ `core/`, app chỉ import `server/workers/scenes.mjs` (dữ liệu mẫu EP001) và `server/app.mjs` trong test. Chi tiết: `server/docs/H8-ARCHITECTURE.md`.
+
+## C. 2.1.3 (UNIFY-01, đã làm)
+
+```
+Đề bài ──> hồ sơ sản xuất (core/production.mjs)
+             │
+   có lời ───┤──> luồng 12 bước cũ (doc, script, voice, edit, bộ dựng cũ)
+             │
+ không lời, ─┘──> core/sample.mjs
+ theo nhạc          brief → preflight → catalog + vision → music → planner → Canonical Timeline (ct/<hash>.json)
+                    → preview → sửa từng shot (ct-edit) → anh duyệt → bản xuất → qa → xuất
+                                        │
+                     engine LOCAL (core/engine) hoặc REMOTE (core/remote-engine → H8 server/workers/production)
+```
+
+- **Một nguồn thời lượng.** Với video theo nhạc, thời lượng chỉ lấy từ `ct.durationFrames`. Dự án loại này không có `p.tl` song song.
+- **Preview và bản xuất cùng một CT.** Bản xuất từ chối chạy nếu CT chưa duyệt hoặc đã đổi sau khi duyệt.
+- **Dựng theo mảnh.** Khóa mỗi mảnh tính từ nội dung shot, nguồn, cỡ hình và phiên bản engine. Sửa một shot chỉ làm hỏng khóa của mảnh có shot đó.
+- **Server dùng cùng mã `core/engine`.** Bộ cài chép thư mục này vào, không có bản engine thứ hai. File đầu vào gửi theo SHA-256, server tự tính lại trước khi nhận.
+- **Nhận diện nguồn** (`core/engine/identity.mjs`): SHA-256 toàn file, dùng chung cho nguồn, duyệt, cache và máy chủ. Kết quả băm được nhớ theo cỡ, giờ và inode; trước khi dựng thì băm lại từ đầu.
+- **Máy chủ không tin máy khách.** Timeline gửi đi không có đường dẫn hay trường nội bộ. Máy chủ tự tính dấu, đối chiếu danh sách nguồn, kiểm khuôn rồi mới mở media.
+- **Mã dựng phim** chỉ chạy khi dấu nội dung của mọi tệp mã trùng với lần anh xác nhận.
+- **Bài học Short giới thiệu PC** (`core/short-pc.mjs`) vào đề bài nhân viên của dự án 9:16 theo nhạc, kèm nhãn mức chắc chắn.
+- **Phim hoạt hình** (`core/animation/`): kỹ năng là dữ liệu JSON có phiên bản. Khi nhân viên nhận việc của dự án phim, `loadedFor()` nạp kỹ năng theo vai và hồ sơ nhân vật vào nội dung gửi đi, rồi ghi mã, phiên bản và dấu nội dung vào sổ lượt gọi.

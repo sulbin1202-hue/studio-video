@@ -15,3 +15,15 @@ Quyền hiện tại chỉ gồm closeout nhỏ, test cách ly được phép, s
 **Claude nhận lại vai Lead Developer** (Master Handover của Bin). H0 xong: [CLAUDE_RESUMPTION_REPORT](CLAUDE_RESUMPTION_REPORT.md) trên nhánh `claude/project-thread-dj4v4c` (c713e9a), Issue #7 READY_FOR_ARCHITECT. Claude đã đọc TEAM_PROTOCOL, CURRENT_STATUS, HANDOFF_HISTORY, V2_HANDOFF. Nhánh WIP cũ giữ nguyên, không merge; chỉ port có chọn lọc (smoke-dev, sửa getPath).
 
 **H1** trên `claude/h1-stabilization` (base 05c7183): a3186dd, b8804b3, b22b8af, 648d32c, 6bf6336. Giao Codex kiểm Windows → ChatGPT review → Bin. Xem [H1_STABILIZATION](QA_REPORTS/H1_STABILIZATION.md).
+
+# UNIFY-01 · 23/12/2026
+
+**Claude (Lead Developer) → ChatGPT/Codex (Independent Architect & QA) → anh Bin.** Nhánh `claude/project-thread-ewmjrj`, nền main 7173b90, commit kiểm thử ceefba4, bản 2.1.3. Hồ sơ: [UNIFY_01_HANDOFF](UNIFY_01_HANDOFF.md), [UNIFY_01_INVENTORY](UNIFY_01_INVENTORY.md). Nhận từ ChatGPT: hồ sơ kiến thức phim Bin & Friends ngày 23/12, đối chiếu ở [ANIMATION_SOURCE_INVENTORY](../animation/ANIMATION_SOURCE_INVENTORY.md).
+
+# UNIFY-01, sửa vòng 1 · 23/12/2026
+
+**Claude → ChatGPT/Codex kiểm định lại → anh Bin.** Trả lời CHANGES_REQUIRED trên PR #24. Commit kiểm thử 6986105. Hồ sơ: [UNIFY_01_FIX_1](QA_REPORTS/UNIFY_01_FIX_1.md).
+
+# UNIFY-01, sửa vòng 2 · 23/12/2026
+
+**Claude → ChatGPT/Codex → anh Bin.** R2-01 đến R2-04, commit kiểm thử d279f16. Hồ sơ: [UNIFY_01_FIX_2](QA_REPORTS/UNIFY_01_FIX_2.md).

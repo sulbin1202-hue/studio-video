@@ -62,13 +62,17 @@ let n = 0;
 const shot = async (name) => w.screenshot({path: path.join(shots, `${String(++n).padStart(2, '0')}-${name}.png`), fullPage: false});
 const calls = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).length : 0);
 const view = () => w.evaluate(() => window.bs.project(window.__ch, window.__id));
+// Chờ xong việc. Dừng khi 5 phút liền KHÔNG có tiến độ mới, không dừng chỉ vì video dài trên máy chậm.
 async function idle() {
+  let last = '';
   for (let k = 0; k < 600; k++) {
     const v = await view();
     if (v && !v.project.busy) return v;
+    const now = JSON.stringify(v?.progress || '');
+    if (now !== last) [last, k] = [now, 0];
     await w.waitForTimeout(500);
   }
-  throw new Error('chờ quá lâu');
+  throw new Error('5 phút không có tiến độ mới: ' + last);
 }
 const rail = (k) => w.click(`[data-sel="${k}"]`);
 async function confirmRun(btn) {

@@ -1,0 +1,72 @@
+{
+ "schema": "bin-skill/1",
+ "version": "1.0.0",
+ "date": "2026-12-23",
+ "id": "video-editing",
+ "title": "Video Editing",
+ "vi": "Dựng phim",
+ "roles": [
+  5,
+  7
+ ],
+ "goal": "Bản xuất cuối đúng như bản đã duyệt, không cháy màu, không vỡ hình, sửa cảnh nào chỉ đổi cảnh đó.",
+ "process": [
+  "Khóa hình trước, hiệu ứng thêm sau cùng và so có, không có.",
+  "Render theo cảnh. Sửa cảnh nào render lại cảnh đó và hai mối nối của nó.",
+  "Quét TOÀN BỘ khung của file xuất, không chỉ các khung thử.",
+  "Giữ bản cũ thành dự án riêng để so."
+ ],
+ "acceptance": [
+  "Không khung nào cháy sáng hoặc vỡ hình.",
+  "Đủ số khung, đúng cỡ hình, đúng thời lượng.",
+  "Các cảnh không sửa giữ nguyên từng khung."
+ ],
+ "lessons": [
+  {
+   "id": "VE-01",
+   "status": "verified",
+   "versions": "V2 → V3",
+   "error": "Cảnh cuối cháy màu vàng xanh.",
+   "cause": "Hiệu ứng \"Tỏa sáng kiểu mơ màng\" từ 27,08 đến 28,97 giây. Hình gốc còn đủ chi tiết.",
+   "causeBasis": "Bật, tắt từng hiệu ứng và so hình gốc",
+   "fix": "Bỏ hiệu ứng, kiểm màu trên bản xuất.",
+   "bad": "V2 giây 27 đến 29",
+   "good": "V3",
+   "evidence": [
+    "Góp ý của anh 20/12 13:29 trên bản V2, kèm ảnh",
+    "desktop.jpg"
+   ],
+   "check": "burned"
+  },
+  {
+   "id": "VE-02",
+   "status": "verified",
+   "versions": "Bản render đầu V18",
+   "error": "Vỡ hình ở áo và mặt trong hai giây cuối, khung thử riêng không thấy.",
+   "cause": "Render dài làm lỗi bộ nhớ đồ họa.",
+   "causeBasis": "Render lại cảnh cuối thì hết, có thêm bước kiểm bộ nhớ",
+   "fix": "Render theo cảnh, quét mọi khung của file dài, render lại cảnh lỗi.",
+   "bad": "diagnostic18-GPU-error.mp4",
+   "good": "V18 bản giao",
+   "evidence": [
+    "glitch18.py",
+    "Nhật ký dựng V18 17:31 22/12"
+   ],
+   "check": "glitch"
+  },
+  {
+   "id": "VE-03",
+   "status": "verified",
+   "versions": "V3 đến V18",
+   "error": "Bản 4K không nét hơn.",
+   "cause": "File 4K phóng từ nguồn 720p hoặc Full HD.",
+   "causeBasis": "Báo cáo từng bản",
+   "fix": "Ghi rõ độ phân giải gốc, không gọi bản phóng là 4K thật.",
+   "bad": "Gọi bản phóng là 4K",
+   "good": "Ghi \"nâng từ Full HD\"",
+   "evidence": [
+    "Báo cáo V3 đến V18"
+   ]
+  }
+ ]
+}

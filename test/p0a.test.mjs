@@ -309,12 +309,30 @@ test('C4 changing source during render never promotes output',async()=>{
  assert.equal(studio.reviewApprove({...C,id}).ok,true)
  const task=studio.render({...C,id,confirmed:true})
  assert.ok(task.ok)
+ // Đợi app đã ghi nhận nguồn và cắt xong đoạn đầu, rồi mới đổi 1 byte (giữ nguyên cỡ và giờ sửa).
+ const cut=()=>fs.readdirSync(env.data,{recursive:true}).some(f=>/[\\/]doan[\\/][^\\/]+$/.test(String(f)))
+ for(let i=0;i<600&&!cut();i++)await new Promise(r=>setTimeout(r,10))
+ assert.ok(cut(),'chưa cắt đoạn nào')
+ const old=fs.statSync(src), b=fs.readFileSync(src)
+ b[b.length-1]^=1
+ fs.writeFileSync(src,b)
+ fs.utimesSync(src,old.atime,old.mtime)
+ const result=await task.done
+ assert.match(result.error,/STALE/)
+ assert.ok(!result.render)
+})
+test('C4 touching the source without changing its content keeps the render',async()=>{
+ const env=setup(), {studio,src}=env
+ const {C,id}=makeProject(env)
+ assert.equal(studio.reviewApprove({...C,id}).ok,true)
+ const task=studio.render({...C,id,confirmed:true})
+ assert.ok(task.ok)
  await Promise.resolve()
  const now=new Date(Date.now()+90000)
  fs.utimesSync(src,now,now)
  const result=await task.done
- assert.match(result.error,/STALE/)
- assert.ok(!result.render)
+ assert.equal(result.error||'','')
+ assert.ok(result.render)
 })
 test('J1 late job must not overwrite newer state',async()=>{
  const env=setup(), {studio,data,ch}=env

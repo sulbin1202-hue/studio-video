@@ -5,7 +5,8 @@
 // (P0-VIDEO-DURATION-01). Từ bản này, thời lượng từng câu (beat) do HỒ SƠ quyết định:
 //   NARRATION_DRIVEN  lời dẫn dắt: beat dài bằng lời đọc (giọng thật nếu đã lồng tiếng), hình co giãn theo lời. (Như cũ.)
 //   VISUAL_DRIVEN     hình dẫn dắt: beat dài bằng tổng shot (giây nguồn / tốc độ) trừ phần chồng chuyển cảnh.
-//   MUSIC_DRIVEN      như VISUAL_DRIVEN, thêm nhạc bắt buộc. Khớp nhịp tự động CHƯA có trong engine (xem CAPABILITIES).
+//   MUSIC_DRIVEN      nhạc dẫn dắt. Khớp nhịp + không lời: đi đường "Video mẫu theo nhạc" (core/sample.mjs, Canonical Timeline).
+//                     Dự án cũ đã có timeline: giữ đường dựng cũ, không khớp nhịp tự động (xem CAPABILITIES).
 //   HYBRID            beat có lời tính theo lời, beat lời rỗng (montage) tính theo hình.
 // Mọi chỗ tính thời lượng (ước tính kịch bản, xem nháp, timeline, cổng duyệt, kế hoạch render, kiểm file sau render)
 // đều đi qua các hàm ở đây. Không chỗ nào được tự tính lại theo số chữ.
@@ -50,7 +51,8 @@ export const TRANSITION_MIN = 0.1;
 export const TRANSITION_MAX = 1.5;
 // Hiệu ứng màu/vào cảnh engine render thật (core/edit.mjs renderJobs). clean = không hiệu ứng.
 export const EFFECTS = Object.freeze({clean: 'Không hiệu ứng', warm: 'Tông ấm', mono: 'Đen trắng', contrast: 'Tăng tương phản', fade: 'Hiện dần từ đen'});
-// Năng lực engine. false = CHƯA CÓ, phải báo anh trước khi tốn token, không được giả lập.
+// Năng lực của đường dựng theo kịch bản (ffmpeg). false = đường này KHÔNG làm được, phải báo anh trước khi tốn token.
+// Đường "Video mẫu theo nhạc" có sổ năng lực riêng: core/engine/registry.mjs.
 export const CAPABILITIES = Object.freeze({
   beatMap: false, // phân tích nhịp nhạc (beat/onset) để đặt điểm cắt
   speedRamp: false, // đổi tốc độ trong một shot
@@ -99,9 +101,20 @@ export function productionOf(p) {
     reveal: typeof pr.reveal === 'boolean' ? pr.reveal : !speechy,
     style: str(pr.style, 120),
     editingStyle: str(pr.editingStyle, 120),
-    resolution: '1920x1080',
-    aspect: '16:9',
+    allFinished: pr.allFinished === true,
+    rgbOn: pr.rgbOn === true,
+    pin: str(pr.pin, 120),
+    vision: pr.vision === 'pc' ? 'pc' : '',
+    resolution: pr.aspect === '9:16' ? '1080x1920' : '1920x1080',
+    aspect: pr.aspect === '9:16' ? '9:16' : '16:9',
   };
+}
+// Video không lời khớp nhịp đi đường Canonical Timeline. Dự án đã dựng timeline cũ thì giữ nguyên đường cũ
+// cho tới khi anh bấm dựng video mẫu.
+export function sampleMode(p) {
+  const prod = productionOf(p);
+  if (prod.profile !== 'MUSIC_DRIVEN' || !prod.beatSync || prod.voice || prod.subtitle) return false;
+  return !!p.sample || !(p.script || p.tl);
 }
 export const lengthOfP = (p) => lengthOf(p);
 
@@ -201,6 +214,8 @@ export function eligibleSegments(p, segments) {
 export function capabilityNotices(p) {
   const prod = productionOf(p);
   const out = [];
+  if (sampleMode(p)) return out;
+  if (prod.aspect === '9:16') out.push({code: 'aspect-unsupported', kind: 'blocker', label: 'Khung dọc 9:16 chỉ có ở kiểu Nhạc dẫn dắt, không lời', detail: 'Đường dựng theo kịch bản chỉ xuất 16:9. Anh đổi về 16:9 hoặc đổi kiểu sản xuất.'});
   if (prod.profile === 'MUSIC_DRIVEN' && prod.beatSync && !CAPABILITIES.beatMap)
     out.push({code: 'beat-sync-unsupported', label: 'Khớp nhịp nhạc tự động chưa có trong engine', detail: 'App chưa phân tích nhịp (beat map) của bài nhạc. Điểm cắt đặt theo độ dài shot, không tự rơi đúng phách. Anh chỉnh tay trên timeline hoặc ghi lý do chấp nhận.'});
   return out;
@@ -215,7 +230,7 @@ export function planIssues(p, segments) {
     const bad = [...new Set((p.script?.scenes || []).flatMap((sc) => sc.beats.flatMap((b) => (b.footage || []).map((f) => f.id))))].filter((id) => !ok.has(id));
     if (bad.length) out.push({code: 'source-policy', kind: 'blocker', label: 'Có shot ngoài chính sách nguồn của brief', detail: `${SOURCE_POLICIES[prod.sourcePolicy]}: ${bad.slice(0, 5).join(', ')}`});
   }
-  for (const n of capabilityNotices(p)) out.push({...n, kind: 'exception'});
+  for (const n of capabilityNotices(p)) out.push({kind: 'exception', ...n});
   return out;
 }
 
@@ -234,7 +249,7 @@ export function durationLedger(p, {segments = [], script = p?.script, tl = p?.tl
     availableSourceSec: sumDur(usable),
     eligibleSourceSec: sumDur(eligibleSegments(p, segments)),
     selectedFootageSec: r2(footage.reduce((a, f) => a + srcSecOf(f), 0)),
-    plannedSec: tl?.clips?.length ? timelineVideoSec(tl) : plan ? r2(plan.totalSec) : 0,
+    plannedSec: p?.sample && sampleMode(p) ? r2(p.sample.sec) : tl?.clips?.length ? timelineVideoSec(tl) : plan ? r2(plan.totalSec) : 0,
     scriptSec: plan ? r2(plan.totalSec) : 0,
     voiceSec: r2((voice?.beats || []).reduce((a, v) => a + (v?.file && v.dur > 0 ? v.dur : 0), 0)),
     musicSec: null, // chưa đo file nhạc (nhạc được lặp cho đủ video)

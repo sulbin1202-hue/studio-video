@@ -1,0 +1,100 @@
+{
+ "schema": "bin-skill/1",
+ "version": "1.0.0",
+ "date": "2026-12-23",
+ "id": "character-acting",
+ "title": "Character Acting",
+ "vi": "Diễn xuất nhân vật",
+ "roles": [
+  3,
+  4,
+  7
+ ],
+ "goal": "Người xem hiểu nhân vật muốn gì và cảm thấy gì ngay cả khi tắt tiếng.",
+ "process": [
+  "Mỗi cảnh ghi: nhân vật muốn gì, điều gì cản, phản ứng thấy được bằng mắt, đầu, tay.",
+  "Đi theo thứ tự: mắt nhìn, đầu quay, thân xoay, rồi tay mới làm.",
+  "Chia hành động dài thành các nhịp. Không giữ một tư thế quá lâu.",
+  "Soi riêng lông mày và mí mắt ở góc nghiêng: phối cảnh có thể biến nét dịu dàng thành cau có."
+ ],
+ "acceptance": [
+  "Tắt tiếng vẫn kể lại được cảm xúc của từng cảnh.",
+  "Không đồ vật nào che mắt hoặc miệng lúc diễn.",
+  "Nét mặt đúng cảm xúc ghi trong storyboard, cả ở góc nghiêng."
+ ],
+ "lessons": [
+  {
+   "id": "AC-01",
+   "status": "verified",
+   "versions": "V2 → V3",
+   "error": "Cảm xúc chưa rõ, hành động chưa có chủ đích.",
+   "cause": "Động tác chạy theo thời gian chứ không phản ứng với sự việc trong cảnh.",
+   "causeBasis": "So V2 và V3",
+   "fix": "Gắn mỗi động tác với nguyên nhân: nhìn đồng hồ, vẫy xe, cúi đầu xin lỗi, gửi báo cáo, đọc tin nhắn của vợ.",
+   "bad": "V2: tám cảnh minh họa rời nhau",
+   "good": "V3: mỗi cảnh có việc cụ thể và phản ứng",
+   "evidence": [
+    "Góp ý của anh 20/12 13:29 trên bản V2",
+    "Báo cáo V3"
+   ]
+  },
+  {
+   "id": "AC-02",
+   "status": "verified",
+   "versions": "V2 bản thử",
+   "error": "Đồ vật che nét diễn: lưng ghế che khung đầu, laptop che mặt buồn.",
+   "cause": "Đặt vật trước khi đặt mắt nhân vật.",
+   "causeBasis": "Xem khung thử V2",
+   "fix": "Đặt mặt trước, rồi hạ hoặc dời đồ vật và máy quay.",
+   "bad": "Laptop cao ngang miệng",
+   "good": "Laptop hạ thấp, thấy trọn mặt",
+   "evidence": [
+    "Nhật ký dựng V2 13:23 20/12"
+   ]
+  },
+  {
+   "id": "AC-03",
+   "status": "partial",
+   "versions": "V7 → V8",
+   "error": "Cảnh kết đứng một tư thế quá lâu.",
+   "cause": "Cảnh ôm chỉ có một tư thế.",
+   "causeBasis": "Xem lại V7",
+   "fix": "Chia ba nhịp: đến gần, khép mắt hôn, tựa má.",
+   "bad": "V7",
+   "good": "V8 có ba nhịp, anh vẫn yêu cầu tự nhiên hơn",
+   "evidence": [
+    "Góp ý của anh 20/12 15:22 trên bản V7",
+    "Nhật ký dựng V8"
+   ]
+  },
+  {
+   "id": "AC-04",
+   "status": "partial",
+   "versions": "V9 → V10",
+   "error": "Lúc dừng lại thân cứng, dễ có cảm giác trượt.",
+   "cause": "Dừng mà không dồn trọng lượng lên chân trụ rồi mới xoay người.",
+   "causeBasis": "Xem chậm V9",
+   "fix": "Hai bước cuối dồn trọng lượng lên chân trụ, xoay người, rồi nhìn đồng hồ.",
+   "bad": "V9",
+   "good": "V10",
+   "evidence": [
+    "Nhật ký dựng V10",
+    "Góp ý của anh 21/12 18:36 trên bản V10"
+   ]
+  },
+  {
+   "id": "AC-05",
+   "status": "proposed",
+   "versions": "V18",
+   "error": "Lông mày hai vợ chồng chụm xuống trong cảnh ôm, nhìn như đang giận.",
+   "cause": "Đường lông mày bám mặt cong nên đầu trong trông thấp hơn khi mặt quay nghiêng.",
+   "causeBasis": "Claude xem khung giây 28 của V18 ngày 23/12, anh chưa góp ý điểm này",
+   "fix": "Nâng đầu trong lông mày khi mặt quay nghiêng trong cảnh tình cảm.",
+   "bad": "V18 giây 28",
+   "good": "Chờ anh duyệt bản sửa",
+   "evidence": [
+    "V18 giây 24 đến 30"
+   ]
+  }
+ ]
+}

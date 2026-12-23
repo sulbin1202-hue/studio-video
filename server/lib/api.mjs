@@ -11,6 +11,7 @@ import {summary as budgetSummary} from './budget.mjs';
 import {PROVIDERS, checkComfyUI} from './providers.mjs';
 import {SERVER_VERSION} from './config.mjs';
 import {STATES} from './states.mjs';
+import {receive, hasAsset, isRef} from './assets.mjs';
 
 const MAX_BODY = 1 << 20;
 
@@ -48,10 +49,10 @@ export function createApi({db, cfg, queue, startedAt, events}) {
   ping.unref();
 
   const routes = [];
-  const route = (method, pattern, handler, {auth = true} = {}) => {
+  const route = (method, pattern, handler, {auth = true, raw = false} = {}) => {
     const keys = [];
     const re = new RegExp('^' + pattern.replace(/:(\w+)/g, (_, k) => (keys.push(k), '([^/]+)')) + '$');
-    routes.push({method, re, keys, handler, auth});
+    routes.push({method, re, keys, handler, auth, raw});
   };
 
   route('GET', '/api/v1/health', () => ({ok: true, service: 'bin-studio-server', name: cfg.name, version: SERVER_VERSION, time: Date.now(), uptimeSec: Math.round((Date.now() - startedAt) / 1000)}), {auth: false});
@@ -105,6 +106,15 @@ export function createApi({db, cfg, queue, startedAt, events}) {
     }
     return null;
   });
+  // File đầu vào cho việc dựng: hỏi server đã có chưa rồi mới gửi. Body là nội dung file, không qua JSON.
+  route('POST', '/api/v1/assets/check', async ({body}) => {
+    const list = Array.isArray(body.files) ? body.files.slice(0, 1000) : [];
+    if (!list.every(isRef)) throw new JobError('BAD_INPUT', 'Danh sách file không hợp lệ.');
+    const missing = [];
+    for (const f of list) if (!(await hasAsset(cfg, f))) missing.push({sha: f.sha, ext: f.ext});
+    return {ok: true, missing};
+  });
+  route('PUT', '/api/v1/assets/:sha', async ({p, url, req}) => ({ok: true, ...(await receive(cfg, {sha: p.sha, ext: url.searchParams.get('ext')}, req))}), {raw: true});
   route('GET', '/api/v1/settings', () => ({ok: true, settings: loadSettings(db), storage: {dataRoot: cfg.dataRoot, archiveRoot: cfg.archiveRoot}}));
   route('PUT', '/api/v1/settings', ({body}) => ({ok: true, settings: saveSettings(db, body)}));
   route('GET', '/api/v1/budget', () => ({ok: true, ...budgetSummary(db), ledger: db.prepare('SELECT * FROM cost_ledger ORDER BY id DESC LIMIT 200').all()}));
@@ -138,7 +148,7 @@ export function createApi({db, cfg, queue, startedAt, events}) {
     const m = r.re.exec(url.pathname);
     const p = Object.fromEntries(r.keys.map((k, i) => [k, m[i + 1]]));
     try {
-      const body = ['POST', 'PUT'].includes(req.method) ? await readBody(req) : {};
+      const body = !r.raw && ['POST', 'PUT'].includes(req.method) ? await readBody(req) : {};
       const out = await r.handler({req, res, url, p, body, device});
       if (out === null) return;
       if (out && out.status && out.body) return send(res, out.status, out.body);

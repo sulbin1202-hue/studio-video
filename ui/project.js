@@ -78,6 +78,7 @@
 
   // Bước nào anh mở được: đã tới, và các bước sau kịch bản cần kịch bản đã duyệt.
   function reachable(p, n) {
+    if (cur.view.sample) return window.BSSample.reachable(cur.view, n);
     if (n > p.step) return false;
     if (n >= 7 && !p.approvedAt) return false;
     return true;
@@ -102,7 +103,11 @@
       return;
     }
     const p = v.project;
+    const S = v.sample ? window.BSSample : null;
+    const steps = S ? S.steps(v) : v.steps;
+    if (S && (!cur.sel || !reachable(p, cur.sel) || !steps.some((x) => x.n === cur.sel))) cur.sel = S.current(v);
     if (!cur.sel || !reachable(p, cur.sel)) cur.sel = Math.min(p.step, p.approvedAt ? 13 : 6);
+    const at = S ? S.current(v) : p.step;
     $('#projTitle').textContent = p.title;
     $('#projArchive').textContent = p.archived ? 'Đưa lại vào Đang làm' : 'Xếp vào Đã làm';
     const pr = v.progress;
@@ -115,14 +120,14 @@
     player = null;
     tview = null;
     releaseMedia(box);
-    const rail = v.steps
+    const rail = steps
       .map((s) => {
         const ok = reachable(p, s.n);
-        const st = s.n < p.step ? 'done' : s.n === p.step ? 'now' : 'later';
-        return `<button class="rail-i ${st} ${s.n === cur.sel ? 'on' : ''}" data-sel="${s.n}" ${ok ? '' : 'disabled'}><span class="num">${s.n < p.step ? '✓' : s.n}</span><span class="lb">${esc(s.label)}</span>${s.cost ? `<span class="cost ${s.cost}">${COST[s.cost]}</span>` : ''}<span class="nt">${esc(stepNote(p, s.n))}</span></button>`;
+        const st = s.n < at ? 'done' : s.n === at ? 'now' : 'later';
+        return `<button class="rail-i ${st} ${s.n === cur.sel ? 'on' : ''}" data-sel="${s.n}" ${ok ? '' : 'disabled'}><span class="num">${s.n < at ? '✓' : s.no || s.n}</span><span class="lb">${esc(s.label)}</span>${s.cost ? `<span class="cost ${s.cost}">${COST[s.cost]}</span>` : ''}<span class="nt">${esc(stepNote(p, s.n))}</span></button>`;
       })
       .join('');
-    const s = v.steps[cur.sel - 1];
+    const s = steps.find((x) => x.n === cur.sel);
     const B = v.budget;
     const policy=p.settings?.requirements||{};
     const lenBar = `<div class="lenbar ${B.status}"><b>Độ dài anh đặt: ${esc(v.length.label)}</b>
@@ -134,11 +139,16 @@
       <label>Nguồn <select id="briefSource">${Object.entries(v.productionInfo?.sourcePolicies||{}).map(([k,l])=>`<option value="${k}" ${v.production?.sourcePolicy===k?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
       <label><input type="checkbox" id="briefReveal" ${v.production?.reveal?'checked':''}>Khoe sản phẩm hoàn thiện ngay từ đầu</label>
       <label><input type="checkbox" id="briefBeat" ${v.production?.beatSync?'checked':''}>Cần khớp nhịp nhạc</label></div>
+      ${v.sample||v.production?.profile==='MUSIC_DRIVEN'?`<div class="row"><label>Khung hình <select id="briefAspect"><option value="16:9">Ngang 16:9</option><option value="9:16" ${v.production?.aspect==='9:16'?'selected':''}>Dọc 9:16</option></select></label>
+      <label><input type="checkbox" id="briefFinished" ${v.production?.allFinished?'checked':''}>Mọi footage đã chọn là máy đã hoàn thiện</label>
+      <label><input type="checkbox" id="briefRgb" ${v.production?.rgbOn?'checked':''}>Chỉ dùng cảnh đang bật LED</label>
+      <label><input type="checkbox" id="briefVision" ${v.production?.vision?'checked':''}>Máy nhận diện sản phẩm trong khung</label>
+      <label>Mở đầu bằng <select id="briefPin"><option value="">máy tự chọn</option>${v.library.map(x=>`<option value="${esc(x.id)}" ${v.production?.pin===x.id?'selected':''}>${esc(x.mota)}</option>`).join('')}</select></label></div>`:''}
       ${(v.productionInfo?.notices||[]).map(n=>`<p class="warns-line">${esc(n.label)}: ${esc(n.detail)}</p>`).join('')}
       <p>Thay đổi yêu cầu cần duyệt lại. Nếu lệch nhiều, sửa cảnh ở bước 6 hoặc bổ sung nguồn trước khi đổi mục tiêu.</p></details>
       <span class="muted small">${esc(B.text)}</span>${v.analysis ? `<span class="pill ${v.analysis.length.ok ? '' : 'warn'}">${esc(v.analysis.length.text)}</span>` : ''}</div>`;
     box.innerHTML = `<button id="openStudio" class="primary">Văn phòng 3D · Phòng sản xuất</button>${banner}${lenBar}<div class="ed"><nav class="rail">${rail}<p class="muted small rail-n">AI = tốn hạn mức Claude, credit = tốn credit giọng. App luôn hỏi trước khi chạy.</p></nav>
-      <div class="pane"><h2 class="pane-h">${s.n}. ${esc(s.label)}</h2>${guideHtml(v, cur.sel)}${panel(v, cur.sel)}</div></div>
+      <div class="pane"><h2 class="pane-h">${s.no || s.n}. ${esc(s.label)}</h2>${guideHtml(v, cur.sel)}${panel(v, cur.sel)}</div></div>
       <details class="box"><summary>Nhật ký dự án</summary><ul class="log">${p.log
         .slice()
         .reverse()
@@ -151,7 +161,7 @@
       render();
     }));
     $('#pClear')?.addEventListener('click', () => call(window.bs.projectRerun(...C())));
-    $('#lenSave')?.addEventListener('click', () => call(window.bs.projectLength(...C(), Number($('#lenA').value), Number($('#lenB').value),Object.fromEntries([...box.querySelectorAll('[data-required]')].map(x=>[x.dataset.required,x.checked])),$('#briefFormat').value,{profile:$('#briefProfile').value,sourcePolicy:$('#briefSource').value,reveal:$('#briefReveal').checked,beatSync:$('#briefBeat').checked})));
+    $('#lenSave')?.addEventListener('click', () => call(window.bs.projectLength(...C(), Number($('#lenA').value), Number($('#lenB').value),Object.fromEntries([...box.querySelectorAll('[data-required]')].map(x=>[x.dataset.required,x.checked])),$('#briefFormat').value,{profile:$('#briefProfile').value,sourcePolicy:$('#briefSource').value,reveal:$('#briefReveal').checked,beatSync:$('#briefBeat').checked,...($('#briefAspect')?{aspect:$('#briefAspect').value,allFinished:$('#briefFinished').checked,rgbOn:$('#briefRgb').checked,vision:$('#briefVision').checked?'pc':'',pin:$('#briefPin').value}:{})})));
     $('#briefFormat')?.addEventListener('change',e=>{box.querySelector('[data-required=voice]').checked=e.target.value!=='cinematic'});
     // Kiểu sản xuất đặt sẵn các thành phần hợp lý (anh vẫn tick lại được trước khi lưu).
     $('#briefProfile')?.addEventListener('change',e=>{
@@ -173,6 +183,8 @@
     const done = (text, go) => ({kind: 'done', text, go});
     const todo = (text, hit) => ({kind: 'todo', text, hit});
     if (p.busy) return {kind: 'wait', text: 'App đang làm việc (xem thanh vàng phía trên). Anh chờ xong rồi làm tiếp, không cần bấm lại.'};
+    const own = v.sample && window.BSSample.guide(v, n);
+    if (own) return own;
     switch (n) {
       case 1:
         return done('Ý tưởng đã lưu. Bước tiếp: chọn footage cho video này.', 2);
@@ -240,7 +252,7 @@
   function guideHtml(v, n) {
     const g = guideOf(v, n);
     const icon = g.kind === 'done' ? '✓' : g.kind === 'wait' ? '⏳' : '👉';
-    const go = g.go ? `<button class="primary pulse" data-go="${g.go}">Tiếp: bước ${g.go} →</button>` : '';
+    const go = g.go ? `<button class="primary pulse" data-go="${g.go}">Tiếp: bước ${v.sample ? window.BSSample.steps(v).find((x) => x.n === g.go)?.no : g.go} →</button>` : '';
     return `<div class="guide ${g.kind}"><span class="g-ic">${icon}</span><div class="g-t"><b>${g.kind === 'done' ? 'Xong bước này' : g.kind === 'wait' ? 'Đang chạy' : 'Việc cần làm'}</b><div>${esc(g.text)}</div></div>${go}</div>`;
   }
   // Trạng thái trích ảnh của clip máy: ok = có ảnh, fail = trích không ra ảnh, missing = chưa trích.
@@ -319,6 +331,8 @@
   // ================= Nội dung từng bước =================
   function panel(v, n) {
     const p = v.project;
+    const own = v.sample && window.BSSample.panel(v, n, dis());
+    if (own != null && own !== false) return own;
     switch (n) {
       case 1:
         return `<p>${esc(p.idea).replace(/\n/g, '<br>')}</p><p class="muted small">Độ dài anh đặt: ${v.length.label}${p.wantSurvey ? ' · có Phòng Khảo sát' : ''}</p>${mauHtml(p)}`;
@@ -641,6 +655,7 @@
 
   function wire(v, n) {
     const p = v.project;
+    if (v.sample) window.BSSample.wire(v, {call, C, reload: () => P.reload()});
     $('#jumpScene')?.addEventListener('change',e=>{
       const i=e.target.value;
       if(i==='')return;

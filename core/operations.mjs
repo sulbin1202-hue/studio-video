@@ -1,3 +1,4 @@
+import {filmOp,filmView} from './animation/film.mjs';
 import {impact} from './dependencies.mjs';
 import {addFiles} from './nguon.mjs';
 import {training,weekly} from './academy.mjs';
@@ -44,6 +45,7 @@ export async function operate({data,studio,open,bin,publish},a){
  if(a.op==='info')return {segments:studio.sourceMap(studio.ctxFor(a.channelId,p)),...workspace(dir,db=>{weekly(db,p);return dashboard(db)}),backups:visible(path.join(dir,'snapshots'))};
  requireValue(p.rev===a.rev&&!p.busy&&!studio.isBusy(a.channelId,a.id),'Dự án đang chạy hoặc đã đổi, mở lại.');
  if(['connect','upload','publish'].includes(a.op))return publish({p,dir,channel:studio.ctxFor(p.channelId,p).channel,op:a.op});
+ if(a.op==='film-render'||a.op==='film-cancel')throw Error('Dùng nút dựng phim.');
  if(a.op==='impact')return {affected:impact(a.change)};
  if(a.op==='backup')return {file:backupProject(dir)};
  if(a.op==='package'){
@@ -93,7 +95,12 @@ export async function operate({data,studio,open,bin,publish},a){
    if(a.op==='note')return {};
    return {rev:writeHead(db,{...p,publication:{decision:verdict,artifactId:p.render.artifactId,at:now,qa,rights:a.rights===true,title:text(a.title,100),description:text(a.description,4500)}},a.op).rev};
   }
+  if(a.op==='film')return filmView(p,data,db);
   let next;
+  if(String(a.op).startsWith('film-')){
+   const r=filmOp(p,a,{dataDir:data,db});log();
+   return r.next?{rev:writeHead(db,r.next,a.op).rev,film:true}:r.result;
+  }
   if(a.op==='revision'||a.op==='restore'){
    const old=restore||JSON.parse(db.prepare('SELECT snapshot FROM revisions WHERE rev=?').get(a.target)?.snapshot||'null');
    requireValue(old?.ownerId===p.ownerId&&!old.busy,'Không thể phục hồi');

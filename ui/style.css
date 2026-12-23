@@ -234,3 +234,25 @@ table.khung td:first-child { white-space: nowrap; }
 .chip{background:#0f1218;border:1px solid var(--line);color:inherit;border-radius:14px;padding:3px 10px;font-size:12px;cursor:pointer}
 .chip b{color:var(--muted);font-weight:600;margin-left:2px}
 .chip.on{border-color:var(--red);background:#2a1214}
+
+/* Video mẫu theo nhạc */
+.rail-i .lb{min-width:0;overflow-wrap:anywhere}
+.sm-shots td{vertical-align:middle}
+.sm-shots td:last-child{display:flex;flex-wrap:wrap;gap:4px}
+.sm-shots button.small{padding:4px 8px}
+.sm-shots .bad{color:var(--red)}
+.sm-work{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+.sm-stage{position:relative;flex:1 1 420px;min-width:0}
+.sm-work.tall .sm-stage{flex:0 0 auto}
+.sm-work.tall video.final{width:auto;height:min(68vh,640px);aspect-ratio:9/16}
+.sm-work .sm-form{flex:1 1 200px;min-width:0}
+.sm-form h3{flex-basis:100%;margin:0}
+.sm-stage #smDot{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 2px #000,0 0 0 1px #000 inset;pointer-events:none}
+.sm-form{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;padding:8px 0}
+.sm-form label{display:flex;flex-direction:column;gap:4px}
+.sm-form label.inline{flex-direction:row;align-items:center}
+.sm-form input[type=number]{width:90px}
+.sm-form select,.sm-form input[type=range]{max-width:100%}
+.sm-form label{max-width:100%}
+.sm-form p,.sm-form .row{flex:1 1 100%;min-width:0;flex-wrap:wrap}
+.sm-form button{white-space:normal;max-width:100%}

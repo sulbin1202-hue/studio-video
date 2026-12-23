@@ -40,7 +40,7 @@ export function event(db,rev,kind,job=null,role=null){
  db.prepare('INSERT INTO events(rev,job,role,kind,at) VALUES(?,?,?,?,?)').run(rev,job,role,kind,Date.now());
 }
 export function stamp(p){
- return digest([p.priority,p.script?.scenes,p.settings,p.tl,p.voice,p.nguon?.clips?.map(x=>[x.key,x.file,x.dur]),p.mix]);
+ return digest([p.priority,p.script?.scenes,p.settings,p.tl,p.voice,p.nguon?.clips?.map(x=>[x.key,x.file,x.dur]),p.mix,...(p.sample?[p.sample.hash]:[])]);
 }
 export function writeHead(db,input,kind='edit'){
  const prev=readHead(db);
@@ -92,7 +92,7 @@ export async function trackCall(dir,p,c,call){
  const id=uid();
  workspace(dir,db=>{
    if(readHead(db).rev!==p.rev)throw Error('STALE');
-   db.prepare('INSERT INTO attempts VALUES(?,?,?,?,?,?,NULL)').run(id,p.activeJob.id,Date.now(),c.kind||'voice',JSON.stringify({model:c.model,chars:(c.text||c.prompt||'').length}),'UNKNOWN_OUTCOME');
+   db.prepare('INSERT INTO attempts VALUES(?,?,?,?,?,?,NULL)').run(id,p.activeJob.id,Date.now(),c.kind||'voice',JSON.stringify({model:c.model,chars:(c.text||c.prompt||'').length,...(c.skills?.length?{skills:c.skills}:{})}),'UNKNOWN_OUTCOME');
  });
  const r=await call();
  workspace(dir,db=>db.prepare('UPDATE attempts SET status=?,usage=? WHERE id=?').run(r?.ok?'RECEIVED':r?.status?'FAILED':'UNKNOWN_OUTCOME',JSON.stringify({status:r?.status,usage:r?.usage??null}),id));

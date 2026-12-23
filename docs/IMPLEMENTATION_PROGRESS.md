@@ -1,4 +1,12 @@
 # IMPLEMENTATION_PROGRESS
+Cập nhật: 2026-12-23 (Claude). Theo góp ý anh Bin về Short lắp PC: engine chống rung và zoom theo điểm focus (`core/engine/camera.mjs`), bản xếp tay không nhạc (`core/engine/arrange.mjs`), bảng sửa từng shot trong app (`ui/sample.js`). Implemented + Tested (cloud Linux), chưa Accepted. Anh Bin duyệt đưa 2.1.3 lên `main`.
+Cập nhật: 2026-12-23 (Claude). Kiểm định vòng 3 đạt 4/4, cho chạy thử Dev. Đã chạy trên laptop Windows: app và engine chạy được, Short 59 giây từ footage thật chờ anh duyệt. Còn: app tự xếp cảnh lắp máy, video 16:9 LED thật, sửa một shot trên footage thật, NVENC, Tailscale.
+Cập nhật: 2026-12-23 (Claude). UNIFY-01 sửa vòng 2 (R2-01 đến R2-04) Implemented + Tested (cloud Linux, `d279f16`), chờ Architect, chưa Accepted. Hồ sơ: `docs/collaboration/QA_REPORTS/UNIFY_01_FIX_2.md`.
+Cập nhật: 2026-12-23 (Claude). UNIFY-01 sửa vòng 1 theo kiểm định PR #24: 6 nhóm lỗi P0/P1 Implemented + Tested (cloud Linux, `6986105`), chờ Architect kiểm lại, chưa Accepted. Thêm bài học Short giới thiệu PC theo lệnh anh Bin. Hồ sơ: `docs/collaboration/QA_REPORTS/UNIFY_01_FIX_1.md`.
+Cập nhật: 2026-12-23 (Claude). UNIFY-01, bản 2.1.3 trên `claude/project-thread-ewmjrj` (nền main 7173b90, commit kiểm thử ceefba4). Implemented + Tested trên cloud Linux, chưa Accepted, chưa lên main.
+- Xong: engine theo nhạc trong app, sửa từng shot, 16:9 và 9:16, việc sản xuất trên H8, nhận diện CLIP, phim hoạt hình theo cảnh, 10 kỹ năng Bin & Friends nạp khi giao việc.
+- Chưa: Windows, NVENC, Tailscale, footage thật, Claude thật. Xem KNOWN_ISSUES `U1-*`.
+- Phiên sau đọc: `docs/collaboration/UNIFY_01_HANDOFF.md`, `UNIFY_01_INVENTORY.md`.
 Cập nhật: 2026-12-23 (Claude). 2.1.1: gộp 2 bản sửa từ `claude/legacy-import-nested` và `claude/fix-multiformat-duration`. Tested (cloud Linux), chưa thử trên Windows, chưa Accepted. Dọn 19 nhánh phụ; còn `main`, `claude/renew-v3`, `claude/project-thread-p1m2ls` (Renew, chờ ghép vào Bin Studio).
 Cập nhật: 2026-12-18 (Claude). H8.0 Remote AI Production Server: Phase 0–3 Implemented + Tested (cloud Linux, không GPU) trên `codex/H8-remote-ai-server` (base main 8c03392, 2.0.9 → 2.1.0). Worker Server `server/`, tab Máy chủ, bộ cài Windows `server/windows/`, tài liệu `server/docs/`. CHƯA chạy trên Windows/PC RTX 3060 Ti, chưa Accepted. Báo cáo: docs/collaboration/QA_REPORTS/H8_0.md.
 Cập nhật: 2026-12-18 (Claude, Lead Developer).

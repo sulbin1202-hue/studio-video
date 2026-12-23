@@ -65,8 +65,11 @@ export function setLength(p, {min, max, requirements, format, production}, {now 
   const prod={...(p.settings?.production||{})};
   if(production){
     if(PROFILE_IDS.includes(production.profile))prod.profile=production.profile;
-    for(const k of ['beatSync','reveal'])if(typeof production[k]==='boolean')prod[k]=production[k];
+    for(const k of ['beatSync','reveal','allFinished','rgbOn'])if(typeof production[k]==='boolean')prod[k]=production[k];
     if(['all','result-only'].includes(production.sourcePolicy))prod.sourcePolicy=production.sourcePolicy;
+    if(['16:9','9:16'].includes(production.aspect)&&(production.aspect!=='16:9'||prod.aspect))prod.aspect=production.aspect;
+    if(['','pc'].includes(production.vision)&&(production.vision||prod.vision))prod.vision=production.vision;
+    if(typeof production.pin==='string'&&(production.pin||prod.pin))prod.pin=production.pin.trim().slice(0,120);
     for(const k of ['style','editingStyle'])if(typeof production[k]==='string')prod[k]=production[k].trim().slice(0,120);
   }
   const prodChanged=JSON.stringify(prod)!==JSON.stringify(p.settings?.production||{});

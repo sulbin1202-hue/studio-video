@@ -43,6 +43,22 @@ Mốc M1 (lõi, chưa có giao diện mới):
 - Tốc độ đọc tính 3 chữ/giây (đo trên giọng Tiểu Miêu v3), nên số chữ kịch bản khớp độ dài thật.
 - Chạy thử cả luồng trên app thật: `NODE_PATH=$(npm root -g) xvfb-run -a node e2e/ui-ca-luong.mjs`.
 
+## Bản 2.1.3: một app, gộp hai bản Renew
+
+Chỉ có một app. Không cần cài hay mở bản Renew nào.
+
+- **Video mẫu theo nhạc**: tạo dự án kiểu "Nhạc dẫn dắt", bỏ giọng và sub. App hiện 7 bước, không có kịch bản hay giọng.
+  Chọn source → đánh dấu đoạn → chọn nhạc → **Dựng video mẫu** → đổi cảnh từng shot nếu cần → **Duyệt** → **Dựng bản xuất**.
+  Phần này không gọi AI trả phí. Engine: `core/engine/`, nối vào dự án ở `core/sample.mjs`.
+- **Phim hoạt hình**: Phòng sản xuất → tab **Hoạt hình** → chọn thư mục phim có `phim.json`. Góp ý theo giây, sửa riêng một cảnh,
+  app chỉ dựng lại phần chạm cảnh đó. Kỹ năng và bài học: `docs/animation/`.
+- **Dựng trên máy ở nhà**: ghép máy ở tab **Máy chủ** rồi chọn nơi dựng là máy chủ. Bản cài máy chủ phải là 0.9.0-h8.1 trở lên.
+- **GPU**: app thử mã hóa thật bằng NVENC (NVIDIA), AMF (AMD), QSV (Intel). Không cái nào chạy được thì dùng CPU.
+- **Nhận diện hình cục bộ (tùy chọn)**: cần Python 3.10+, `pip install onnxruntime==1.32.0 tokenizers==0.22.2 "numpy>=2,<3"`
+  và ba file model CLIP đặt trong `<thư mục dữ liệu>/he-thong/nhan-dien`. Thiếu thì app ghi rõ thiếu gì và vẫn dựng được.
+
+Kiểm thử: `npm test`; bấm thử app thật: `e2e/unify.mjs`, `e2e/film.mjs`; benchmark engine: `node scripts/benchmark.mjs --name a` (thêm `--tall` cho 9:16).
+
 ## H8: Máy chủ AI từ xa (nhánh `codex/H8-remote-ai-server`)
 - Tab **Máy chủ** trong app; server ở `server/` (chạy riêng trên PC: `node server/main.mjs`), bộ cài Windows: `node server/tools/pack.mjs` → `dist/BinStudioServer-<bản>.zip`.
 - Test: `node --test test/h8-*.test.mjs`; e2e: `NODE_PATH=/opt/node22/lib/node_modules xvfb-run -a node e2e/server-control.mjs`.
