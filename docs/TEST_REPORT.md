@@ -2,6 +2,7 @@
 
 | Test ID | Ngày | Version | Input | Kỳ vọng | Thực tế | Kết quả |
 |---|---|---|---|---|---|---|
+| T-U1E-SHORT | 2026-12-23 | 2.1.3 `3173a67` | Short lắp PC bản 2 từ footage thật, xếp và dựng trong app trên laptop Windows | 59 giây, đủ bước, bớt rung | 42 cảnh, 59 giây, không tiếng, máy kiểm 7/7. Bảy cảnh chống rung giảm rung (vd 11,3 còn 3,5 px); ấn VGA và khóa nắp CPU còn rung thấy được | PASS kỹ thuật; chờ anh Bin xem |
 | T-U1E-ALL | 2026-12-23 | 2.1.3 | `node --test` toàn bộ sau khi thêm chống rung, xếp tay, sửa từng shot | mọi ca đạt | 265/265, 0 lỗi | PASS (cloud Linux, footage tự tạo) |
 | T-U1E-CAM | 2026-12-23 | 2.1.3 | clip tự tạo có rung biết trước, đo lại trên file đã dựng | rung còn dưới 35% | đạt cả lắc ngang dọc lẫn lắc kèm xoay; tay cử động trên nền yên không bị nhầm là rung; không hở mép | PASS |
 | T-U1E-E2E | 2026-12-23 | 2.1.3 | bấm thử app: unify, film | như cũ | 8/8, 7/7 | PASS |
