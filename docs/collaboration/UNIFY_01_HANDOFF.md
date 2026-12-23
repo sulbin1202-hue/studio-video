@@ -25,11 +25,15 @@ Chạy trên một commit đã gộp, Linux 4 nhân, không GPU. Số chi tiết
 | Nhóm | Tổng | PASS | FAIL | SKIPPED |
 |---|---|---|---|---|
 | Test tự động trên bản gộp | 221 | 221 | 0 | 0 |
-| Bấm thử app: video theo nhạc | 9 bước | 9 | 0 | 0 |
-| Bấm thử app: phim hoạt hình | 8 bước | 8 | 0 | 0 |
+| Bấm thử app: video theo nhạc | 8 bước | 8 | 0 | 0 |
+| Bấm thử app: phim hoạt hình | 7 bước | 7 | 0 | 0 |
 | Bấm thử app: máy chủ H8 | 13 bước | 13 | 0 | 0 |
-| Bấm thử app: video có lời 13 phút | | PASS (AI và giọng giả) | | |
-| Bấm thử app: văn phòng 3D | 9 bước | FAIL có sẵn (H8-h) | | |
+| Bấm thử app: video có lời 13 phút (AI và giọng giả) | 25 bước | 25 | 0 | 0 |
+| Bấm thử app: văn phòng 3D | 9 bước | 8 | 1 | 0 |
+
+Bước 3D không đạt là băng rôn họp demo, lỗi có sẵn: bản 2.1.1 chạy 3 lần cũng chỉ đạt 1 lần, và mã 3D không đổi.
+
+Tổng thời gian chạy test tự động: khoảng 7 phút theo 4 nhóm. Trong lúc đó máy còn chạy việc khác.
 
 ## 5. Kết quả dựng
 
