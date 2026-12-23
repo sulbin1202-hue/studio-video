@@ -15,8 +15,7 @@ function handlesOf(ct, c) {
 // Khúc nguồn layer dùng, kể cả phần chồng chuyển cảnh.
 export function layerUse(ct, c, L) {
   const {pre, post} = handlesOf(ct, c);
-  const l = {...L, _tab: undefined};
-  return [srcTimeAt(l, c, -pre, ct.output.fps), srcTimeAt(l, c, c.dur + post, ct.output.fps)];
+  return [srcTimeAt(L, c, -pre, ct.output.fps), srcTimeAt(L, c, c.dur + post, ct.output.fps)];
 }
 function busyOf(ct, assetId, skip) {
   const out = [];

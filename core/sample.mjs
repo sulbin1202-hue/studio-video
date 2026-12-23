@@ -18,7 +18,8 @@ import {editCt} from './engine/ct-edit.mjs';
 import {renderVideo, chunksOf, pruneChunks} from './engine/render.mjs';
 import {runQa} from './engine/qa.mjs';
 import {VISION_VERSION} from './engine/vision.mjs';
-import {fingerprint, sha256} from './engine/ffmpeg.mjs';
+import {sha256} from './engine/ffmpeg.mjs';
+import {fingerprint, fingerprintAsync, peek} from './engine/identity.mjs';
 
 export {sampleMode};
 // Yêu cầu sáng tạo: QA chưa đạt thì anh được chấp nhận kèm lý do. Các yêu cầu còn lại là lỗi kỹ thuật hoặc sai brief, không vượt được.
@@ -92,6 +93,11 @@ export const LOCAL = Object.freeze({
   render: (ct, o) => renderVideo(ct, o),
 });
 
+// Băm trước các file lớn ở nền, để các bước sau chỉ tra sổ nhớ.
+const readIds = async (files, signal) => {
+  for (const f of files) if (f && fs.existsSync(f)) await fingerprintAsync(f, {signal});
+};
+
 export async function loadAssets(sources, {cacheDir, engine = LOCAL, vision = null, visionSet = '', signal, onProgress = () => {}, parallel = 2}) {
   const out = new Array(sources.length);
   let k = 0;
@@ -142,6 +148,7 @@ async function gather(p, x, onProgress) {
   if (!src.length) throw Error('Dự án chưa có footage dùng được.');
   const gone = src.filter((s) => !fs.existsSync(s.file));
   if (gone.length) throw Error('File footage không còn trên máy: ' + gone.slice(0, 4).map((s) => path.basename(s.file)).join(', '));
+  await readIds([...src.map((s) => s.file), x.music], x.signal);
   if (brief.vision && !x.engine?.recognize) {
     const st = await x.vision?.status();
     if (!st?.available) throw Error('Chưa dùng được nhận diện hình trên máy này: ' + (st?.missing || ['chưa cài']).join('; ') + '. Anh cài thêm hoặc tắt yêu cầu này trong brief.');
@@ -191,7 +198,12 @@ export function sampleIssues(p, x) {
   const gone = src.filter((y) => !fs.existsSync(y.file));
   if (gone.length) out.push(issue('missing-media', KIND.BLOCKER, 'File footage không còn trên máy', gone.slice(0, 4).map((y) => path.basename(y.file)).join(', ')));
   if (!fs.existsSync(s.music.file)) out.push(issue('missing-track', KIND.BLOCKER, 'File nhạc không còn trên máy', s.music.name));
-  if (!out.length) {
+  // Nhận diện theo toàn bộ nội dung: file lớn chưa băm thì băm ở nền rồi vẽ lại, không làm khựng giao diện.
+  const late = out.length ? [] : [...src.map((y) => y.file), s.music.file].filter((f) => !peek(f));
+  if (late.length) {
+    x.readLater?.(late);
+    out.push(issue('source-reading', KIND.BLOCKER, 'App đang đọc lại nội dung nguồn để chắc là chưa bị thay, anh đợi chút', late.slice(0, 4).map((f) => path.basename(f)).join(', ')));
+  } else if (!out.length) {
     const brief = briefOf(p, {logo: x.logo});
     const now = inputHash(p, brief, src, fingerprint(s.music.file));
     if (brief.hash !== s.brief) out.push(issue('sample-brief', KIND.BLOCKER, 'Brief đã đổi sau khi dựng video mẫu, anh dựng lại'));
@@ -214,6 +226,7 @@ export function approveSample(p, x, now = Date.now()) {
 
 // ---- Bản xuất: chỉ từ CT đã duyệt ----
 export async function renderSample(p, x) {
+  await readIds([...sourcesOf(p, x.library, x.fileOf).map((s) => s.file), p.sample?.music?.file], x.signal);
   const bad = sampleIssues(p, x);
   if (!sampleApproved(p, x.logo)) bad.push(issue('review-approval', KIND.BLOCKER, 'Video mẫu này chưa được duyệt'));
   if (bad.length) throw Error('Chưa xuất được: ' + bad.map((b) => b.label + (b.detail ? ` (${b.detail})` : '')).join('; '));

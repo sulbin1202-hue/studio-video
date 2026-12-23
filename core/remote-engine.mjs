@@ -5,21 +5,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import {sha256, fingerprint} from './engine/ffmpeg.mjs';
-import {ctHash} from './engine/timeline.mjs';
+import {sha256, fingerprintAsync} from './engine/ffmpeg.mjs';
+import {ctHash, wireCt} from './engine/timeline.mjs';
+import {verifySources} from './engine/render.mjs';
 import {writeJson} from './store.mjs';
 
-const known = new Map(); // đường dẫn + cỡ + giờ sửa → sha, để không băm lại file lớn trong cùng phiên
-async function shaOf(file, signal) {
-  const st = fs.statSync(file);
-  const k = `${file}|${st.size}|${st.mtimeMs}`;
-  if (!known.has(k)) {
-    const h = crypto.createHash('sha256');
-    for await (const c of fs.createReadStream(file, {signal})) h.update(c);
-    known.set(k, h.digest('hex'));
-  }
-  return known.get(k);
-}
 const wait = (ms, signal) => new Promise((ok) => {
   const t = setTimeout(end, ms);
   function end() {
@@ -34,9 +24,11 @@ const STOPPED = {FAILED: 'lỗi', CANCELLED: 'đã bị hủy trên server', WAI
 export function createRemoteEngine(client, {tmpDir, pollMs = 1000, offlineMs = 10 * 60000, project = ''} = {}) {
   async function send(files, signal, onProgress = () => {}) {
     const refs = [];
-    for (const file of files) refs.push({file, sha: await shaOf(file, signal), ext: path.extname(file).slice(1).toLowerCase()});
-    const miss = new Set((await client.missingAssets(refs.map(({sha, ext}) => ({sha, ext})))).map((x) => x.sha));
-    const todo = refs.filter((r, i) => miss.has(r.sha) && refs.findIndex((x) => x.sha === r.sha) === i);
+    for (const file of files) refs.push({file, sha: await fingerprintAsync(file, {signal}), ext: path.extname(file).slice(1).toLowerCase()});
+    // Kho trên server đặt tên theo nội dung VÀ đuôi: cùng nội dung khác đuôi là hai file.
+    const key = (r) => r.sha + '.' + r.ext;
+    const miss = new Set((await client.missingAssets(refs.map(({sha, ext}) => ({sha, ext})))).map(key));
+    const todo = refs.filter((r, i) => miss.has(key(r)) && refs.findIndex((x) => key(x) === key(r)) === i);
     const total = todo.reduce((s, r) => s + fs.statSync(r.file).size, 0) || 1;
     let sent = 0;
     for (const r of todo) {
@@ -84,6 +76,7 @@ export function createRemoteEngine(client, {tmpDir, pollMs = 1000, offlineMs = 1
   const analyzeWith = (type, title) => async (file, {signal} = {}) => {
     const [asset] = await send([file], signal);
     const r = await resultOf(await job(type, {asset}, {signal, title}));
+    if ((r.id || r.fileHash) !== asset.sha || (await fingerprintAsync(file, {signal})) !== asset.sha) throw Object.assign(Error('Kết quả từ máy chủ không phải của file này, hoặc file đã đổi: ' + path.basename(file)), {code: 'SOURCE_CHANGED'});
     return {...r, file, ...('name' in r ? {name: path.basename(file)} : {})};
   };
   return {
@@ -99,25 +92,28 @@ export function createRemoteEngine(client, {tmpDir, pollMs = 1000, offlineMs = 1
       for (const c of ct.video) for (const L of c.layers) at.set(L.assetId, L.file);
       for (const o of ct.overlays || []) at.set(o.assetId, o.file);
       if (ct.audio?.music) at.set(ct.audio.music.hash, ct.audio.music.file);
-      for (const [id, file] of at) if (!fs.existsSync(file) || fingerprint(file) !== id) throw Object.assign(Error('Nguồn đã đổi so với timeline: ' + path.basename(file)), {code: 'SOURCE_CHANGED'});
+      await verifySources(ct, {fresh: true, signal});
       // Timeline gửi đi không kèm đường dẫn trên máy anh.
       const f = temp('timeline');
-      writeJson(f, JSON.parse(JSON.stringify(ct, (k, v) => (k === 'file' ? '' : k.startsWith('_') ? undefined : v))));
+      const sent = wireCt(ct);
+      const want = ctHash(sent);
+      writeJson(f, sent);
       let j;
       try {
         const refs = await send([f, ...at.values()], signal, (p) => onProgress(p * 0.2));
-        const input = {ct: refs[0], ctHash: ctHash(ct), mode, encoder, files: [...at.keys()].map((id, i) => ({id, ...refs[i + 1]}))};
+        const input = {ct: refs[0], ctHash: want, mode, encoder, files: [...at.keys()].map((id, i) => ({id, ...refs[i + 1]}))};
         j = await job('production.render', input, {signal, onProgress: (p) => onProgress(0.2 + p * 0.75), title: mode === 'preview' ? 'Dựng bản xem thử' : 'Dựng bản xuất'});
       } finally {
         fs.rmSync(f, {force: true});
       }
       const r = j.output;
-      if (r.ctHash !== ctHash(ct)) throw Error('Máy chủ trả bản dựng của timeline khác. Không nhận.');
+      if (r.ctHash !== want) throw Error('Máy chủ trả bản dựng của timeline khác. Không nhận.');
       const tmp = out.replace(/\.mp4$/, '.dang.mp4');
       fs.mkdirSync(path.dirname(out), {recursive: true});
       try {
         await client.download(j.id, r.file, tmp);
-        if ((await shaOf(tmp, signal)) !== r.sha256) throw Error('File tải về không khớp SHA-256. Bản cũ được giữ nguyên.');
+        if ((await fingerprintAsync(tmp, {fresh: true, signal})) !== r.sha256) throw Error('File tải về không khớp SHA-256. Bản cũ được giữ nguyên.');
+        await verifySources(ct, {signal}); // nguồn trên máy này bị thay trong lúc server dựng thì không nhận
         fs.renameSync(tmp, out);
       } finally {
         fs.rmSync(tmp, {force: true});

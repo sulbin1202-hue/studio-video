@@ -1,5 +1,5 @@
-// FFmpeg adapter (KEEP từ Bin Studio 2.0.8 core/media.mjs + core/vantay.mjs, đã rà soát và viết lại gọn).
-// Chỉ: tìm binary, chạy lệnh có hủy/timeout/tiến độ, đọc metadata, vân tay file, đọc/ghi luồng raw.
+// FFmpeg adapter (KEEP từ Bin Studio 2.0.8 core/media.mjs, đã rà soát và viết lại gọn).
+// Chỉ: tìm binary, chạy lệnh có hủy/timeout/tiến độ, đọc metadata, đọc/ghi luồng raw.
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import {spawn} from 'node:child_process';
@@ -26,9 +26,12 @@ export function ffmpegPath() {
   return 'ffmpeg';
 }
 
+// Mọi file đầu vào chỉ được mở từ ổ đĩa hoặc ống dữ liệu. File đội lốt danh sách phát không kéo được địa chỉ mạng nào.
+export const localOnly = (args) => args.flatMap((a) => (a === '-i' ? ['-protocol_whitelist', 'file,pipe,fd', '-i'] : [a]));
+
 // Chạy ffmpeg. Trả {done: Promise<{ok, code, stderr}>, child, cancel}.
 export function run(args, {cwd, timeoutMs = 2 * 3600e3, onProgress, stdio, signal, onStdout = false} = {}) {
-  const child = spawn(ffmpegPath(), args, {cwd, windowsHide: true, stdio: stdio || ['ignore', 'pipe', 'pipe']});
+  const child = spawn(ffmpegPath(), localOnly(args), {cwd, windowsHide: true, stdio: stdio || ['ignore', 'pipe', 'pipe']});
   let err = '';
   let out = '';
   const done = new Promise((resolve) => {
@@ -100,28 +103,7 @@ export async function probe(file) {
   return info;
 }
 
-// Vân tay nội dung (KEEP từ core/vantay.mjs): kích thước + 1 MB đầu + 1 MB cuối.
-export function fingerprint(file) {
-  const st = fs.statSync(file);
-  const h = crypto.createHash('sha256').update(`${st.size}|`);
-  const fd = fs.openSync(file, 'r');
-  try {
-    const n = Math.min(1 << 20, st.size);
-    const a = Buffer.alloc(n);
-    fs.readSync(fd, a, 0, n, 0);
-    h.update(a);
-    if (st.size > n) {
-      const m = Math.min(1 << 20, st.size - n);
-      const b = Buffer.alloc(m);
-      fs.readSync(fd, b, 0, m, st.size - m);
-      h.update(b);
-    }
-  } finally {
-    fs.closeSync(fd);
-  }
-  return h.digest('hex').slice(0, 24);
-}
-
+export {fingerprint, fingerprintAsync} from './identity.mjs';
 export const sha256 = (x) => crypto.createHash('sha256').update(typeof x === 'string' ? x : JSON.stringify(x)).digest('hex');
 
 // Đọc luồng raw có kích thước khung cố định: gọi onFrame(buf) cho từng khung đủ byte.

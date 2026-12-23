@@ -40,7 +40,7 @@ test.before(async () => {
       },
     ],
     transitions: [{at: 30, op: 'transition.whip', dur: 6, params: {dir: 1}}],
-    audio: {music: {file: path.join(dir, 'm.wav'), start: 0, fadeOutFrames: 15, gainDb: 0}, sfx: [{kind: 'impact', frame: 30, gainDb: -4}]},
+    audio: {music: {file: path.join(dir, 'm.wav'), hash: fingerprint(path.join(dir, 'm.wav')), start: 0, fadeOutFrames: 15, gainDb: 0}, sfx: [{kind: 'impact', frame: 30, gainDb: -4}]},
     grade: {look: {contrast: 1.1, saturation: 1.1}, vignette: 0.3},
   };
   const v = validate(ct);
@@ -97,8 +97,8 @@ test('HỒI QUY đo cột đen: chỉ tính dải đen liền MÉP (pillarbox), 
     '[0]drawbox=x=0:y=0:w=64:h=180:c=black:t=fill,drawbox=x=256:y=0:w=64:h=180:c=black:t=fill[a];[1]drawbox=x=120:y=0:w=80:h=180:c=black:t=fill[b];[a][b]concat=n=2:v=1[o]',
     '-map', '[o]', '-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-crf', '10', f]);
   const M = await measureFrames(f);
-  assert.ok(M.edgeBlack[3] > 0.3, `pillarbox đo được (${M.edgeBlack[3]})`);
-  assert.ok(M.edgeBlack[15] < 0.02, `dải tối giữa cảnh không bị tính là cột đen (${M.edgeBlack[15]})`);
+  assert.ok(M.pillarbox[3] > 0.3, `pillarbox đo được (${M.pillarbox[3]})`);
+  assert.ok(M.pillarbox[15] < 0.02, `dải tối giữa cảnh không bị tính là cột đen (${M.pillarbox[15]})`);
 });
 
 test('HỒI QUY whip: hình đẩy sang ngang không để hở dải đen ở mép', async () => {
@@ -117,5 +117,5 @@ test('HỒI QUY đo cột đen: góc tối có hạt và vệt sáng trong foota
   // Mép trái là vùng rất tối có vệt chuyển sắc (0 → 10/255), phần còn lại sáng.
   await runOk(['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', "color=c=black:size=320x180:rate=30:duration=0.2,format=gbrp,geq=r='if(lt(X,60),10*Y/H,130)':g='if(lt(X,60),10*Y/H,130)':b='if(lt(X,60),10*Y/H,130)'", '-c:v', 'libx264rgb', '-crf', '0', '-f', 'matroska', f]);
   const M = await measureFrames(f);
-  assert.equal(M.edgeBlack[2], 0);
+  assert.equal(M.pillarbox[2], 0);
 });

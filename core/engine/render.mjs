@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import {ffmpegPath, setFfmpeg, run, runOk, probe, sha256, fingerprint} from './ffmpeg.mjs';
+import {ffmpegPath, setFfmpeg, run, runOk, localOnly, probe, sha256, fingerprintAsync} from './ffmpeg.mjs';
 import {evaluate, srcTimeAt} from './timeline.mjs';
 import {SourceStream, renderFrame, cropUnion, cropMin, drawLogo} from './compositor.mjs';
 import {mixAudio, measureLoudness} from './audio.mjs';
@@ -40,7 +40,7 @@ async function loadLogo(ov, W, H) {
   const w = Math.max(2, Math.round((ov.w ?? 0.115) * W));
   const h = Math.max(2, Math.round((w * info.video.h) / info.video.w));
   const rgba = await new Promise((resolve, reject) => {
-    const p = spawn(ffmpegPath(), ['-hide_banner', '-loglevel', 'error', '-i', ov.file, '-frames:v', '1', '-vf', `scale=${w}:${h}:flags=lanczos,format=rgba`, '-f', 'rawvideo', 'pipe:1'], {windowsHide: true, stdio: ['ignore', 'pipe', 'ignore']});
+    const p = spawn(ffmpegPath(), localOnly(['-hide_banner', '-loglevel', 'error', '-i', ov.file, '-frames:v', '1', '-vf', `scale=${w}:${h}:flags=lanczos,format=rgba`, '-f', 'rawvideo', 'pipe:1']), {windowsHide: true, stdio: ['ignore', 'pipe', 'ignore']});
     const b = [];
     p.stdout.on('data', (d) => b.push(d));
     p.on('error', reject);
@@ -155,17 +155,20 @@ async function countFrames(file, signal) {
 }
 
 // Nguồn và nhạc phải ĐÚNG file đã phân tích và duyệt (từ Renew Codex): file bị thay thì dừng, không dựng hình khác đi.
-export function verifySources(ct) {
+// fresh: băm lại toàn bộ nội dung, không dùng số đã nhớ.
+export async function verifySources(ct, {fresh = false, signal} = {}) {
   const seen = new Map();
   for (const c of ct.video) for (const L of c.layers) seen.set(L.file, L.assetId);
   for (const o of ct.overlays || []) seen.set(o.file, o.assetId);
-  if (ct.audio?.music?.hash) seen.set(ct.audio.music.file, ct.audio.music.hash);
+  if (ct.audio?.music) seen.set(ct.audio.music.file, ct.audio.music.hash);
   const bad = [];
   for (const [file, id] of seen) {
     let fp = '';
     try {
-      fp = fingerprint(file);
-    } catch {}
+      fp = await fingerprintAsync(file, {fresh, signal});
+    } catch {
+      signal?.throwIfAborted();
+    }
     if (fp !== id) bad.push(fp ? `${path.basename(file)} đã bị thay nội dung` : `không còn file ${path.basename(file)}`);
   }
   if (bad.length) throw Object.assign(new Error('Nguồn đã đổi so với timeline: ' + bad.slice(0, 5).join('; ')), {code: 'SOURCE_CHANGED'});
@@ -183,7 +186,7 @@ export async function renderVideo(ct, {out, mode = 'final', workDir, cacheDir = 
   fs.mkdirSync(workDir, {recursive: true});
   fs.mkdirSync(cacheDir, {recursive: true});
   signal?.throwIfAborted();
-  if (verify) verifySources(ct);
+  if (verify) await verifySources(ct, {fresh: true, signal});
   const N = ct.durationFrames;
   const t0 = Date.now();
   // Preview nhỏ: CPU nhanh hơn chờ mở phiên GPU cho từng đoạn, và máy nào cũng ra cùng kết quả.
@@ -230,7 +233,7 @@ export async function renderVideo(ct, {out, mode = 'final', workDir, cacheDir = 
     fs.rmSync(tmp, {force: true});
     throw new Error(`File xuất không đạt (${frames}/${N} khung, ${info.video?.w}×${info.video?.h}). Bản cũ được giữ nguyên.`);
   }
-  if (verify) verifySources(ct); // nguồn bị thay trong lúc render thì không nhận file
+  if (verify) await verifySources(ct, {signal}); // nguồn bị thay trong lúc render thì không nhận file
   signal?.throwIfAborted();
   fs.renameSync(tmp, out);
   for (const f of [silent, audio, list]) fs.rmSync(f, {force: true});

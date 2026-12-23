@@ -338,7 +338,7 @@ export function planVelocity({brief, assets, music, seed = 7, fromSection = null
       fxReason.push('Giữ yên để nhìn rõ vật thể (không punch/rung)');
       R.hero.forEach((r) => fxReq.add(r));
     } else if (label === 'drop' && s.downbeat) {
-      transform.scale = {keys: [{f: 0, v: 1.24, ease: 'outCubic'}, {f: 9, v: 1.08, ease: 'linear'}, {f: dur, v: 1.12}]};
+      transform.scale = {keys: [{f: 0, v: 1.24, ease: 'outCubic'}, {f: 9, v: 1.08, ease: 'linear'}, ...(dur > 9 ? [{f: dur, v: 1.12}] : [])]};
       effects.push({op: 'effect.zoomBlur', start: 0, dur: 3, params: {amount: 0.07}});
       fxReason.push('Punch zoom + zoom blur đúng downbeat');
       R.punch.forEach((r) => fxReq.add(r));
@@ -442,7 +442,6 @@ export function fixHandles(ct) {
       if (!L.background) L.in = Math.round((L.in + (pre * sp0) / fps) * 1000) / 1000;
     }
     for (const L of c.layers) if (L.background && main) L.in = main.in;
-    for (const L of c.layers) delete L._tab;
   }
   return ct;
 }

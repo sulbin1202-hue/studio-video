@@ -2,7 +2,8 @@
 // Thời gian tính bằng KHUNG nguyên. Mọi tọa độ chuẩn hóa 0..1 (độc lập độ phân giải) → preview 540p và
 // bản xuất 1080p cho cùng bố cục, cùng thời điểm, cùng hiệu ứng.
 import {sha256} from './ffmpeg.mjs';
-import {usable} from './registry.mjs';
+import {usable, OPS} from './registry.mjs';
+import {SFX_KINDS} from './audio.mjs';
 
 export const CT_SCHEMA = 'subin.ct/1';
 
@@ -55,8 +56,17 @@ export function remapTable(time, durFrames, fps) {
   }
   return tab;
 }
+// Bảng tích phân nằm ngoài timeline: dữ liệu nhận từ ngoài không điều khiển được thời gian nguồn.
+const tables = new WeakMap();
+function tableOf(layer, dur, fps) {
+  const hit = tables.get(layer);
+  if (hit && hit.time === layer.time && hit.dur === dur && hit.fps === fps) return hit.tab;
+  const tab = remapTable(layer.time, dur, fps);
+  tables.set(layer, {time: layer.time, dur, fps, tab});
+  return tab;
+}
 export function srcTimeAt(layer, clip, fLocal, fps) {
-  const tab = (layer._tab ||= remapTable(layer.time, clip.dur, fps));
+  const tab = tableOf(layer, clip.dur, fps);
   if (fLocal < 0) return layer.in + (fLocal / fps) * speedAt(layer.time, 0);
   if (fLocal >= clip.dur) return layer.in + tab[clip.dur] + ((fLocal - clip.dur) / fps) * speedAt(layer.time, 1);
   const i = Math.floor(fLocal);
@@ -85,16 +95,155 @@ export function shakeAt(fx, fLocal, fps) {
   return [amp * noise1(fx.params.seed, x), amp * noise1(fx.params.seed + 17, x + 31.7), (fx.params.rot || 0) * decay * noise1(fx.params.seed + 3, x + 7.1)];
 }
 
+// ---------- khuôn dữ liệu ----------
+// Kiểu, tính hữu hạn và giới hạn của mọi trường engine đọc. Máy chủ gọi hàm này trước khi đọc footage hay cấp bộ nhớ.
+export const LIMIT = Object.freeze({side: 8192, fps: 120, hours: 4, clips: 5000, layers: 16, keys: 5000, handle: 600});
+const real = Number.isFinite;
+function shapeErrors(ct) {
+  const errors = [];
+  const bad = (msg) => (errors.push(msg), false);
+  const obj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+  const num = (v, a, b, name) => (real(v) && v >= a && v <= b) || bad(`${name} phải là số trong ${a}–${b}, đang là ${String(v).slice(0, 40)}`);
+  const int = (v, a, b, name) => (Number.isInteger(v) && v >= a && v <= b) || bad(`${name} phải là số nguyên trong ${a}–${b}, đang là ${String(v).slice(0, 40)}`);
+  const list = (v, a, b, name) => (Array.isArray(v) && v.length >= a && v.length <= b) || bad(`${name} phải là danh sách ${a}–${b} mục`);
+  const text = (v, name) => (typeof v === 'string' && v.length > 0 && v.length <= 4096) || bad(`${name} thiếu hoặc sai kiểu`);
+  // Đường dẫn trên máy. "C:" là ổ đĩa Windows, còn "http:", "concat:" là giao thức.
+  const file = (v, name) => text(v, name) && (!/^[a-z][a-z0-9+.-]+:/i.test(v) || bad(`${name} phải là file trên máy`));
+  const ease = (k, name) => k.ease === undefined || Object.hasOwn(EASE, k.ease) || bad(`${name}: easing lạ`);
+  // Số tĩnh hoặc keyframe theo khung, mốc tăng dần.
+  const anim = (v, a, b, name) => {
+    if (!obj(v)) return num(v, a, b, name);
+    if (!list(v.keys, 1, LIMIT.keys, name)) return false;
+    return v.keys.every((k, i) => obj(k) && num(k.f, 0, 1e6, name + ' mốc') && num(k.v, a, b, name) && ease(k, name) && (!i || k.f > v.keys[i - 1].f || bad(`${name}: mốc không tăng dần`)));
+  };
+  const plain = (v, name, depth = 0) => {
+    if (typeof v === 'number') return real(v) || bad(`${name} có số không hữu hạn`);
+    if (v && typeof v === 'object') {
+      if (depth > 12) return bad(`${name} lồng quá sâu`);
+      for (const [k, x] of Object.entries(v)) {
+        if (k.startsWith('_')) return bad(`${name} có trường nội bộ ${k.slice(0, 40)}`);
+        if (!plain(x, name, depth + 1)) return false;
+      }
+    }
+    return true;
+  };
+  const box = (r, name) => {
+    if (!obj(r)) return bad(`${name} thiếu`);
+    const ok = [num0(r.x, name + '.x'), num0(r.y, name + '.y'), anim(r.w, 1e-4, 1.001, name + '.w'), anim(r.h, 1e-4, 1.001, name + '.h')].every(Boolean);
+    if (ok) for (const [p, s] of [['x', 'w'], ['y', 'h']]) if (real(r[p]) && real(r[s]) && r[p] + r[s] > 1.002) bad(`${name} tràn ra ngoài hình`);
+    return ok;
+  };
+  const num0 = (v, name) => anim(v, -0.001, 1, name);
+
+  if (!obj(ct)) return ['timeline không phải một đối tượng'];
+  if (ct.schema !== CT_SCHEMA) bad('schema sai');
+  plain(ct, 'timeline');
+  const o = ct.output;
+  if (!obj(o)) return [...errors, 'thiếu output'];
+  for (const k of ['width', 'height']) if (int(o[k], 16, LIMIT.side, k) && o[k] % 2) bad(`${k} phải là số chẵn`);
+  const okFps = int(o.fps, 1, LIMIT.fps, 'fps');
+  const N = ct.durationFrames;
+  const max = LIMIT.hours * 3600 * (okFps ? o.fps : 30);
+  int(N, 1, max, 'durationFrames');
+  if (!list(ct.video, 1, LIMIT.clips, 'track chính')) return errors;
+  if (!list(ct.transitions, 0, LIMIT.clips, 'transitions')) return errors;
+  ct.video.forEach((c, i) => {
+    const at = `clip ${i}`;
+    if (!obj(c)) return bad(`${at} sai kiểu`);
+    int(c.start, 0, max, at + '.start');
+    int(c.dur, 1, max, at + '.dur');
+    if (c.ops !== undefined) list(c.ops, 0, 100, at + '.ops');
+    for (const [k, a, b] of [['scale', 0.05, 20], ['x', -4, 4], ['y', -4, 4], ['rot', -360, 360]]) if (c.transform?.[k] !== undefined) anim(c.transform[k], a, b, `${at}.transform.${k}`);
+    if (c.effects !== undefined && list(c.effects, 0, 100, at + '.effects'))
+      for (const fx of c.effects) {
+        if (!obj(fx) || !obj(fx.params)) {
+          bad(`${at}: hiệu ứng sai kiểu`);
+          continue;
+        }
+        int(fx.start, 0, max, `${at}.${fx.op}.start`);
+        int(fx.dur, 1, max, `${at}.${fx.op}.dur`);
+        if (fx.params.curve !== undefined) anim(fx.params.curve, -100, 100, `${at}.${fx.op}.curve`);
+        if (fx.op === 'motion.shake') for (const [k, a, b] of [['amp', 0, 1], ['freq', 0, 240], ['seed', -1e9, 1e9]]) num(fx.params[k], a, b, `${at}.shake.${k}`);
+      }
+    if (!list(c.layers, 1, LIMIT.layers, at + '.layers')) return;
+    c.layers.forEach((L, k) => {
+      const n = `${at}.layer ${k}`;
+      if (!obj(L)) return bad(`${n} sai kiểu`);
+      text(L.assetId, n + '.assetId');
+      file(L.file, n + '.file');
+      if (!obj(L.video)) bad(`${n} thiếu cỡ hình nguồn`);
+      else for (const s of ['w', 'h']) int(L.video[s], 1, 32768, `${n}.video.${s}`);
+      num(L.fps, 0.1, 1000, n + '.fps');
+      num(L.in, -1e-6, 1e6, n + '.in');
+      if (L.srcDuration !== undefined) num(L.srcDuration, 1e-3, 1e6, n + '.srcDuration');
+      if (L.range !== undefined && list(L.range, 2, 2, n + '.range') && L.range.every((x) => num(x, 0, 1e6, n + '.range')) && !(L.range[1] > L.range[0])) bad(`${n}: đoạn nguồn ngược`);
+      for (const [s, a, b] of [['gain', 0, 8], ['blur', 0, 1], ['dim', 0, 4], ['sat', 0, 8]]) if (L[s] !== undefined) num(L[s], a, b, `${n}.${s}`);
+      box(L.crop, n + '.crop');
+      box(L.dest, n + '.dest');
+      const t = L.time;
+      if (t?.mode === 'constant') num(t.speed, ...OPS['time.constant'].bounds.speed, n + '.speed');
+      else if (t?.mode === 'curve') {
+        if (list(t.keys, 1, 200, n + '.time') && t.keys.every((q, j) => obj(q) && num(q.u, 0, 1, n + '.time mốc') && num(q.v, ...OPS['time.curve'].bounds.speed, n + '.speed') && ease(q, n + '.time') && (!j || q.u > t.keys[j - 1].u || bad(`${n}: mốc tốc độ không tăng dần`)))) return;
+      } else bad(`${n}: kiểu tốc độ lạ`);
+    });
+  });
+  const starts = new Map(ct.video.map((c, i) => [c?.start, i]));
+  const used = new Set();
+  for (const tr of ct.transitions) {
+    if (!obj(tr)) {
+      bad('chuyển cảnh sai kiểu');
+      continue;
+    }
+    if (!int(tr.at, 1, max, 'chuyển cảnh.at') || !int(tr.dur, 1, LIMIT.handle, 'chuyển cảnh.dur')) continue;
+    const i = starts.get(tr.at);
+    if (!i) bad(`chuyển cảnh ở khung ${tr.at} không nằm trên điểm cắt`);
+    else if (tr.dur > 2 * Math.min(ct.video[i].dur, ct.video[i - 1].dur)) bad(`chuyển cảnh ở khung ${tr.at} dài hơn clip hai bên`);
+    if (used.has(tr.at)) bad(`khung ${tr.at} có hai chuyển cảnh`);
+    used.add(tr.at);
+  }
+  if (ct.overlays !== undefined && list(ct.overlays, 0, 50, 'overlays'))
+    for (const v of ct.overlays) {
+      if (!obj(v)) {
+        bad('lớp phủ sai kiểu');
+        continue;
+      }
+      text(v.assetId, 'lớp phủ.assetId');
+      file(v.file, 'lớp phủ.file');
+      int(v.start, 0, max, 'lớp phủ.start');
+      int(v.dur, 1, max, 'lớp phủ.dur');
+      if (v.w !== undefined) num(v.w, 0.001, 1, 'lớp phủ.w');
+      if (v.opacity !== undefined) num(v.opacity, 0, 1, 'lớp phủ.opacity');
+    }
+  const m = ct.audio?.music;
+  if (!obj(ct.audio)) bad('thiếu audio');
+  else {
+    if (m) {
+      file(m.file, 'nhạc.file');
+      text(m.hash, 'nhạc.hash');
+      num(m.start, 0, 1e6, 'nhạc.start');
+      int(m.fadeOutFrames, 0, max, 'nhạc.fadeOutFrames');
+      if (m.gainDb !== undefined) num(m.gainDb, -60, 24, 'nhạc.gainDb');
+    }
+    if (list(ct.audio.sfx, 0, LIMIT.clips, 'sfx'))
+      for (const s of ct.audio.sfx) {
+        if (!Object.hasOwn(SFX_KINDS, s?.kind)) bad('SFX lạ');
+        int(s?.frame, 0, max, 'sfx.frame');
+        if (s?.gainDb !== undefined) num(s.gainDb, -60, 24, 'sfx.gainDb');
+      }
+  }
+  return errors;
+}
+
 // ---------- validator ----------
 export function validate(ct) {
-  const errors = [];
-  if (ct.schema !== CT_SCHEMA) errors.push('schema sai');
+  const errors = shapeErrors(ct);
+  // Sai khuôn thì dừng ở đây: các phép kiểm bên dưới chỉ có nghĩa trên số hợp lệ.
+  if (errors.length) return {ok: false, errors: errors.slice(0, 50)};
   const {fps} = ct.output;
   const clips = ct.video;
   let t = 0;
   clips.forEach((c, i) => {
     if (c.start !== t) errors.push(`clip ${i} bắt đầu ${c.start}, cần ${t} (track chính phải liền, không khoảng trống)`);
-    if (!(c.dur > 0)) errors.push(`clip ${i} dài 0`);
     t = c.start + c.dur;
     for (const op of c.ops || []) if (!usable(op)) errors.push(`clip ${i}: op ${op} chưa có executor`);
     for (const L of c.layers) {
@@ -126,6 +275,8 @@ export function validate(ct) {
 }
 
 export const ctHash = (ct) => sha256(JSON.parse(JSON.stringify(ct, (k, v) => (k.startsWith('_') ? undefined : v))));
+// Timeline gửi sang máy khác: không kèm đường dẫn của máy này. Dấu của bản này là dấu hai máy cùng tính và đối chiếu.
+export const wireCt = (ct) => JSON.parse(JSON.stringify(ct, (k, v) => (k === 'file' ? '' : k.startsWith('_') ? undefined : v)));
 
 // ---------- Frame Evaluator ----------
 // Trả danh sách việc vẽ cho khung f: [{clip, layers:[{layer, srcTime, transform}], effects:[...], mix}] (1 hoặc 2 khi chuyển cảnh)
