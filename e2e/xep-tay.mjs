@@ -90,6 +90,8 @@ await settle(() => /đã sửa 1 lần/.test(document.querySelector('#projBody')
 ok(/4\.00 s/.test(await row(3)) && /zoom ra/.test(await row(3)), 'độ dài và zoom của shot 3 đã đổi');
 ok(/dựng lại 1\/6 đoạn/.test(await w.textContent('#projBody')), 'chỉ dựng lại một đoạn');
 ok(!!(await w.$('#smForm')), 'bảng sửa vẫn mở để sửa tiếp');
+const wide = await w.evaluate(() => [...document.querySelectorAll('#projBody *')].filter((e) => e.getBoundingClientRect().right > document.querySelector('#projBody').getBoundingClientRect().right + 2).map((e) => e.tagName + '.' + e.className).slice(0, 5));
+ok(!wide.length, 'bảng sửa nằm gọn trong khung, không phải cuộn ngang ' + wide.join(' '));
 await shot('xt-3-da-sua');
 await w.click('[data-sm-move="-1"]');
 await settle(() => /đã sửa 2 lần/.test(document.querySelector('#projBody').textContent));

@@ -2,6 +2,8 @@
 
 | ID | Mức | Vấn đề | Phase sửa |
 |---|---|---|---|
+| U1-y | Minor | Chống rung không khử được nhòe do rung và méo cuộn khung (rolling shutter). Rung quá mạnh thì chỉ bù một phần để không phóng quá 1,16 lần | theo góp ý của anh |
+| U1-z | Minor | Bản xếp tay chưa có chuyển cảnh, chữ, và chưa thêm được nhạc vào sau. Bản theo nhạc không đổi được độ dài và thứ tự shot vì điểm cắt bám nhịp | roadmap |
 | U1-w | Minor | Phiên bản thư viện Python (moderngl, numpy) chưa vào khóa mảnh phim; đổi thư viện thì phải xóa kho mảnh để dựng lại | luồng phim |
 | U1-r | Minor | Viền đen vừa có nhiễu vừa ám màu (ba kênh lệch hơn 3/255) chưa bị máy bắt. Nới thêm thì báo nhầm nền case tối | cần footage thật để chỉnh |
 | U1-s | Minor | Phim hamster: chương trình dựng không ghi số đo khớp tay cho 240/900 khung, nên hai mục xương tay ghi "chưa đo" | luồng phim |
@@ -11,7 +13,7 @@
 | U1-p | Minor | Nhận diện CLIP tách đúng PC với cảnh không liên quan, nhưng nhãn từng linh kiện (quạt, RAM, tản nhiệt) còn lẫn nhau trên footage mẫu. Chưa thử footage thật | cần footage của anh |
 | U1-q | Minor | Máy không có WebGL2: văn phòng 3D báo "Không tải được WebGL2" đúng như thiết kế nhưng còn một lỗi ngầm trong trang 3D (`Cannot access 'unit' before initialization`) | luồng 3D |
 | U1-a | Major | 2.1.3 đã chạy trên một laptop Windows (app, engine, encoder AMD). Chưa thử: bộ cài máy chủ 0.9.0-h8.1, NVENC, máy PC ở nhà | nghiệm thu UNIFY-01 |
-| U1-x | Major | Bộ xếp cảnh tự động không hiểu thứ tự lắp ráp; Short lắp PC đầu tiên phải xếp cảnh ngoài app | chờ anh quyết sau khi xem Short |
+| U1-x | Major | Bộ xếp cảnh theo nhạc không hiểu thứ tự lắp ráp. Đã có bản xếp tay theo thứ tự đoạn, nhưng máy vẫn chưa tự biết bước nào đã xong: người hoặc trợ lý phải chọn khúc | roadmap |
 | U1-b | Major | NVENC, AMF, QSV chưa chạy trên GPU thật. Mới kiểm logic chọn và lùi về CPU | nghiệm thu trên PC RTX 3060 Ti |
 | U1-c | Major | H8 production mới chạy qua mạng nội bộ của một máy Linux, chưa chạy laptop ↔ PC qua Tailscale | nghiệm thu UNIFY-01 |
 | U1-d | Major | Chưa dựng video nào bằng footage RGB thật và nhạc có bản quyền của anh. Kết quả benchmark là footage và nhạc tự tạo | cần anh cấp quyền |

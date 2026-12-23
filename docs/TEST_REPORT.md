@@ -2,6 +2,10 @@
 
 | Test ID | Ngày | Version | Input | Kỳ vọng | Thực tế | Kết quả |
 |---|---|---|---|---|---|---|
+| T-U1E-ALL | 2026-12-23 | 2.1.3 | `node --test` toàn bộ sau khi thêm chống rung, xếp tay, sửa từng shot | mọi ca đạt | 265/265, 0 lỗi | PASS (cloud Linux, footage tự tạo) |
+| T-U1E-CAM | 2026-12-23 | 2.1.3 | clip tự tạo có rung biết trước, đo lại trên file đã dựng | rung còn dưới 35% | đạt cả lắc ngang dọc lẫn lắc kèm xoay; tay cử động trên nền yên không bị nhầm là rung; không hở mép | PASS |
+| T-U1E-E2E | 2026-12-23 | 2.1.3 | bấm thử app: unify, film | như cũ | 8/8, 7/7 | PASS |
+| T-U1E-UI | 2026-12-23 | 2.1.3 | `e2e/xep-tay.mjs`, app thật | xếp, chọn focus trên hình, đổi độ dài, zoom, thứ tự, thêm, bỏ, không cuộn ngang | 12/12 | PASS |
 | T-U1W-ALL | 2026-12-23 | 2.1.3 `c5fa951` | toàn bộ test trên laptop Windows 11 (Ryzen 5 PRO 5650U, card AMD) | mọi ca đạt | 252/253. Trượt 1: Git đổi kiểu xuống dòng của `docs/animation/*.md`. Đã tái hiện trên Linux với `core.autocrlf=true` và sửa bằng `.gitattributes`; chưa chạy lại trên Windows | FAIL, đã sửa |
 | T-U1W-UI | 2026-12-23 | 2.1.3 `c5fa951` | mở app hồ sơ Dev, e2e unify và film trên Windows | chạy hết luồng | chạy hết, 16/17 (hero-shots, nguồn giả) và 13/13. Bản 2.1.1 không đổi | PASS |
 | T-U1W-SHORT | 2026-12-23 | 2.1.3 `c5fa951` | Short 9:16 từ clip lắp PC thật, cảnh xếp bằng tay ngoài app, dựng bằng engine | 59 giây, 1080x1920, không tiếng | 1770 khung, 39 cảnh, máy kiểm 7/7, 200 s, encoder amf | PASS kỹ thuật; anh Bin chưa duyệt. App tự xếp cảnh: CHƯA CHẠY |

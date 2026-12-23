@@ -2,7 +2,7 @@
   "schema": "bin-short-skill/1",
   "id": "short-gioi-thieu-pc",
   "title": "Short dọc giới thiệu một bộ PC, dựng theo nhạc",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "scope": "Chỉ áp dụng khi video giới thiệu một bộ PC: linh kiện, lắp ráp, lên đèn, khoe máy.",
   "source": "Một Short do anh tự dựng (đo ngày 22/12/2026) và bản sửa v2 dựng lại trong CapCut cùng ngày. Một mẫu chưa đủ thành luật.",
   "lessons": [
@@ -21,6 +21,8 @@
     {"id": "PC-13", "label": "de-xuat", "roles": [2, 4], "text": "Cảnh cần quay: 1 mở đầu, 8 đến 10 linh kiện, 10 đến 12 lắp ráp, 1 cảnh từ tắt đến sáng đèn quay liền, 8 đến 10 góc khoe máy khác hẳn nhau, mỗi cảnh dư khoảng 5 giây."},
     {"id": "PC-14", "label": "chua-xac-nhan", "roles": [3, 4, 7], "text": "Thẻ chữ đứng yên theo cụm khác quy tắc cũ của anh là phụ đề chạy từng chữ. Hỏi anh, không tự chọn."},
     {"id": "PC-15", "label": "chua-xac-nhan", "roles": [1, 5, 7, 8], "text": "Dài tới 59 giây khác quy tắc cũ của anh là Short 15 đến 30 giây. Hỏi anh, không tự chọn. Độ dài anh đã đặt cho dự án luôn thắng."},
-    {"id": "PC-16", "label": "de-xuat", "roles": [7, 8], "text": "Short trên 1 phút có khiếu nại bản quyền đang hiệu lực có thể bị YouTube chặn (đọc trên trang trợ giúp YouTube ngày 22/12/2026, kiểm lại trước khi dựa vào). Giữ dưới 60 giây và kiểm quyền nhạc."}
+    {"id": "PC-16", "label": "de-xuat", "roles": [7, 8], "text": "Short trên 1 phút có khiếu nại bản quyền đang hiệu lực có thể bị YouTube chặn (đọc trên trang trợ giúp YouTube ngày 22/12/2026, kiểm lại trước khi dựa vào). Giữ dưới 60 giây và kiểm quyền nhạc."},
+    {"id": "PC-17", "label": "da-chot", "roles": [2, 4, 5, 7], "text": "Lắp xong bước này mới cắt sang bước sau. Ví dụ VGA: đưa vào khe, ấn xuống tới khi chân vàng khuất hẳn, thấy card nằm yên trong khe, rồi mới bắt ốc. Clip cắm hỏng hoặc rút ra lại thì không dùng. Footage thiếu bước nào thì ghi cần quay thêm."},
+    {"id": "PC-18", "label": "da-chot", "roles": [4, 5, 7], "text": "Cảnh rung tay phải được xử lý: chống rung kèm zoom nhẹ vào hoặc ra, hướng vào đúng món đang nói tới. Máy đứng yên mà tay đang thao tác thì không bật chống rung vì nền sẽ trôi; chỉ zoom nhẹ."}
   ]
 }

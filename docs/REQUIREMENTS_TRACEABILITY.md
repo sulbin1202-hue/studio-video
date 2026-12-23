@@ -119,3 +119,6 @@ Trạng thái: Not Started / Planned / In Progress / Implemented / Tested / Acce
 | U1-15 | Dựng một tập hamster hoàn chỉnh | episode.mjs, film-qa.mjs | Animation | e2e/film với phim thật | Tested (máy soi); anh chưa xem |
 | U1-16 | Sửa 6 nhóm lỗi P0/P1 của kiểm định vòng 1 | engine/identity.mjs, engine/timeline.mjs, engine/qa.mjs, animation/film-qa.mjs, animation/episode.mjs, server/ | Kiểm định | architect-review.test | Tested (cloud Linux) |
 | U1-17 | Nạp bài học Short giới thiệu PC, giữ nhãn mức chắc chắn | core/short-pc.mjs, core/skills | Kỹ năng | short-pc.test | Tested (AI giả) |
+| U1-18 | Cảnh rung: chống rung và zoom nhẹ vào mục tiêu | engine/camera.mjs, sample.mjs | Góp ý 23/12 | camera.test, arrange.test | Tested (cloud Linux, footage tự tạo) |
+| U1-19 | Chỉnh từng đoạn trong app: cảnh, điểm vào, độ dài, khung, zoom, chống rung, thứ tự, thêm, bỏ | engine/arrange.mjs, engine/ct-edit.mjs, ui/sample.js | Góp ý 23/12 | arrange.test, e2e/xep-tay | Tested (cloud Linux, footage tự tạo) |
+| U1-20 | Short lắp PC: xong bước mới cắt, VGA gắn hẳn rồi mới bắt ốc | core/skills/short-gioi-thieu-pc.json (PC-17) | Góp ý 23/12 | xem bằng mắt | In Progress |

@@ -1,6 +1,10 @@
 # DECISION_LOG
 
 ## Đã quyết (từ anh Bin)
+- 2026-12-23 16:09: Merge toàn bộ 2.1.3 lên `main` để anh bấm Cập nhật và kiểm tra. Hai nhánh Renew chưa có lệnh xóa nên giữ nguyên. Trạng thái vẫn là Tested, anh nghiệm thu thì mới Accepted.
+- 2026-12-23 16:04: Short lắp PC bản đầu chưa đạt. Cảnh rung phải có chống rung và zoom nhẹ vào mục tiêu; lắp xong bước này mới cắt sang bước sau; phải xem và chỉnh từng đoạn ngay trong app.
+  - Quyết định kỹ thuật (Claude): chống rung là phép dịch, xoay, phóng ghi trong timeline (đo bằng vidstab có sẵn trong ffmpeg), không tạo bản sao footage. Tự bật chỉ khi ít nhất 70% vùng hình yên hơn sau khi bù, để không nhầm bàn tay đang thao tác là máy rung.
+  - Quyết định kỹ thuật (Claude): thêm bản xếp tay, không nhạc, bên cạnh bản cắt theo nhịp. Hai bản dùng chung một engine và một kiểu timeline.
 - 2026-12-23: Bài học từ Short giới thiệu PC (video anh tự dựng, bản sửa CapCut) đưa vào luôn 2.1.3. Các ý chưa chốt giữ nhãn, nhân viên phải hỏi anh.
 - 2026-12-23: Sửa P0/P1 theo kiểm định UNIFY-01 trên PR #24, không thêm tính năng, không merge main.
   - Vòng 2 (Claude, chờ Architect xem): khóa mảnh phim tính cả đối số, tên biến, chương trình chạy; mảnh không có dấu thì dựng lại; xác nhận mã gồm cách chạy khai trong `phim.json`.

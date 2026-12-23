@@ -71,7 +71,7 @@
       <div class="row">${split ? '' : `<button class="primary" id="smApply" ${dis}>Áp dụng cho shot ${c.n}</button>`}
         <button class="ghost" id="smLoop">Xem riêng shot này</button>
         ${free ? `<button class="ghost" data-sm-move="-1" ${c.n === 1 ? 'disabled' : dis}>Lên trước</button><button class="ghost" data-sm-move="1" ${c.n === v.sample.shots.length ? 'disabled' : dis}>Xuống sau</button>
-        <button class="ghost" id="smAdd" ${dis}>Thêm cảnh đang chọn vào sau shot này</button><button class="ghost" id="smDrop" ${dis}>Bỏ shot</button>` : ''}
+        <button class="ghost" id="smAdd" ${dis}>Thêm cảnh đang chọn vào sau</button><button class="ghost" id="smDrop" ${dis}>Bỏ shot</button>` : ''}
         ${c.fx.length || c.fxOff ? `<button class="ghost" data-sm-op="fx" data-on="${c.fxOff ? 1 : ''}" data-id="${esc(c.id)}" ${dis}>${c.fxOff ? 'Bật hiệu ứng' : 'Tắt hiệu ứng'}</button>` : ''}
         <button class="ghost" id="smClose">Đóng</button></div></div>`;
   }
