@@ -354,3 +354,88 @@ test('phim: mảnh trong kho bị hỏng thì dựng lại, không ghép vào ph
   const b = await go('b.mp4');
   assert.deepEqual(b.chunks.map((c) => c.reused), [false, true]);
 });
+
+// ---------- Vòng 2 (kiểm định 23/12, trên f85fcde) ----------
+test('R2-01 timeline: easing không được đẩy tốc độ ra ngoài giới hạn hay làm nguồn chạy lùi', () => {
+  const curve = (keys, over = {}) => ctOf({durationFrames: 90}, clipOf({dur: 90, ops: ['clip.video', 'time.curve']}, {srcDuration: 30, time: {mode: 'curve', keys}, ...over}));
+  const steps = (ct) => Array.from({length: 97}, (_, i) => T.srcTimeAt(ct.video[0].layers[0], ct.video[0], i - 3, 30));
+  const back = curve([{u: 0, v: 8, ease: 'outBack'}, {u: 1, v: 0.2}]);
+  assert.ok(steps(back).some((x, i, a) => i && x < a[i - 1]), 'ca này thật sự chạy lùi');
+  const r = T.validate(back);
+  assert.equal(r.ok, false);
+  assert.match(r.errors.join(), /tốc độ|speed/);
+  assert.equal(T.validate(curve([{u: 0, v: 0.2, ease: 'outBack'}, {u: 0.02, v: 8}, {u: 1, v: 1}])).ok, false, 'vượt trần trong một đoạn ngắn');
+  // Shot hợp lệ của bộ xếp cảnh và easing vọt còn trong giới hạn vẫn phải qua.
+  for (const keys of [[{u: 0, v: 0.5, ease: 'linear'}, {u: 0.8, v: 0.5, ease: 'inQuad'}, {u: 1, v: 2.5}], [{u: 0, v: 0.35, ease: 'linear'}, {u: 0.45, v: 0.35, ease: 'inExpo'}, {u: 1, v: 4}], [{u: 0, v: 1, ease: 'outBack'}, {u: 1, v: 2}]]) {
+    const ct = curve(keys);
+    assert.deepEqual(T.validate(ct), {ok: true, errors: []});
+    assert.ok(steps(ct).every((x, i, a) => !i || x > a[i - 1]));
+  }
+  const scale = ctOf({}, clipOf({transform: {scale: {keys: [{f: 0, v: 8, ease: 'outBack'}, {f: 20, v: 0.05}]}}}));
+  assert.equal(T.validate(scale).ok, false, 'cùng lỗi ở phóng to thu nhỏ');
+});
+test('R2-02 nguồn: cùng một file mà khai hai dấu khác nhau thì dừng, dù dấu sai nằm ở đâu', async () => {
+  const f = at('trung.bin');
+  fs.writeFileSync(f, 'nguon');
+  const [good, bad] = [shaOf('nguon'), 'f'.repeat(64)];
+  const L = (assetId) => clipOf({}, {assetId, file: f}).layers[0];
+  const of = (ids, over = {}) => ctOf(over, clipOf({layers: ids.map(L)}));
+  await verifySources(of([good, good]), {fresh: true});
+  for (const ids of [[bad, good], [good, bad]]) await assert.rejects(verifySources(of(ids), {fresh: true}), (e) => e.code === 'SOURCE_CHANGED', ids[0].slice(0, 4));
+  await assert.rejects(verifySources(of([good], {overlays: [{assetId: bad, file: f}, {assetId: good, file: f}]}), {fresh: true}), /thay nội dung/);
+  await assert.rejects(verifySources(of([bad], {audio: {music: {file: f, hash: good}, sfx: []}}), {fresh: true}), /thay nội dung/);
+});
+test('R2-03 phim: đổi đối số, tên biến hoặc chương trình chạy thì dựng lại và hỏi lại; tham số một cảnh chỉ chạm cảnh đó', async () => {
+  const d = filmDir();
+  // Chương trình thật sự vẽ khác đi theo đối số.
+  for (const f of ['dung.mjs', 'dung2.mjs']) fs.writeFileSync(path.join(d, f), fs.readFileSync(path.join(d, f), 'utf8').replace('(f * 4) % 140', "(f * 4 + (process.argv[2] === 'doi' ? 60 : 0)) % 140"));
+  const go = (film, name) => E.renderFilm(film, {dir: d, cache: path.join(d, 'manh'), out: path.join(d, name), python: process.execPath});
+  const pic = (r) => r.chunks.map((c) => shaOf(fs.readFileSync(c.file)));
+  const one = {...FAKE, args: ['goc']};
+  const two = {...FAKE, args: ['doi']};
+  const a = await go(one, 'a.mp4');
+  const b = await go(two, 'b.mp4');
+  assert.deepEqual(b.chunks.map((c) => c.reused), [false, false]);
+  assert.notEqual(pic(b)[0], pic(a)[0]);
+  assert.deepEqual((await go(one, 'c.mp4')).chunks.map((c) => c.reused), [true, true], 'về đối số cũ thì mảnh cũ vẫn đúng');
+  const keys = (film, runner) => E.chunkPlan(film, d, runner).map((c) => c.key);
+  assert.notEqual(keys({...one, env: {...one.env, begin: 'KHAC'}})[0], keys(one)[0]);
+  assert.notEqual(keys(one, 'python 3.12')[0], keys(one, 'python 3.11')[0]);
+  const part = keys({...one, scenes: one.scenes.map((s, i) => (i ? {...s, params: {MAY: 'x'}} : s))});
+  assert.deepEqual([part[0] === keys(one)[0], part[1] === keys(one)[1]], [true, false]);
+  const h = (film) => E.filmCode(film, d).hash;
+  for (const film of [two, {...one, env: {...one.env, begin: 'KHAC'}}, {...one, scenes: one.scenes.map((s, i) => (i ? s : {...s, params: {MAY: 'x'}}))}]) assert.notEqual(h(film), h(one));
+  assert.equal(h({...one, title: 'Tên khác'}), h(one), 'đổi tên phim không phải đổi cách chạy');
+});
+test('R2-03 phim: mảnh không có dấu, hoặc bị tráo kèm dấu và số đo của mảnh khác, thì dựng lại', async () => {
+  const d = filmDir();
+  fs.writeFileSync(path.join(d, 'dung2.mjs'), fs.readFileSync(path.join(d, 'dung2.mjs'), 'utf8').replace('0x305070', '0x307040'));
+  const go = (name) => E.renderFilm(FAKE, {dir: d, cache: path.join(d, 'manh'), out: path.join(d, name), python: process.execPath});
+  const [x, y] = (await go('a.mp4')).chunks.map((c) => c.file);
+  fs.rmSync(x + '.sha256');
+  assert.deepEqual((await go('b.mp4')).chunks.map((c) => c.reused), [false, true], 'thiếu dấu');
+  for (const s of ['', '.sha256', '.json']) fs.copyFileSync(y + s, x + s);
+  assert.deepEqual((await go('c.mp4')).chunks.map((c) => c.reused), [false, true], 'tráo cả bộ');
+  fs.writeFileSync(x + '.json', '[]');
+  assert.deepEqual((await go('d.mp4')).chunks.map((c) => c.reused), [false, true], 'số đo bị sửa');
+});
+test('R2-04 kiểm phim: chỉ số đo đúng nhịp khung, đủ tay cần đo mới tính là đã đo', async () => {
+  const film = {frames: 20, fps: 10, scenes: [{id: 'mot', from: 0, to: 20}]};
+  const file = await movie('nhip.mp4', {fps: 10, frames: 20});
+  const row = (i, off = 0, j = 1, x = 1) => [(i + off) / 10, j, 'chay', [0, 0, 0], [x, 0, 0], [x, 1, 0], 0, Math.abs(x), 1];
+  const list = (fn) => Array.from({length: 20}, (_, i) => fn(i)).flat(1);
+  const run = async (rows, more = {}) => {
+    fs.writeFileSync(at('nhip.json'), JSON.stringify(rows));
+    const r = await check(file, {film: {...film, ...more}, telemetry: [at('nhip.json')]});
+    return [r.of('bone-length'), r.of('joint-jump')];
+  };
+  const none = ['NOT_TESTED', 'NOT_TESTED'];
+  assert.deepEqual(await run(list((i) => [row(i)])), ['PASS', 'PASS']);
+  assert.deepEqual(await run(list((i) => [row(i, 0.2, 1, i + 1)])), none, 'toàn khung phụ');
+  assert.deepEqual(await run(list((i) => [row(i), row(i, 0.25)])), ['PASS', 'PASS'], 'có thêm khung phụ thì vẫn được');
+  assert.deepEqual(await run(list((i) => (i === 7 ? [row(i, 0.3)] : [row(i)]))), none, 'thiếu đúng một khung');
+  assert.deepEqual(await run(list((i) => (i > 9 ? [row(i)] : [row(i), row(i, 0, -1)]))), none, 'một tay mất số đo giữa cảnh');
+  assert.deepEqual(await run(list((i) => [row(i)]), {arms: [-1, 1]}), none, 'phim khai hai tay mà chỉ đo một');
+  assert.deepEqual(await run(list((i) => [[...row(i).slice(0, 7), 0.8, 1]].concat(i > 9 ? [] : [row(i, 0, -1)]))), ['FAIL', 'NOT_TESTED'], 'phần đo được sai thì báo sai');
+  assert.equal((await run(list((i) => [row(i, 0, 1, i > 9 ? -1 : 1)]).reverse()))[1], 'FAIL', 'dòng ghi không theo thứ tự vẫn bắt được khuỷu nhảy');
+});
