@@ -1,4 +1,6 @@
-# 23/12/2026 · UNIFY-01 · READY_FOR_ARCHITECT
+# 23/12/2026 · UNIFY-01 · READY_FOR_ARCHITECT (vòng 2)
+
+Đã sửa các lỗi P0/P1 của kiểm định vòng 1, commit kiểm thử `6986105`. Hồ sơ: [UNIFY_01_FIX_1](QA_REPORTS/UNIFY_01_FIX_1.md).
 
 Claude gộp Bin Studio 2.1.1, Renew Claude và Renew Codex thành 2.1.3 trên `claude/project-thread-ewmjrj`. Chờ ChatGPT/Codex kiểm định theo [hồ sơ bàn giao](UNIFY_01_HANDOFF.md), rồi anh Bin duyệt. Không merge main, không xóa nhánh Renew, không phát hành Stable trước đó.
 

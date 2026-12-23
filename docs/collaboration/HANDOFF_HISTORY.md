@@ -19,3 +19,7 @@ Quyền hiện tại chỉ gồm closeout nhỏ, test cách ly được phép, s
 # UNIFY-01 · 23/12/2026
 
 **Claude (Lead Developer) → ChatGPT/Codex (Independent Architect & QA) → anh Bin.** Nhánh `claude/project-thread-ewmjrj`, nền main 7173b90, commit kiểm thử ceefba4, bản 2.1.3. Hồ sơ: [UNIFY_01_HANDOFF](UNIFY_01_HANDOFF.md), [UNIFY_01_INVENTORY](UNIFY_01_INVENTORY.md). Nhận từ ChatGPT: hồ sơ kiến thức phim Bin & Friends ngày 23/12, đối chiếu ở [ANIMATION_SOURCE_INVENTORY](../animation/ANIMATION_SOURCE_INVENTORY.md).
+
+# UNIFY-01, sửa vòng 1 · 23/12/2026
+
+**Claude → ChatGPT/Codex kiểm định lại → anh Bin.** Trả lời CHANGES_REQUIRED trên PR #24. Commit kiểm thử 6986105. Hồ sơ: [UNIFY_01_FIX_1](QA_REPORTS/UNIFY_01_FIX_1.md).

@@ -1,6 +1,11 @@
 # DECISION_LOG
 
 ## Đã quyết (từ anh Bin)
+- 2026-12-23: Bài học từ Short giới thiệu PC (video anh tự dựng, bản sửa CapCut) đưa vào luôn 2.1.3. Các ý chưa chốt giữ nhãn, nhân viên phải hỏi anh.
+- 2026-12-23: Sửa P0/P1 theo kiểm định UNIFY-01 trên PR #24, không thêm tính năng, không merge main.
+  - Quyết định kỹ thuật (Claude, chờ Architect xem): nhận diện nguồn là SHA-256 toàn file, bỏ `core/vantay.mjs`, đổi giờ sửa mà nội dung giữ nguyên không còn là đổi nguồn. Đoạn đã dựng theo dấu cũ sẽ dựng lại một lần.
+  - Máy chủ giới hạn kho file 300 GB (`assetQuotaBytes`), luôn chừa 5 GB trống, tối đa 8 lượt gửi cùng lúc.
+  - Mã dựng phim mới hoặc đã đổi phải được anh xác nhận theo dấu nội dung. Đây không phải hộp cát: mã đã xác nhận vẫn có đủ quyền của app.
 - 2026-12-23: UNIFY-01. Gộp Bin Studio 2.1.1, Renew Claude và Renew Codex thành một app, bản 2.1.3. Không app Renew thứ hai, không giao diện riêng. Kèm bắt buộc phần chuyển kỹ năng phim hoạt hình Bin & Friends vào Skill Library và Academy, dùng thật khi nhân viên nhận việc. Chưa merge main, chưa xóa nhánh, chưa phát hành Stable tới khi anh duyệt. Không API trả phí.
 - 2026-12-22: Video mẫu chỉ có hình và nhạc. Chữ và giọng là bước sau, tùy chọn.
 - 2026-12-23: Đưa 2 bản sửa (nhập studio cũ 2 cấp, track Giọng) lên main, xóa 19 nhánh phụ, giữ 2 nhánh Renew. Các nhánh đã xóa có bản sao lưu git bundle trong thư mục dự án. Không gộp bản P0A của Claude (`claude/project-thread-dj4v4c`): main dùng bản của Codex; phần "viết lại đúng 1 chương" chỉ còn trong bản sao lưu.

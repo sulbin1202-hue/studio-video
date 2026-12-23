@@ -2,6 +2,11 @@
 
 | ID | Mức | Vấn đề | Phase sửa |
 |---|---|---|---|
+| U1-r | Minor | Viền đen vừa có nhiễu vừa ám màu (ba kênh lệch hơn 3/255) chưa bị máy bắt. Nới thêm thì báo nhầm nền case tối | cần footage thật để chỉnh |
+| U1-s | Minor | Phim hamster: chương trình dựng không ghi số đo khớp tay cho 239/900 khung, nên hai mục xương tay ghi "chưa đo" | luồng phim |
+| U1-t | Minor | Mã dựng phim đã được anh xác nhận chạy với đủ quyền của app, không có hộp cát. Tìm mã phụ dựa vào tên tệp có trong mã, không bắt được tên ghép lúc chạy | sau UNIFY-01 |
+| U1-u | Observation | Băm toàn file tốn thời gian đọc đĩa ở lần đầu với footage 4K lớn; chưa đo trên máy anh | nghiệm thu Windows |
+| U1-v | Minor | Bài học Short giới thiệu PC chỉ vào đề bài nhân viên. Bộ xếp cảnh video mẫu chạy bằng công thức, không đọc | roadmap |
 | U1-p | Minor | Nhận diện CLIP tách đúng PC với cảnh không liên quan, nhưng nhãn từng linh kiện (quạt, RAM, tản nhiệt) còn lẫn nhau trên footage mẫu. Chưa thử footage thật | cần footage của anh |
 | U1-q | Minor | Máy không có WebGL2: văn phòng 3D báo "Không tải được WebGL2" đúng như thiết kế nhưng còn một lỗi ngầm trong trang 3D (`Cannot access 'unit' before initialization`) | luồng 3D |
 | U1-a | Major | 2.1.3 chưa chạy trên Windows: app, đường dẫn, Python, bộ cài máy chủ 0.9.0-h8.1 | nghiệm thu UNIFY-01 |

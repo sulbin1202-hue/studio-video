@@ -1,11 +1,13 @@
 # UNIFY-01 · Bàn giao cho Independent Architect
 
-23/12/2026 · Claude (Lead Developer) → ChatGPT/Codex (kiểm định độc lập) → anh Bin duyệt. Trạng thái: **READY_FOR_ARCHITECT, chưa Accepted**.
+23/12/2026 · Claude (Lead Developer) → ChatGPT/Codex (kiểm định độc lập) → anh Bin duyệt. Trạng thái: **đã sửa theo kiểm định vòng 1, chờ kiểm định lại, chưa Accepted**.
+
+> Số liệu ở mục 4 và 5 là của vòng 1 (`ceefba4`). Kết quả mới, bảng đỏ → xanh và các test đã đổi: [UNIFY_01_FIX_1.md](QA_REPORTS/UNIFY_01_FIX_1.md).
 
 ## 1. Bản cần kiểm
 
 - Phiên bản 2.1.3, nhánh `claude/project-thread-ewmjrj`, nền main 2.1.1 (`7173b90`). Máy chủ H8 đi kèm: 0.9.0-h8.1.
-- Commit kiểm thử: `ceefba4`. Sau commit này chỉ đổi tài liệu.
+- Commit kiểm thử: `ceefba4`. Từ đó tới `bd1c6cb` đổi tài liệu và `e2e/ui-ca-luong.mjs` (giới hạn chờ khi render). Bản bàn giao đầu ghi "chỉ đổi tài liệu" là sai.
 - Nhập main bằng **merge commit**, không squash. Lý do ở [bảng kiểm kê](UNIFY_01_INVENTORY.md).
 
 ## 2. Module đã gộp, đã bỏ
@@ -41,7 +43,7 @@ Tổng thời gian chạy test tự động: khoảng 7 phút theo 4 nhóm. Tron
 |---|---|---|---|
 | Benchmark A 16:9, 89 s, 1920×1080 | 19/19 | preview 112 s, bản xuất 175 s | CPU 4 nhân, RAM Node 1,1 GB, VRAM 0 |
 | Benchmark B 9:16, 89 s, 1080×1920 | 19/19 | preview 118 s, bản xuất 279 s | CPU 4 nhân, RAM Node 1,2 GB, VRAM 0 |
-| Phim hamster 30 s, 1080×1920 | 8/8 | cả phim 2544 s, sửa một cảnh 1673 s | dựng 3D bằng CPU, RAM khoảng 1,9 GB mỗi tiến trình |
+| Phim hamster 30 s, 1080×1920 | 8/8 (đính chính: số đo tay thiếu 239 khung, xem bản sửa vòng 1) | cả phim 2544 s, sửa một cảnh 1673 s | dựng 3D bằng CPU, RAM khoảng 1,9 GB mỗi tiến trình |
 
 Benchmark B lần đầu chỉ đạt 18/19. Nguyên nhân là chuyển cảnh lia nhanh để hở dải đen ở mép. Đã sửa bộ ghép hình và thêm test. Phép đo cũng được sửa vì tính nhầm góc tối trong thùng máy là viền.
 

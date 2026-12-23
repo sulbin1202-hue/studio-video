@@ -2,6 +2,11 @@
 
 | Test ID | Ngày | Version | Input | Kỳ vọng | Thực tế | Kết quả |
 |---|---|---|---|---|---|---|
+| T-U1F-ALL | 2026-12-23 | 2.1.3 `6986105` | `node --test` toàn bộ | mọi ca đạt | 248/248, 0 bỏ qua | PASS (cloud Linux, AI giả) |
+| T-U1F-RED | 2026-12-23 | `bd1c6cb` | `architect-review.test.mjs` trên bản bị kiểm | phải đỏ | 20 đỏ, 1 xanh (test giữ). Test tham số cảnh viết sau, cũng đỏ trước khi sửa | PASS |
+| T-U1F-BAR | 2026-12-23 | 2.1.3 `6986105` | đo lại 2 benchmark đã dựng | 0 khung viền đen | 0/2674 ở cả hai bản, hai bên và trên dưới | PASS |
+| T-U1F-HAM | 2026-12-23 | 2.1.3 `6986105` | soi lại phim hamster đã dựng | báo đúng mức đã đo | 11 đạt, 0 lỗi, 2 chưa đo, 36 chờ nhìn bằng mắt | PARTIAL |
+| T-U1F-E2E | 2026-12-23 | 2.1.3 `6986105` | bấm thử app | các luồng như cũ | unify 8/8, film 7/7, server-control 13/13, ui-ca-luong 25/25 (lần đầu bị cắt giờ ở phút 10, chạy lại xong) | PASS |
 | T-U1-ALL | 2026-12-23 | 2.1.3 | `node --test` toàn bộ 30 file, chia 4 nhóm | mọi ca đạt | 221/221 đạt, 0 lỗi, 0 bỏ qua. Nhóm: 187 (144 s), 25 và 4 (40 s, song song), 5 (241 s) | PASS |
 | T-U1-RED | 2026-12-23 | 2.1.3 | 2 test hồi quy viền đen chạy trên mã trước khi sửa | phải đỏ | 2 đỏ trên mã cũ, xanh trên mã mới | PASS |
 | T-U1-E2E | 2026-12-23 | 2.1.3 | `e2e/unify.mjs`, app thật, 8 clip vạch màu | đi hết luồng, bản xuất ra file | 8/8 bước đạt. Bản xuất đạt 16/17 yêu cầu; mục "giữ một bộ phận vài giây" không đạt vì vạch màu không có vật thể, app báo đúng | PASS |

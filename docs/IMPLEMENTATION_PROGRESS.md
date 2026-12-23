@@ -1,4 +1,5 @@
 # IMPLEMENTATION_PROGRESS
+Cập nhật: 2026-12-23 (Claude). UNIFY-01 sửa vòng 1 theo kiểm định PR #24: 6 nhóm lỗi P0/P1 Implemented + Tested (cloud Linux, `6986105`), chờ Architect kiểm lại, chưa Accepted. Thêm bài học Short giới thiệu PC theo lệnh anh Bin. Hồ sơ: `docs/collaboration/QA_REPORTS/UNIFY_01_FIX_1.md`.
 Cập nhật: 2026-12-23 (Claude). UNIFY-01, bản 2.1.3 trên `claude/project-thread-ewmjrj` (nền main 7173b90, commit kiểm thử ceefba4). Implemented + Tested trên cloud Linux, chưa Accepted, chưa lên main.
 - Xong: engine theo nhạc trong app, sửa từng shot, 16:9 và 9:16, việc sản xuất trên H8, nhận diện CLIP, phim hoạt hình theo cảnh, 10 kỹ năng Bin & Friends nạp khi giao việc.
 - Chưa: Windows, NVENC, Tailscale, footage thật, Claude thật. Xem KNOWN_ISSUES `U1-*`.

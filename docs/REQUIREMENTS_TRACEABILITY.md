@@ -9,7 +9,7 @@ Trạng thái: Not Started / Planned / In Progress / Implemented / Tested / Acce
 | R04 | Render cần duyệt + QA | gates.mjs | P0A | T-P0A-04,07 | Tested (P0A, chưa Accepted) |
 | R05 | ID bền, revision, không ghi đè dữ liệu đã duyệt | Project Engine | P0B | T-F11 | Planned |
 | R06 | Sửa → STALE + hủy duyệt đúng phần | gates.mjs (P0A: dấu nội dung) → dependency graph (P0B) | P0A/P0B | T-P0A-05,06 | Tested phần P0A (phần còn lại Planned) |
-| R07 | Cache an toàn (vân tay nguồn, engine ver, tmp+rename) | vantay.mjs, edit.mjs, studio.mjs | P0A | T-P0A-10,11 | Tested (P0A, chưa Accepted) |
+| R07 | Cache an toàn (vân tay nguồn, engine ver, tmp+rename) | engine/identity.mjs, edit.mjs, studio.mjs | P0A | T-P0A-10,11 | Tested (P0A, chưa Accepted) |
 | R08 | Clip trong biên nguồn | edit.mjs, gates.mjs | P0A | T-P0A-08,09 | Tested (P0A, chưa Accepted) |
 | R09 | Job bền, phục hồi, không trả tiền lại | Job Queue | P0B | kill giữa đọc | Planned |
 | R10 | Cách ly dự án (nội dung, footage, cache, metadata, feedback) | gates.mjs (P0A) → Project Engine (P0B) | P0A/P0B | T-P0A-13,14 | Tested phần P0A (phần còn lại Planned) |
@@ -117,3 +117,5 @@ Trạng thái: Not Started / Planned / In Progress / Implemented / Tested / Acce
 | U1-13 | Hồ sơ nhân vật dùng lại giữa các dự án | characters.mjs | Animation | animation.test | Tested; dữ liệu còn thiếu tên, tính cách, giọng |
 | U1-14 | Vòng góp ý: sửa đúng cảnh, xem lại, duyệt bài học | film.mjs, ui/film.js | Animation | animation.test, e2e/film | Tested (cloud Linux) |
 | U1-15 | Dựng một tập hamster hoàn chỉnh | episode.mjs, film-qa.mjs | Animation | e2e/film với phim thật | Tested (máy soi); anh chưa xem |
+| U1-16 | Sửa 6 nhóm lỗi P0/P1 của kiểm định vòng 1 | engine/identity.mjs, engine/timeline.mjs, engine/qa.mjs, animation/film-qa.mjs, animation/episode.mjs, server/ | Kiểm định | architect-review.test | Tested (cloud Linux) |
+| U1-17 | Nạp bài học Short giới thiệu PC, giữ nhãn mức chắc chắn | core/short-pc.mjs, core/skills | Kỹ năng | short-pc.test | Tested (AI giả) |
