@@ -5,6 +5,7 @@ import {cellRatio, compose, fitsSafe, isCross, maxCrop, trackFraming} from './co
 import {CT_SCHEMA, srcSpan, srcTimeAt, validate, remapTable} from './timeline.mjs';
 import {eligibility, interestCenter, sigAt, sigDiff, trackAt, visibleSpan} from './catalog.mjs';
 import {aiRange, LABEL_SETS} from './vision.mjs';
+import {sha256} from './ffmpeg.mjs';
 
 export const PLANNER = 'rule-velocity@1.2.0';
 
@@ -141,6 +142,15 @@ export function planVelocity({brief, assets, music, seed = 7, fromSection = null
   const shots = cutGrid(music, win, fps);
   const N = shots.at(-1).b;
   const rand = rng(seed);
+  // "Phương án khác": hạt giống khác mặc định thì mỗi đoạn được cộng một độ ưa thích cố định theo hạt giống, đủ để đổi thứ tự
+  // cảnh nhưng luôn nhỏ hơn phạt dùng lại file (10). Hạt giống mặc định giữ nguyên cách chọn cũ.
+  const taste = new Map();
+  const tasteOf = (p) => {
+    if (seed === 7) return 0;
+    const k = p.seg || p.a.id;
+    if (!taste.has(k)) taste.set(k, parseInt(sha256([seed, k]).slice(0, 8), 16) / 0xffffffff);
+    return taste.get(k);
+  };
 
   // ---- chuyển cảnh: ở ranh giới section + mỗi 4 ô nhịp trong drop ----
   const transitions = [];
@@ -179,7 +189,7 @@ export function planVelocity({brief, assets, music, seed = 7, fromSection = null
   const rank = (p, need, prefer) => {
     const mid = p.free + need / 2;
     const ai = brief.vision ? aiRange(p.a, p.free, p.free + need) : null;
-    return -10 * (uses.get(p.a.id) || 0) + (prefer ? 3 * prefer(p.a) : 0) + 4 * (sigDiff(lastSig, sigAt(p.a, mid)) ?? 0) + (ai ? 8 * ai.margin - (recentLabels.includes(ai.label) ? 0.6 : 0) : 0) + 0.01 * Math.min(12, p.end - p.free);
+    return -10 * (uses.get(p.a.id) || 0) + (prefer ? 3 * prefer(p.a) : 0) + 4 * (sigDiff(lastSig, sigAt(p.a, mid)) ?? 0) + (ai ? 8 * ai.margin - (recentLabels.includes(ai.label) ? 0.6 : 0) : 0) + 0.01 * Math.min(12, p.end - p.free) + 4 * tasteOf(p);
   };
   const pickAsset = (need, avoid, prefer, ok = () => true, only = null) => {
     const cands = pool.filter((p) => p.end - p.free >= need && (only ? p.seg === only : !avoid.has(p.a.id)) && ok(p.a)).map((p) => ({p, r: rank(p, need, prefer)}));
@@ -206,7 +216,8 @@ export function planVelocity({brief, assets, music, seed = 7, fromSection = null
         // CLIP (nếu có): ưu tiên khúc nhìn rõ MỘT bộ phận, giữ nguyên bộ phận đó suốt shot, và không lặp bộ phận đã khoe
         const ai = brief.vision ? aiRange(p.a, start, start + need) : null;
         const part = ai ? (parts.includes(ai.label) && ai.share >= 0.6 ? 1.6 : 1) * (usedHero.has('part:' + ai.label) ? 0.6 : 1) : 1;
-        const score = (tr.mass * compact ** 2 * part * (usedHero.has(p.a.id) ? 0.3 : 1)) / (1 + (uses.get(p.a.id) || 0));
+        let score = (tr.mass * compact ** 2 * part * (usedHero.has(p.a.id) ? 0.3 : 1)) / (1 + (uses.get(p.a.id) || 0));
+        score *= 1 + tasteOf(p);
         if (!best || score > best.score) best = {p, track: tr, start, score, part: ai && parts.includes(ai.label) ? ai.label : ''};
       }
     }

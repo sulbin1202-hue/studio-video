@@ -65,11 +65,13 @@ test('máy chủ và máy này ra cùng kết quả: phân tích, đo nhạc, d�
     const pct = [];
     const r = await s.engine.render(ct, {out, mode: 'final', encoder: 'cpu', onProgress: (p) => pct.push(p)});
     const l = await LOCAL.render(ct, {out: path.join(dir, 'tai-may.mp4'), mode: 'final', encoder: 'cpu', workDir: path.join(dir, 'w'), sfxDir: path.join(dir, 'sfx')});
-    const hash = async (f) => (await runOk(['-v', 'error', '-i', f, '-map', '0:v', '-f', 'md5', '-'])).stdout?.toString().trim();
+  
     assert.equal(r.frames, l.frames);
     assert.equal((await probe(out)).video.w, 640);
-    const [h1, h2] = [await hash(out), await hash(path.join(dir, 'tai-may.mp4'))];
-    if (h1 !== undefined) assert.equal(h1, h2, 'từng điểm ảnh giống nhau');
+    const md5 = async (f) => (await runOk(['-hide_banner', '-loglevel', 'error', '-y', '-i', f, '-map', '0:v', '-f', 'framemd5', f + '.txt']), fs.readFileSync(f + '.txt', 'utf8').split('\n').filter((x) => x && !x.startsWith('#')).join('\n'));
+    const h = await md5(out);
+    assert.equal(h.split('\n').length, l.frames);
+    assert.equal(h, await md5(path.join(dir, 'tai-may.mp4')), 'từng khung giống nhau từng điểm ảnh');
     assert.equal(pct.at(-1), 1);
     assert.deepEqual(s.sent.sort(), ['json', 'mp4', 'wav'], 'mỗi file gửi đúng một lần');
     const n = (await s.client.jobs()).jobs.length;
