@@ -98,3 +98,22 @@ Trạng thái: Not Started / Planned / In Progress / Implemented / Tested / Acce
 | H8-10 | CapCut Bridge / Seedance / provider trả phí | server/lib/providers.mjs (khai báo) | H8 P5 | — | Planned |
 | H8-11 | Business & Analytics | — | H8 P6 | — | Not Started |
 | H8-T11 | BIN & FRIENDS EP001 60 s 9:16 1080x1920 30 fps 6 cảnh | render.scenes (animatic) | H8 P1/P5 | h8-server TEST11 | Tested (animatic; chưa có hoạt hình nhân vật) |
+
+## UNIFY-01 (2.1.3)
+| ID | Yêu cầu | Module | Phase | Acceptance test | Trạng thái |
+|---|---|---|---|---|---|
+| U1-01 | Một app, giữ lịch sử 2 nhánh Renew, không lối vào thứ hai | cả repo | Phase 0, 5 | UNIFY_01_INVENTORY | Implemented |
+| U1-02 | Một nguồn thời lượng, preview và bản xuất cùng timeline đã duyệt | core/sample.mjs, core/engine/timeline.mjs | Phase 2 | sample.test, e2e/unify | Tested (cloud Linux) |
+| U1-03 | Video không lời không đi qua kịch bản, sub, giọng | core/production.mjs, ui/sample.js | Phase 2 | sample.test, e2e/unify | Tested (cloud Linux) |
+| U1-04 | Sửa một shot chỉ dựng lại phần liên quan | ct-edit.mjs, render.mjs | Phase 2 | unify-engine.test, e2e/unify | Tested (cloud Linux) |
+| U1-05 | Yêu cầu bắt buộc không làm được thì chặn và báo | brief.mjs, registry.mjs | Phase 2 | engine-timeline.test, sample.test | Tested (cloud Linux) |
+| U1-06 | Nhận diện hình cục bộ, không nhãn giả | vision.mjs, scan.py | Phase 1 | unify-engine.test | Tested (cloud Linux) |
+| U1-07 | NVENC có thử thật, lùi về CPU | encoder.mjs | Phase 1 | unify-engine.test | Implemented (GPU thật chưa chạy) |
+| U1-08 | 16:9 và 9:16 | brief.mjs, sample.mjs | Phase 1 | benchmark a, b | Tested (cloud Linux, footage tự tạo) |
+| U1-09 | H8 chạy việc sản xuất thật, không trùng job, khôi phục, hủy | server/workers/production.mjs, core/remote-engine.mjs | Phase 3 | h8-production.test | Tested (một máy Linux; chưa Tailscale) |
+| U1-10 | Benchmark footage thật 60 đến 120 giây |  | Phase 4 |  | Blocked (chờ anh cấp footage và nhạc) |
+| U1-11 | 10 kỹ năng phim từ lỗi có thật, có phiên bản và bằng chứng | core/animation/skills | Animation | animation.test | Tested (cấu trúc và nguồn) |
+| U1-12 | Nhân viên nạp kỹ năng khi nhận việc, có sổ ghi | film.mjs, studio.mjs, academy.mjs | Animation | animation.test | Tested (AI giả) |
+| U1-13 | Hồ sơ nhân vật dùng lại giữa các dự án | characters.mjs | Animation | animation.test | Tested; dữ liệu còn thiếu tên, tính cách, giọng |
+| U1-14 | Vòng góp ý: sửa đúng cảnh, xem lại, duyệt bài học | film.mjs, ui/film.js | Animation | animation.test, e2e/film | Tested (cloud Linux) |
+| U1-15 | Dựng một tập hamster hoàn chỉnh | episode.mjs, film-qa.mjs | Animation | e2e/film với phim thật | Tested (máy soi); anh chưa xem |

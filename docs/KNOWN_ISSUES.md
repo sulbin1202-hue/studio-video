@@ -2,6 +2,20 @@
 
 | ID | Mức | Vấn đề | Phase sửa |
 |---|---|---|---|
+| U1-a | Major | 2.1.3 chưa chạy trên Windows: app, đường dẫn, Python, bộ cài máy chủ 0.9.0-h8.1 | nghiệm thu UNIFY-01 |
+| U1-b | Major | NVENC, AMF, QSV chưa chạy trên GPU thật. Mới kiểm logic chọn và lùi về CPU | nghiệm thu trên PC RTX 3060 Ti |
+| U1-c | Major | H8 production mới chạy qua mạng nội bộ của một máy Linux, chưa chạy laptop ↔ PC qua Tailscale | nghiệm thu UNIFY-01 |
+| U1-d | Major | Chưa dựng video nào bằng footage RGB thật và nhạc có bản quyền của anh. Kết quả benchmark là footage và nhạc tự tạo | cần anh cấp quyền |
+| U1-e | Major | Dựng bản xuất trên CPU còn chậm, xem số đo ở TEST_REPORT | sau UNIFY-01 |
+| U1-f | Minor | Video theo nhạc chưa có chữ và giọng (bước tùy chọn sau khi duyệt) | roadmap bước 3 |
+| U1-g | Minor | 9:16 chỉ có ở đường video theo nhạc; đường video có lời vẫn 16:9 | roadmap |
+| U1-h | Minor | Kho file đầu vào trên máy chủ chưa tự dọn | H8.2 |
+| U1-i | Minor | Model CLIP phải chép tay vào thư mục dữ liệu, app chưa có nút tải | sau UNIFY-01 |
+| U1-k | Major | Bài học và hồ sơ nhân vật đã được nạp vào nội dung giao việc (kiểm bằng AI giả). Chưa có lượt Claude thật nào, nên chưa biết nhân viên làm tốt hơn hay không | cần anh duyệt hạn mức |
+| U1-l | Major | Chương trình dựng phim hamster chưa chạy qua app trên Windows | nghiệm thu UNIFY-01 |
+| U1-m | Minor | Phim hamster: chăn cảnh ngủ trông như tấm phẳng; nhân vật ngủ mà vẫn mặc sơ mi, cà vạt | chờ góp ý của anh |
+| U1-n | Minor | Tên, tính cách, giọng nhân vật và ảnh mẫu của vợ, sếp chưa có. App ghi "chưa chốt" | chờ anh |
+| U1-o | Observation | Chưa có đường gọi CapCut, Seedance, Dreamina. App không giả lập | roadmap |
 | 211-a | Minor | 2.1.1: nhập studio cũ 2 cấp và track Giọng chưa thử trên Windows; track Giọng chưa có test hồi quy tự động | nghiệm thu 2.1.1 |
 | H8-a | Major | Bộ cài Windows + server chưa chạy trên Windows/PC thật (chỉ kiểm cú pháp PowerShell 7 và chạy server trên Linux) | H8 nghiệm thu |
 | H8-b | Major | GPU/NVENC/OOM/benchmark GPU chưa chạy trên GPU thật (cloud không có GPU; OOM chỉ test bằng worker giả lập) | H8 nghiệm thu trên PC |

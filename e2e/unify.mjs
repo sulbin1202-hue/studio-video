@@ -90,6 +90,9 @@ if (!process.argv.includes('--no-final')) {
   await w.click('#smFinal');
   await w.waitForFunction(() => /Kiểm \d+\/\d+ mục đạt/.test(document.querySelector('#projBody').textContent), null, {timeout: 500000});
   ok(true, (await w.textContent('#projBody')).match(/Kiểm \d+\/\d+ mục đạt[^.]{0,40}/)[0]);
+  const qa = getProject(seed.dataDir, seed.channel, id).sample.final.qa;
+  for (const x of qa.fails) console.log('   chưa đạt:', x.kind, '|', x.text, '|', String(x.evidence).slice(0, 200));
+  for (const x of qa.should) console.log('   nên có, chưa đạt:', x);
   await shot('4-ban-xuat');
 }
 ok(!errors.length, 'không có lỗi giao diện ' + errors.join(' | '));

@@ -1,6 +1,8 @@
 # DECISION_LOG
 
 ## Đã quyết (từ anh Bin)
+- 2026-12-23: UNIFY-01. Gộp Bin Studio 2.1.1, Renew Claude và Renew Codex thành một app, bản 2.1.3. Không app Renew thứ hai, không giao diện riêng. Kèm bắt buộc phần chuyển kỹ năng phim hoạt hình Bin & Friends vào Skill Library và Academy, dùng thật khi nhân viên nhận việc. Chưa merge main, chưa xóa nhánh, chưa phát hành Stable tới khi anh duyệt. Không API trả phí.
+- 2026-12-22: Video mẫu chỉ có hình và nhạc. Chữ và giọng là bước sau, tùy chọn.
 - 2026-12-23: Đưa 2 bản sửa (nhập studio cũ 2 cấp, track Giọng) lên main, xóa 19 nhánh phụ, giữ 2 nhánh Renew. Các nhánh đã xóa có bản sao lưu git bundle trong thư mục dự án. Không gộp bản P0A của Claude (`claude/project-thread-dj4v4c`): main dùng bản của Codex; phần "viết lại đúng 1 chương" chỉ còn trong bản sao lưu.
 - 2026-12-18: H8 (anh Bin giao): Bin Studio thành hệ phân tán laptop điều khiển + PC ở nhà làm Worker Server qua Tailscale; bắt đầu Phase 0–3; không API trả phí, không tải model nặng, không merge main. Quyết định kỹ thuật của Claude (suy từ source, anh không cần trả lời lại): server Node riêng trong `server/` cùng repo, dùng `node:http` + `node:sqlite` + `ffmpeg-static` sẵn có (không thêm dependency/framework); không React (app hiện là JS thuần); tab Máy chủ là phần thêm, không đụng lõi sản xuất/3D; bảo mật = chỉ loopback + dải Tailscale, ghép thiết bị bằng mã 10 phút, token băm; render cảnh H8.0 là animatic FFmpeg, ghi rõ không phải hoạt hình nhân vật. Nhánh đặt tên theo anh: `codex/H8-remote-ai-server`.
 - 2026-12-16: Hamster văn phòng 3D làm lại theo ảnh thật (khối, lông, dáng đi hamster); anh duyệt mẫu trước rồi mới đẩy lên app. Claude chọn bỏ áo vest/quần/giày để lộ lông, giữ phụ kiện nhỏ (kính, khăn, mũ, nơ…) để phân biệt 8 người; anh có thể yêu cầu mặc lại.
@@ -54,3 +56,12 @@
 - Quyết định (Claude đề xuất, chờ anh nghiệm thu): thay bằng 7 VAI TRÒ CẢNH theo cấu trúc kể chuyện, không theo chủ đề: Mở đầu/giới thiệu, Chuẩn bị/trước khi làm, Thực hiện/thao tác, Cận cảnh/minh họa, Dùng thử/kiểm tra, Kết quả/thành phẩm, Cảnh phụ/chuyển cảnh. Vai trò Kết quả luôn là "lộ kết quả"; cảnh khác vẫn tick riêng được. Có tay đang thao tác = Thực hiện, kể cả khi đồ vật đã sáng đèn. Video review không có màn tiết lộ thì không tick lộ kết quả.
 - Tương thích: mã cũ (mo-dau, mo-hop, thao, lap, test, ket-qua, khac) đổi sang mã mới KHI ĐỌC, không ghi đè dự án đã lưu. Muốn AI gắn lại theo quy tắc mới thì anh bấm "Đọc lại bằng AI" (tốn hạn mức, có ước tính trước).
 - Không chọn: để AI tự đặt tên giai đoạn riêng cho từng dự án (khó xếp tự động, mỗi dự án một kiểu, tốn thêm token).
+
+## UNIFY-01: quyết định kỹ thuật của Claude (2026-12-23, chờ Architect và anh xem lại)
+- **Giữ lịch sử hai nhánh Renew bằng merge commit, không chép cây thư mục `renew/`, `renew-codex/` vào app.** Lý do: giữ được mã để tra cứu mà app không có lối vào thứ hai. Hệ quả: PR phải nhập bằng merge commit, không squash.
+- **Video theo nhạc dùng Canonical Timeline, video có lời giữ timeline cũ.** Hai loại không chạy song song trong một dự án. Lý do: thay luôn đường có lời sẽ đụng dự án cũ mà chưa có lợi ích đo được.
+- **Dựng bằng CPU, GPU chỉ dùng để mã hóa.** Bộ ghép hình chạy trên CPU để preview và bản xuất giống nhau. GPU được chọn bằng cách mã hóa thử thật, lỗi giữa chừng thì lùi về CPU và ghi lại lý do. Hệ quả: RTX 3060 Ti giúp phần mã hóa, chưa giúp phần ghép hình.
+- **Không thêm thư viện npm.** Nhận diện hình chạy bằng Python riêng, ghim phiên bản và kiểm SHA-256 của model. Thiếu thì báo thiếu.
+- **H8: file đầu vào định danh bằng SHA-256, server tự tính lại.** Không nhận đường dẫn từ máy khách. Kho chỉ nhận khi ổ còn trống trên 5 GB, chưa tự dọn.
+- **Bài học phim chỉ ghi "đã kiểm chứng" khi có bằng chứng trong tư liệu gốc.** Bài kiểm đề xuất trong hồ sơ ChatGPT không được chép thành bài học.
+- **Hội thoại, ảnh chụp và mã dựng phim gốc không để trong repo công khai.** Repo chỉ có phần diễn giải lại về mặt kỹ thuật.
