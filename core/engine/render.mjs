@@ -157,19 +157,21 @@ async function countFrames(file, signal) {
 // Nguồn và nhạc phải ĐÚNG file đã phân tích và duyệt (từ Renew Codex): file bị thay thì dừng, không dựng hình khác đi.
 // fresh: băm lại toàn bộ nội dung, không dùng số đã nhớ.
 export async function verifySources(ct, {fresh = false, signal} = {}) {
+  // Mỗi file băm một lần, nhưng mọi dấu mà timeline khai cho file đó đều phải khớp.
   const seen = new Map();
-  for (const c of ct.video) for (const L of c.layers) seen.set(L.file, L.assetId);
-  for (const o of ct.overlays || []) seen.set(o.file, o.assetId);
-  if (ct.audio?.music) seen.set(ct.audio.music.file, ct.audio.music.hash);
+  const need = (file, id) => seen.set(file, (seen.get(file) || new Set()).add(id));
+  for (const c of ct.video) for (const L of c.layers) need(L.file, L.assetId);
+  for (const o of ct.overlays || []) need(o.file, o.assetId);
+  if (ct.audio?.music) need(ct.audio.music.file, ct.audio.music.hash);
   const bad = [];
-  for (const [file, id] of seen) {
+  for (const [file, ids] of seen) {
     let fp = '';
     try {
       fp = await fingerprintAsync(file, {fresh, signal});
     } catch {
       signal?.throwIfAborted();
     }
-    if (fp !== id) bad.push(fp ? `${path.basename(file)} đã bị thay nội dung` : `không còn file ${path.basename(file)}`);
+    if (ids.size !== 1 || !ids.has(fp)) bad.push(fp ? `${path.basename(file)} đã bị thay nội dung` : `không còn file ${path.basename(file)}`);
   }
   if (bad.length) throw Object.assign(new Error('Nguồn đã đổi so với timeline: ' + bad.slice(0, 5).join('; ')), {code: 'SOURCE_CHANGED'});
 }

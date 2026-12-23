@@ -22,6 +22,24 @@ export const EASE = {
   outBack: (t) => 1 + 2.70158 * (t - 1) ** 3 + 1.70158 * (t - 1) ** 2,
 };
 
+// Giá trị nhỏ nhất và lớn nhất mà mỗi easing đi qua giữa hai mốc. outBack vọt quá đích khoảng 10%.
+const SWING = Object.fromEntries(Object.entries(EASE).map(([k, e]) => {
+  const v = Array.from({length: 1001}, (_, i) => e(i / 1000));
+  return [k, [Math.min(0, ...v), Math.max(1, ...v)]];
+}));
+// Khoảng giá trị thật của cả đường cong, không chỉ ở các mốc.
+export function curveRange(keys) {
+  let [lo, hi] = [Infinity, -Infinity];
+  keys.forEach((k, i) => {
+    const step = i + 1 < keys.length ? keys[i + 1].v - k.v : 0;
+    for (const e of SWING[k.ease || 'linear']) {
+      lo = Math.min(lo, k.v + step * e);
+      hi = Math.max(hi, k.v + step * e);
+    }
+  });
+  return [lo, hi];
+}
+
 // Animatable: số, hoặc {keys:[{f, v, ease}]} (f = khung tính từ đầu clip; ease áp cho đoạn tới key kế).
 export function sample(a, f) {
   if (typeof a === 'number') return a;
@@ -110,11 +128,15 @@ function shapeErrors(ct) {
   // Đường dẫn trên máy. "C:" là ổ đĩa Windows, còn "http:", "concat:" là giao thức.
   const file = (v, name) => text(v, name) && (!/^[a-z][a-z0-9+.-]+:/i.test(v) || bad(`${name} phải là file trên máy`));
   const ease = (k, name) => k.ease === undefined || Object.hasOwn(EASE, k.ease) || bad(`${name}: easing lạ`);
+  const within = (keys, a, b, name) => {
+    const [lo, hi] = curveRange(keys);
+    return (lo >= a - 1e-9 && hi <= b + 1e-9) || bad(`${name}: easing đẩy giá trị ra ngoài ${a}–${b} (${lo.toFixed(3)} đến ${hi.toFixed(3)})`);
+  };
   // Số tĩnh hoặc keyframe theo khung, mốc tăng dần.
   const anim = (v, a, b, name) => {
     if (!obj(v)) return num(v, a, b, name);
     if (!list(v.keys, 1, LIMIT.keys, name)) return false;
-    return v.keys.every((k, i) => obj(k) && num(k.f, 0, 1e6, name + ' mốc') && num(k.v, a, b, name) && ease(k, name) && (!i || k.f > v.keys[i - 1].f || bad(`${name}: mốc không tăng dần`)));
+    return v.keys.every((k, i) => obj(k) && num(k.f, 0, 1e6, name + ' mốc') && num(k.v, a, b, name) && ease(k, name) && (!i || k.f > v.keys[i - 1].f || bad(`${name}: mốc không tăng dần`))) && within(v.keys, a, b, name);
   };
   const plain = (v, name, depth = 0) => {
     if (typeof v === 'number') return real(v) || bad(`${name} có số không hữu hạn`);
@@ -183,7 +205,7 @@ function shapeErrors(ct) {
       const t = L.time;
       if (t?.mode === 'constant') num(t.speed, ...OPS['time.constant'].bounds.speed, n + '.speed');
       else if (t?.mode === 'curve') {
-        if (list(t.keys, 1, 200, n + '.time') && t.keys.every((q, j) => obj(q) && num(q.u, 0, 1, n + '.time mốc') && num(q.v, ...OPS['time.curve'].bounds.speed, n + '.speed') && ease(q, n + '.time') && (!j || q.u > t.keys[j - 1].u || bad(`${n}: mốc tốc độ không tăng dần`)))) return;
+        if (list(t.keys, 1, 200, n + '.time') && t.keys.every((q, j) => obj(q) && num(q.u, 0, 1, n + '.time mốc') && num(q.v, ...OPS['time.curve'].bounds.speed, n + '.speed') && ease(q, n + '.time') && (!j || q.u > t.keys[j - 1].u || bad(`${n}: mốc tốc độ không tăng dần`)))) within(t.keys, ...OPS['time.curve'].bounds.speed, n + '.speed');
       } else bad(`${n}: kiểu tốc độ lạ`);
     });
   });
