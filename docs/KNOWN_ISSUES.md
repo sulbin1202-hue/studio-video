@@ -10,7 +10,8 @@
 | U1-v | Minor | Bài học Short giới thiệu PC chỉ vào đề bài nhân viên. Bộ xếp cảnh video mẫu chạy bằng công thức, không đọc | roadmap |
 | U1-p | Minor | Nhận diện CLIP tách đúng PC với cảnh không liên quan, nhưng nhãn từng linh kiện (quạt, RAM, tản nhiệt) còn lẫn nhau trên footage mẫu. Chưa thử footage thật | cần footage của anh |
 | U1-q | Minor | Máy không có WebGL2: văn phòng 3D báo "Không tải được WebGL2" đúng như thiết kế nhưng còn một lỗi ngầm trong trang 3D (`Cannot access 'unit' before initialization`) | luồng 3D |
-| U1-a | Major | 2.1.3 chưa chạy trên Windows: app, đường dẫn, Python, bộ cài máy chủ 0.9.0-h8.1 | nghiệm thu UNIFY-01 |
+| U1-a | Major | 2.1.3 đã chạy trên một laptop Windows (app, engine, encoder AMD). Chưa thử: bộ cài máy chủ 0.9.0-h8.1, NVENC, máy PC ở nhà | nghiệm thu UNIFY-01 |
+| U1-x | Major | Bộ xếp cảnh tự động không hiểu thứ tự lắp ráp; Short lắp PC đầu tiên phải xếp cảnh ngoài app | chờ anh quyết sau khi xem Short |
 | U1-b | Major | NVENC, AMF, QSV chưa chạy trên GPU thật. Mới kiểm logic chọn và lùi về CPU | nghiệm thu trên PC RTX 3060 Ti |
 | U1-c | Major | H8 production mới chạy qua mạng nội bộ của một máy Linux, chưa chạy laptop ↔ PC qua Tailscale | nghiệm thu UNIFY-01 |
 | U1-d | Major | Chưa dựng video nào bằng footage RGB thật và nhạc có bản quyền của anh. Kết quả benchmark là footage và nhạc tự tạo | cần anh cấp quyền |

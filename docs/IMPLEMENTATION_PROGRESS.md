@@ -1,4 +1,5 @@
 # IMPLEMENTATION_PROGRESS
+Cập nhật: 2026-12-23 (Claude). Kiểm định vòng 3 đạt 4/4, cho chạy thử Dev. Đã chạy trên laptop Windows: app và engine chạy được, Short 59 giây từ footage thật chờ anh duyệt. Còn: app tự xếp cảnh lắp máy, video 16:9 LED thật, sửa một shot trên footage thật, NVENC, Tailscale.
 Cập nhật: 2026-12-23 (Claude). UNIFY-01 sửa vòng 2 (R2-01 đến R2-04) Implemented + Tested (cloud Linux, `d279f16`), chờ Architect, chưa Accepted. Hồ sơ: `docs/collaboration/QA_REPORTS/UNIFY_01_FIX_2.md`.
 Cập nhật: 2026-12-23 (Claude). UNIFY-01 sửa vòng 1 theo kiểm định PR #24: 6 nhóm lỗi P0/P1 Implemented + Tested (cloud Linux, `6986105`), chờ Architect kiểm lại, chưa Accepted. Thêm bài học Short giới thiệu PC theo lệnh anh Bin. Hồ sơ: `docs/collaboration/QA_REPORTS/UNIFY_01_FIX_1.md`.
 Cập nhật: 2026-12-23 (Claude). UNIFY-01, bản 2.1.3 trên `claude/project-thread-ewmjrj` (nền main 7173b90, commit kiểm thử ceefba4). Implemented + Tested trên cloud Linux, chưa Accepted, chưa lên main.

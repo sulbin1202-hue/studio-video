@@ -64,7 +64,7 @@
       ${card('Ổ dữ liệu (SSD)', roots.data.freeGb + ' GB trống', `${esc(o.storage.paths.dataRoot)} · ${roots.data.totalGb} GB` + bar(roots.data.usedPct))}
       ${card('Ổ lưu trữ (HDD)', roots.archive.freeGb + ' GB trống', `${esc(o.storage.paths.archiveRoot)} · ${roots.archive.totalGb} GB` + bar(roots.archive.usedPct))}
       ${card('Khối lượng việc', s.workload.running + ' đang chạy', `${s.workload.queued} chờ · ${s.workload.waiting} cần xử lý`)}
-      ${card('Mạng', s.network.tailscale.detected ? 'Tailscale ✓' : 'Chưa thấy Tailscale', esc(s.network.tailscale.addresses.join(', ') || s.network.hostname))}
+      ${card('Mạng', s.network.error ? 'Chưa kiểm được mạng' : s.network.tailscale.detected ? 'Tailscale ✓' : 'Chưa thấy Tailscale', esc(s.network.tailscale.addresses.join(', ') || s.network.hostname))}
     </div>
     ${o.storage.physical?.length ? `<p class="muted small">Ổ vật lý: ${o.storage.physical.map((d) => `${esc(d.name)} (${esc(d.mediaType)}, ${d.sizeGb} GB)`).join(' · ')}</p>` : ''}
     <p class="muted small">Số liệu đọc trực tiếp từ máy chủ lúc ${new Date(s.sampledAt).toLocaleTimeString('vi-VN')}. Tự làm mới mỗi 5 giây khi mở tab này.</p>`;

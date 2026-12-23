@@ -2,6 +2,9 @@
 
 | Test ID | Ngày | Version | Input | Kỳ vọng | Thực tế | Kết quả |
 |---|---|---|---|---|---|---|
+| T-U1W-ALL | 2026-12-23 | 2.1.3 `c5fa951` | toàn bộ test trên laptop Windows 11 (Ryzen 5 PRO 5650U, card AMD) | mọi ca đạt | 252/253. Trượt 1: Git đổi kiểu xuống dòng của `docs/animation/*.md`. Đã tái hiện trên Linux với `core.autocrlf=true` và sửa bằng `.gitattributes`; chưa chạy lại trên Windows | FAIL, đã sửa |
+| T-U1W-UI | 2026-12-23 | 2.1.3 `c5fa951` | mở app hồ sơ Dev, e2e unify và film trên Windows | chạy hết luồng | chạy hết, 16/17 (hero-shots, nguồn giả) và 13/13. Bản 2.1.1 không đổi | PASS |
+| T-U1W-SHORT | 2026-12-23 | 2.1.3 `c5fa951` | Short 9:16 từ clip lắp PC thật, cảnh xếp bằng tay ngoài app, dựng bằng engine | 59 giây, 1080x1920, không tiếng | 1770 khung, 39 cảnh, máy kiểm 7/7, 200 s, encoder amf | PASS kỹ thuật; anh Bin chưa duyệt. App tự xếp cảnh: CHƯA CHẠY |
 | T-U1F2-ALL | 2026-12-23 | 2.1.3 `d279f16` | `node --test` toàn bộ | mọi ca đạt | 253/253, 0 bỏ qua, 205 s | PASS (cloud Linux, AI giả) |
 | T-U1F2-RED | 2026-12-23 | `084b843` | 5 test R2-01 đến R2-04 trước khi sửa | phải đỏ | 5/5 đỏ | PASS |
 | T-U1F2-E2E | 2026-12-23 | 2.1.3 `d279f16` | bấm thử app: film, unify | như cũ | 7/7, 8/8 | PASS |

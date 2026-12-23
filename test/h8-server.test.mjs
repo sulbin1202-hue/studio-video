@@ -322,12 +322,21 @@ test('H8 QA bắt khung đen và đúng scene ID', async () => {
 
 test('H8 SSE: client nhận sự kiện job realtime', async () => {
   const {app, client} = await boot();
+  let stop = () => {};
   try {
     const seen = [];
-    const stop = client.subscribe((ev) => seen.push(ev));
+    stop = client.subscribe((ev) => seen.push(ev));
     await sleep(300);
     const r = await client.submit({type: 'system.probe'});
     await until(() => seen.some((e) => e.type === 'job' && e.job.id === r.job.id && e.job.state === 'COMPLETED'), 30000);
-    stop();
-  } finally { await app.stop(); }
+  } finally { stop(); await app.stop(); }
+});
+
+test('H8: hệ điều hành chặn đọc card mạng thì ghi chưa kiểm được, không làm hỏng cả phần đo máy', async (t) => {
+  const os = (await import('node:os')).default;
+  const {networkInfo} = await import('../server/lib/hardware.mjs');
+  assert.ok(!networkInfo().error);
+  t.mock.method(os, 'networkInterfaces', () => { throw Object.assign(new Error('x'), {code: 'ERR_SYSTEM_ERROR'}); });
+  const n = networkInfo();
+  assert.deepEqual([n.error, n.interfaces, n.tailscale.detected], ['ERR_SYSTEM_ERROR', [], false]);
 });

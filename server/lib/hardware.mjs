@@ -112,11 +112,18 @@ export function isTailscaleIp(ip) {
   return /^fd7a:115c:a1e0:/i.test(ip);
 }
 export function networkInfo() {
-  const ifs = os.networkInterfaces();
+  // Hệ điều hành có thể chặn việc đọc card mạng. Khi đó báo là chưa kiểm được, các thông số khác vẫn phải lấy được.
+  let ifs = {};
+  let error = '';
+  try {
+    ifs = os.networkInterfaces();
+  } catch (e) {
+    error = String(e.code || e.message).slice(0, 200);
+  }
   const list = [];
   for (const [name, addrs] of Object.entries(ifs)) for (const a of addrs || []) if (!a.internal) list.push({name, address: a.address, family: a.family});
   const ts = list.filter((a) => isTailscaleIp(a.address));
-  return {hostname: os.hostname(), interfaces: list, tailscale: {detected: ts.length > 0, addresses: ts.map((a) => a.address)}};
+  return {hostname: os.hostname(), interfaces: list, tailscale: {detected: ts.length > 0, addresses: ts.map((a) => a.address)}, ...(error ? {error} : {})};
 }
 
 export function osInfo() {
