@@ -1,0 +1,26 @@
+{
+  "schema": "bin-short-skill/1",
+  "id": "short-gioi-thieu-pc",
+  "title": "Short dọc giới thiệu một bộ PC, dựng theo nhạc",
+  "version": "0.2.0",
+  "scope": "Chỉ áp dụng khi video giới thiệu một bộ PC: linh kiện, lắp ráp, lên đèn, khoe máy.",
+  "source": "Một Short do anh tự dựng (đo ngày 22/12/2026) và bản sửa v2 dựng lại trong CapCut cùng ngày. Một mẫu chưa đủ thành luật.",
+  "lessons": [
+    {"id": "PC-01", "label": "do", "roles": [1, 3, 5], "text": "Trình tự: mở đầu bằng câu hỏi về giá 0 đến 1,6 giây; thẻ linh kiện tới khoảng 13,5; lắp ráp tới khoảng 35,6; lên đèn 2 giây; khoe máy; câu kết khoảng 3 giây."},
+    {"id": "PC-02", "label": "do", "roles": [5, 6], "text": "Nhạc mẫu 140 BPM. Cảnh linh kiện dài 2,5 đến 3,5 phách, lắp ráp 3 đến 5, khoe máy 4 đến 8. Cắt trên phách hoặc nửa phách, lệch không quá 80 ms (mẫu đạt 30 trên 33 điểm cắt)."},
+    {"id": "PC-03", "label": "do", "roles": [5, 6], "text": "Trống vào đúng lúc bắt đầu lắp ráp. Không lời đọc, chỉ có nhạc, khoảng -17 LUFS."},
+    {"id": "PC-04", "label": "de-xuat", "roles": [5, 6], "text": "Nhạc đổi đoạn đúng lúc máy hoàn thiện hiện ra. Rút nhạc thì cắt trọn số phách, tốt nhất bội số của 8."},
+    {"id": "PC-05", "label": "do", "roles": [3, 4], "text": "Chữ là thẻ ở phần trên khung: dòng nhỏ màu trắng ghi loại món, dòng lớn màu xanh lá ghi tên, viền đen."},
+    {"id": "PC-06", "label": "de-xuat", "roles": [3, 5, 7], "text": "Thẻ 2 dòng hiện ít nhất 1 giây, thẻ 3 dòng khoảng 2 giây. Cảnh ngắn quá thì làm chậm cảnh, không rút chữ."},
+    {"id": "PC-07", "label": "de-xuat", "roles": [3, 5], "text": "Phần lắp ráp và khoe máy có 4 đến 5 nhãn ngắn, tránh 45 giây liền không có chữ."},
+    {"id": "PC-08", "label": "da-chot", "roles": [2, 3, 4, 5, 7], "text": "Chữ phải đúng với hình ngay tại khung đó. Mở khung đầu, giữa, cuối của từng nhãn trước khi giao: một nhãn riser từng nằm trên cảnh cắm dây nguồn VGA."},
+    {"id": "PC-09", "label": "de-xuat", "roles": [3, 8], "text": "Không đoán tên linh kiện từ hình. Không tự viết công dụng, giá hay thông số; câu nào tự viết thì báo anh duyệt."},
+    {"id": "PC-10", "label": "do", "roles": [4, 5], "text": "Chớp cam đỏ chỉ dùng khi chuyển phần, không rải giữa các cảnh."},
+    {"id": "PC-11", "label": "de-xuat", "roles": [2, 4, 5, 7], "text": "Không cho thấy món đã gắn trước cảnh mở hộp hoặc lắp món đó, trừ cảnh mở đầu."},
+    {"id": "PC-12", "label": "da-chot", "roles": [2, 4, 5, 7], "text": "Không lặp cảnh. Thiếu cảnh thì ghi cần quay thêm kèm góc quay và số giây, không lấp bằng cảnh lạc đề."},
+    {"id": "PC-13", "label": "de-xuat", "roles": [2, 4], "text": "Cảnh cần quay: 1 mở đầu, 8 đến 10 linh kiện, 10 đến 12 lắp ráp, 1 cảnh từ tắt đến sáng đèn quay liền, 8 đến 10 góc khoe máy khác hẳn nhau, mỗi cảnh dư khoảng 5 giây."},
+    {"id": "PC-14", "label": "chua-xac-nhan", "roles": [3, 4, 7], "text": "Thẻ chữ đứng yên theo cụm khác quy tắc cũ của anh là phụ đề chạy từng chữ. Hỏi anh, không tự chọn."},
+    {"id": "PC-15", "label": "chua-xac-nhan", "roles": [1, 5, 7, 8], "text": "Dài tới 59 giây khác quy tắc cũ của anh là Short 15 đến 30 giây. Hỏi anh, không tự chọn. Độ dài anh đã đặt cho dự án luôn thắng."},
+    {"id": "PC-16", "label": "de-xuat", "roles": [7, 8], "text": "Short trên 1 phút có khiếu nại bản quyền đang hiệu lực có thể bị YouTube chặn (đọc trên trang trợ giúp YouTube ngày 22/12/2026, kiểm lại trước khi dựa vào). Giữ dưới 60 giây và kiểm quyền nhạc."}
+  ]
+}
