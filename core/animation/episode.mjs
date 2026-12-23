@@ -12,17 +12,49 @@ import crypto from 'node:crypto';
 import {spawn} from 'node:child_process';
 import {runOk, probe} from '../engine/ffmpeg.mjs';
 
+// Mã và tệp của phim phải nằm thật trong thư mục phim, kể cả khi đi qua liên kết (symlink, junction).
+function realFile(dir, f) {
+  const root = fs.realpathSync(dir);
+  const real = fs.realpathSync(path.join(dir, f));
+  if (!real.startsWith(root + path.sep)) throw new Error(`Tệp ${f} trỏ ra ngoài thư mục phim, app không dùng.`);
+  return real;
+}
+const CODE = /\.(py|mjs|cjs|js|glsl|vert|frag|json)$/i;
+// Các tệp mã mà một chương trình dựng gọi tới, kể cả gọi qua tệp khác: tên tệp (hoặc tên module Python) có trong mã.
+export function codeFiles(dir, script) {
+  const all = fs.readdirSync(dir, {recursive: true}).map((f) => String(f).replace(/\\/g, '/')).filter((f) => CODE.test(f) && f !== 'phim.json' && !/(^|\/)(node_modules|__pycache__|\.git)\//.test(f));
+  const out = [script];
+  for (let i = 0; i < out.length; i++) {
+    const text = fs.readFileSync(realFile(dir, out[i]), 'utf8');
+    for (const f of all) {
+      if (out.includes(f)) continue;
+      const name = path.posix.basename(f);
+      const stem = name.replace(/\.py$/, '');
+      if (text.includes(name) || (stem !== name && new RegExp(`^\\s*(?:from|import)\\b[^#\\n]*\\b${stem.replace(/[^\w]/g, '\\$&')}\\b`, 'm').test(text))) out.push(f);
+    }
+  }
+  return out;
+}
+// Toàn bộ mã sẽ chạy trên máy anh khi dựng phim này, kèm dấu nội dung. Anh xác nhận theo dấu này.
+export function filmCode(film, dir) {
+  const files = [...new Set([film.script, ...film.scenes.map((s) => s.script)].filter(Boolean).flatMap((s) => codeFiles(dir, s)))].sort();
+  const list = files.map((f) => ({file: f, sha: sha(fs.readFileSync(realFile(dir, f)))}));
+  return {files: list, hash: sha(JSON.stringify(list))};
+}
+
 export const FILM_SCHEMA = 'bin-film/1';
 const sha = (x) => crypto.createHash('sha256').update(x).digest('hex');
 const isInt = Number.isInteger;
 
+// Tham số cảnh đi vào chương trình dựng qua biến môi trường. Các biến này đổi được mã nào sẽ chạy, nên không cho đặt.
+const RESERVED = /^(PATH|PATHEXT|COMSPEC|SYSTEMROOT|WINDIR|HOME|USERPROFILE|APPDATA|LOCALAPPDATA|TMP|TEMP|TMPDIR|SHELL|BASH_ENV|ENV|(PYTHON|NODE|LD_|DYLD_|ELECTRON|NPM_|GIT_)\w*)$/;
 export function checkFilm(film) {
   const bad = [];
   const need = (ok, msg) => ok || bad.push(msg);
   need(film?.schema === FILM_SCHEMA, `schema phải là ${FILM_SCHEMA}`);
   for (const k of ['w', 'h', 'fps', 'frames']) need(isInt(film?.[k]) && film[k] > 0, `${k} phải là số nguyên dương`);
   need(typeof film?.script === 'string' && film.script, 'thiếu script dựng');
-  for (const k of ['begin', 'end', 'out']) need(/^[A-Z][A-Z0-9_]*$/.test(film?.env?.[k] || ''), `thiếu tên biến env.${k}`);
+  for (const k of ['begin', 'end', 'out']) need(/^[A-Z][A-Z0-9_]*$/.test(film?.env?.[k] || '') && !RESERVED.test(film.env[k]), `thiếu tên biến env.${k}`);
   const files = [film?.script, film?.audio, ...(film?.assets || []), ...(film?.scenes || []).map((s) => s.script)].filter(Boolean);
   for (const f of files) need(!path.isAbsolute(f) && !/^[a-z]:/i.test(f) && !String(f).split(/[\\/]/).includes('..'), `đường dẫn phải nằm trong thư mục phim: ${f}`);
   const scenes = film?.scenes || [];
@@ -32,7 +64,7 @@ export function checkFilm(film) {
   for (const s of scenes) {
     need(/^[a-z0-9-]{1,40}$/.test(s.id || ''), `mã cảnh sai: ${s.id}`);
     need(isInt(s.from) && isInt(s.to) && s.from === at && s.to > s.from, `cảnh ${s.id} hở hoặc chồng khung (phải bắt đầu ở khung ${at})`);
-    for (const k of Object.keys(s.params || {})) need(/^[A-Z][A-Z0-9_]*$/.test(k), `tên tham số sai: ${k}`);
+    for (const k of Object.keys(s.params || {})) need(/^[A-Z][A-Z0-9_]*$/.test(k) && !RESERVED.test(k), `tên tham số sai: ${k}`);
     at = s.to;
   }
   need(at === film?.frames, `các cảnh phủ ${at} khung, phim cần ${film?.frames}`);
@@ -70,7 +102,7 @@ export function chunksOf(film) {
 export function chunkPlan(film, dir) {
   const seen = new Map();
   const fileHash = (f) => {
-    if (!seen.has(f)) seen.set(f, sha(fs.readFileSync(path.join(dir, f))));
+    if (!seen.has(f)) seen.set(f, sha(fs.readFileSync(realFile(dir, f))));
     return seen.get(f);
   };
   const assets = (film.assets || []).map((f) => [f, fileHash(f)]);
@@ -82,7 +114,8 @@ export function chunkPlan(film, dir) {
     if (own.length > 1) throw new Error(`Hòa hình ${c.id}: hai cảnh dùng hai bản dựng khác nhau (${own.join(', ')}). Cần gộp về một bản.`);
     const script = own[0] || film.script;
     const params = Object.assign({}, ...parts.map((s) => s.params || {}));
-    const key = sha(JSON.stringify([FILM_SCHEMA, film.w, film.h, film.fps, c.from, c.to, fileHash(script), Object.entries(params).sort(), assets])).slice(0, 32);
+    const deps = codeFiles(dir, script).slice(1).sort().map((f) => [f, fileHash(f)]);
+    const key = sha(JSON.stringify([FILM_SCHEMA, film.w, film.h, film.fps, c.from, c.to, fileHash(script), Object.entries(params).sort(), assets, ...(deps.length ? [deps] : [])])).slice(0, 32);
     return {...c, script, params, key};
   });
 }
@@ -115,7 +148,7 @@ function launch(cmd, args, {cwd, env, signal, onLine}) {
 async function renderChunk(film, c, {dir, out, python, launcher, signal, onProgress}) {
   const tmp = out.replace(/\.mp4$/, '.dang.mp4');
   const [cmd, ...pre] = [...(launcher || []), python];
-  await launch(cmd, [...pre, path.join(dir, c.script), ...(film.args || [])], {
+  await launch(cmd, [...pre, realFile(dir, c.script), ...(film.args || [])], {
     cwd: dir, signal, onLine: onProgress,
     env: {...process.env, PYTHONDONTWRITEBYTECODE: '1', ...c.params, [film.env.begin]: String(c.from), [film.env.end]: String(c.to), [film.env.out]: tmp},
   });
@@ -124,8 +157,23 @@ async function renderChunk(film, c, {dir, out, python, launcher, signal, onProgr
   const n = await countFrames(tmp);
   if (n !== c.to - c.from) throw new Error(`Mảnh ${c.id} có ${n} khung, cần ${c.to - c.from}.`);
   if (info.video?.w !== film.w || info.video?.h !== film.h) throw new Error(`Mảnh ${c.id} sai cỡ hình ${info.video?.w}×${info.video?.h}.`);
+  // Mã hoặc tệp hình bị sửa trong lúc dựng thì mảnh này không còn ứng với khóa của nó.
+  if (chunkPlan(film, dir).find((x) => x.id === c.id)?.key !== c.key) {
+    fs.rmSync(tmp, {force: true});
+    throw new Error(`Mã dựng hoặc tệp của phim đã đổi trong lúc dựng mảnh ${c.id}. Anh dựng lại.`);
+  }
   if (fs.existsSync(tmp + '.json')) fs.renameSync(tmp + '.json', out + '.json');
+  fs.writeFileSync(out + '.sha256', sha(fs.readFileSync(tmp)));
   fs.renameSync(tmp, out);
+}
+// Mảnh cũ chỉ được dùng lại khi nội dung còn đúng. Mảnh dựng từ trước khi có dấu thì kiểm đủ khung rồi ghi dấu.
+async function reusable(c, file) {
+  if (!fs.existsSync(file)) return false;
+  const now = sha(fs.readFileSync(file));
+  if (fs.existsSync(file + '.sha256')) return fs.readFileSync(file + '.sha256', 'utf8') === now;
+  if ((await countFrames(file).catch(() => 0)) !== c.to - c.from) return false;
+  fs.writeFileSync(file + '.sha256', now);
+  return true;
 }
 
 export async function countFrames(file) {
@@ -152,9 +200,10 @@ export async function renderFilm(film, {dir, cache, out, python = 'python', laun
   const lane = async () => {
     for (let c = work.shift(); c && !failure; c = work.shift()) {
       const file = path.join(cache, c.key + '.mp4');
-      const reused = fs.existsSync(file);
       const t = Date.now();
+      let reused = false;
       try {
+        reused = await reusable(c, file);
         if (!reused) await renderChunk(film, c, {dir, out: file, python, launcher, signal: stop.signal});
       } catch (e) {
         failure ||= e;
@@ -175,7 +224,7 @@ export async function renderFilm(film, {dir, cache, out, python = 'python', laun
   const chunks = wanted.map((c) => done.get(c.id));
   if (only) return {chunks, file: null, partial: true};
   await joinFilm(film, {dir, chunks, out, signal});
-  return {chunks, file: out, telemetry: chunks.map((c) => c.file + '.json').filter((f) => fs.existsSync(f))};
+  return {chunks, file: out, telemetry: chunks.map((c) => c.file + '.json').filter((f) => fs.existsSync(f)), untracked: chunks.filter((c) => !fs.existsSync(c.file + '.json')).map((c) => c.id)};
 }
 
 async function joinFilm(film, {dir, chunks, out, signal}) {

@@ -75,6 +75,9 @@ test('kiểm phim: thiếu hoặc hỏng số đo khớp tay thì ghi CHƯA ĐO,
     assert.equal(r.summary.untested, 2);
     assert.equal(r.summary.pass + r.summary.untested, r.summary.auto);
   }
+  // Chỉ đo được một phần nhưng phần đó đã sai thì phải báo lỗi, không nấp sau CHƯA ĐO.
+  fs.writeFileSync(at('nua-sai.json'), JSON.stringify(arms(20).map((r, i) => (i > 10 ? [...r.slice(0, 7), r[7] * 0.8, r[8]] : r))));
+  assert.equal((await check(file, {telemetry: [at('nua-sai.json')]})).of('bone-length'), 'FAIL');
 });
 
 // ---------- 2. Khuôn timeline ----------
@@ -147,7 +150,7 @@ const bars = async (name, pad, noise, inner = '') => {
 const share = (xs) => (xs || []).filter((x) => x > 0.08).length / (xs?.length || 1);
 test('viền đen hai bên có nhiễu 0 đến 8 và viền đen trên dưới đều đo được, tách riêng hai loại', async () => {
   const p = await bars('hai-ben.mp4', '320x360', 'random(1)*8');
-  assert.equal(share(p.pillarbox ?? p.edgeBlack), 1, 'hai bên');
+  assert.equal(share(p.pillarbox), 1, 'hai bên');
   assert.ok(Math.abs(p.pillarbox[15] - 0.5) < 0.04);
   assert.equal(share(p.letterbox), 0);
   const l = await bars('tren-duoi.mp4', '640x240', 'random(1)*8');
@@ -160,6 +163,9 @@ test('góc tối trong case (có vệt sáng, có chuyển sắc) là nội dung
   const p = await bars('goc-toi.mp4', '320x360', '2+9*pow(sin(Y/23),2)');
   assert.equal(share(p.pillarbox), 0);
   assert.equal(share(p.letterbox), 0);
+  // Nền case tối ám xanh kéo tới mép trên và dưới, có hạt nhiễu: gặp thật ở bản benchmark 9:16.
+  await ff('-f', 'lavfi', '-i', 'color=black:size=640x360:rate=30:duration=1', '-f', 'lavfi', '-i', 'testsrc2=size=640x240:rate=30:duration=1', '-filter_complex', "[0]format=gbrp,geq=r='random(1)*3':g='3+random(1)*6':b='7+random(1)*7'[n];[n][1]overlay=0:60", '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '12', '-pix_fmt', 'yuv444p', at('nen-am-xanh.mp4'));
+  assert.equal(share((await measureFrames(at('nen-am-xanh.mp4'))).letterbox), 0);
 });
 
 // ---------- 5. Máy chủ H8 ----------
@@ -332,8 +338,16 @@ test('phim: tệp trong thư mục phim trỏ (symlink) ra ngoài thì không ch
   }
   assert.throws(() => E.chunkPlan(FAKE, d), /ngoài thư mục phim/);
 });
+test('phim: tham số cảnh không được đổi cách Python, Node hay hệ điều hành nạp mã', () => {
+  const d = filmDir();
+  const withParam = (k) => ({...FAKE, scenes: FAKE.scenes.map((s, i) => (i ? s : {...s, params: {[k]: 'x'}}))});
+  for (const k of ['PYTHONPATH', 'NODE_OPTIONS', 'LD_PRELOAD', 'PATH']) assert.throws(() => E.checkFilm(withParam(k), d), /tham số/, k);
+  assert.doesNotThrow(() => E.checkFilm(withParam('MAY'), d));
+});
 test('phim: mảnh trong kho bị hỏng thì dựng lại, không ghép vào phim', async () => {
   const d = filmDir();
+  // Cảnh hai khác màu cảnh một, nếu không hai mảnh giống hệt nhau từng byte và chép đè không làm hỏng gì.
+  fs.writeFileSync(path.join(d, 'dung2.mjs'), fs.readFileSync(path.join(d, 'dung2.mjs'), 'utf8').replace('0x305070', '0x307040'));
   const go = (name) => E.renderFilm(FAKE, {dir: d, cache: path.join(d, 'manh'), out: path.join(d, name), python: process.execPath});
   const a = await go('a.mp4');
   fs.copyFileSync(a.chunks[1].file, a.chunks[0].file); // đủ khung nhưng sai cảnh

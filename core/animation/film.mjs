@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {randomUUID} from 'node:crypto';
-import {checkFilm, loadFilm, chunkPlan, renderFilm} from './episode.mjs';
+import {checkFilm, loadFilm, chunkPlan, renderFilm, filmCode} from './episode.mjs';
 import {filmQa} from './film-qa.mjs';
 import {loadSkills, forRole, stampOf, skillPrompt, skillExam, readStore, proposeLesson, decideLesson, SKILL_IDS, STATUS} from './skills.mjs';
 import {characters, characterPrompt, saveCharacter} from './characters.mjs';
@@ -30,7 +30,7 @@ export function attachFilm(p, dir) {
   need(path.isAbsolute(dir || ''), 'Cần chọn thư mục phim.');
   const film = loadFilm(dir);
   for (const f of [film.script, film.audio, ...(film.assets || [])].filter(Boolean)) need(fs.existsSync(path.join(dir, f)), 'Thư mục phim thiếu tệp ' + f + '.');
-  return {...p, film: {dir, title: text(film.title, 120), characters: (film.characters || []).map(String), at: Date.now(), notes: [], fixes: {}, renders: [], ...(p.film?.dir === dir ? {notes: p.film.notes, fixes: p.film.fixes, renders: p.film.renders} : {})}};
+  return {...p, film: {dir, title: text(film.title, 120), characters: (film.characters || []).map(String), at: Date.now(), notes: [], fixes: {}, renders: [], ...(p.film?.dir === dir ? {notes: p.film.notes, fixes: p.film.fixes, renders: p.film.renders, trust: p.film.trust} : {})}};
 }
 
 const noteOf = (p, id) => {
@@ -88,16 +88,28 @@ export function lessonFrom(p, dataDir, {note, skill}) {
 }
 
 // ---- Dựng phim (chạy trong job của studio) ----
+// Dựng phim là chạy mã trong thư mục phim trên máy anh. Mã mới hoặc mã đã đổi thì anh phải xác nhận lại theo đúng dấu nội dung.
+export function codeCheck(p) {
+  const code = filmCode(effectiveFilm(p), p.film.dir);
+  const old = new Map((p.film.trust?.files || []).map((f) => [f.file, f.sha]));
+  return {...code, trusted: p.film.trust?.hash === code.hash, first: !p.film.trust, changed: code.files.filter((f) => old.get(f.file) !== f.sha).map((f) => f.file)};
+}
+export function trustCode(p, hash) {
+  const code = codeCheck(p);
+  need(code.hash === hash, 'Mã dựng phim vừa đổi thêm lần nữa. Anh bấm dựng lại để xem danh sách mới.');
+  return {...p, film: {...p.film, trust: {hash, files: code.files, at: Date.now()}}};
+}
 export async function buildFilm(p, {projDir, dataDir, python, launcher = [], parallel = 1, signal, onProgress = () => {}, render = renderFilm, qa = filmQa}) {
   const film = effectiveFilm(p);
+  need(codeCheck(p).trusted, 'Mã dựng phim đã đổi so với lần anh xác nhận. Anh bấm dựng lại để xác nhận.');
   const id = randomUUID();
   const dir = path.join(projDir, 'phim');
   const file = path.join(dir, id + '.mp4');
   const skills = loadSkills(dataDir);
   const r = await render(film, {dir: p.film.dir, cache: path.join(dir, 'manh'), out: file, python, launcher, parallel, signal, onProgress});
-  const report = await qa(film, file, {skills, telemetry: r.telemetry, signal});
+  const report = await qa(film, file, {skills, telemetry: r.telemetry, untracked: r.untracked, signal});
   fs.writeFileSync(path.join(dir, id + '.qa.json'), JSON.stringify(report, null, 1));
-  const rec = {id, no: p.film.renders.length + 1, at: Date.now(), file, chunks: r.chunks.map(({id, key, from, to, reused, sec}) => ({id, key, from, to, reused, sec})), notes: p.film.notes.filter((n) => n.status === 'fixed').map((n) => n.id), qa: report.summary, fails: report.items.filter((x) => x.status === 'FAIL').map(({id, name, detail, scenes, lessons}) => ({id, name, detail, scenes, lessons})), skills: report.skills};
+  const rec = {id, no: p.film.renders.length + 1, at: Date.now(), file, chunks: r.chunks.map(({id, key, from, to, reused, sec}) => ({id, key, from, to, reused, sec})), notes: p.film.notes.filter((n) => n.status === 'fixed').map((n) => n.id), qa: report.summary, fails: report.items.filter((x) => x.status === 'FAIL').map(({id, name, detail, scenes, lessons}) => ({id, name, detail, scenes, lessons})), untested: report.items.filter((x) => x.status === 'NOT_TESTED').map(({id, name, detail}) => ({id, name, detail})), skills: report.skills};
   return {...p, film: {...p.film, renders: [...p.film.renders, rec]}};
 }
 

@@ -21,7 +21,8 @@
   return `<h3>Phim theo cảnh</h3>
   ${d.filmError?`<p class="warn">${esc(d.filmError)}</p>`:''}
   ${film?`<p><b>${esc(film.title)}</b> · ${film.sec} giây · ${film.w}×${film.h} · ${film.fps} fps</p>
-   ${last?`<video controls id="ws-film-player" src="${esc(last.url)}"></video><p>Bản dựng ${last.no} · ${date(last.at)} · máy kiểm ${last.qa.pass}/${last.qa.auto} mục đạt, ${last.qa.eye} mục phải nhìn bằng mắt</p>
+   ${last?`<video controls id="ws-film-player" src="${esc(last.url)}"></video><p>Bản dựng ${last.no} · ${date(last.at)} · máy kiểm ${last.qa.pass}/${last.qa.auto} mục đạt, ${last.qa.untested?last.qa.untested+' mục chưa đo được, ':''}${last.qa.eye} mục phải nhìn bằng mắt</p>
+    ${(last.untested||[]).map(f=>`<p class="warn">Chưa đo: ${esc(f.name)} (${esc(f.detail)})</p>`).join('')}
     ${last.fails.map(f=>`<p class="warn">${esc(f.name)}: ${esc(f.detail)} · cảnh ${esc(f.scenes.map(sceneName).join(', ')||'cả phim')} · bài học ${esc(f.lessons.join(', ')||'không có')}</p>`).join('')}`:'<p>Chưa dựng bản nào trong app.</p>'}
    <div class="film-scenes">${film.scenes.map(s=>`<button type="button" data-op="film-seek" data-id="${s.from/film.fps}"><b>${esc(s.title)}</b><small>${fmt(s.from,film.fps)} đến ${fmt(s.to,film.fps)}${film.fixes?.[s.id]?' · có bản sửa riêng':''}${last?.chunks.filter(k=>k.id.split('+').includes(s.id)).some(k=>!k.reused)?' · dựng mới ở bản '+last.no:last?' · giữ nguyên':''}</small></button>`).join('')}</div>
    ${b('film-render',last?'Dựng lại các cảnh đã đổi':'Dựng phim')} ${b('film-attach','Đổi thư mục phim')}
@@ -55,7 +56,11 @@
   if(op==='film-time'){el('film-second').value=(player?.currentTime||0).toFixed(2);return 'stay'}
   if(op==='film-render'){
    if(!confirm('Dựng phim trên máy này? Chương trình dựng trong thư mục phim sẽ chạy trên máy của anh. Không tốn token.'))return 'stay';
-   const r=await window.bs.filmRender(c,id,true);
+   let r=await window.bs.filmRender(c,id,true);
+   if(r.needTrust){
+    if(!confirm((r.first?'Đây là lần đầu app chạy mã dựng của phim này.':'Mã dựng phim đã đổi từ lần anh xác nhận.')+' Các tệp sẽ chạy trên máy anh:\n\n'+r.files.join('\n')+'\n\nChỉ đồng ý khi anh biết các tệp này từ đâu ra.'))return 'stay';
+    r=await window.bs.filmRender(c,id,true,r.hash);
+   }
    if(!r.ok)throw Error(r.error);
    return 'close';
   }

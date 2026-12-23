@@ -141,7 +141,7 @@ async function appWith(answer) {
     const {id} = studio.create({...C, idea, length: {min: 0.5, max: 1}}).project;
     const p = () => getProject(data, ch.id, id);
     return {id, p, dir: () => projectPath(data, p()), op: (op, a = {}) => operate(env, {...C, id, rev: p().rev, op, ...a}),
-      build: async () => { const r = studio.renderFilm({...C, id, confirmed: true}); assert.ok(r.ok, r.error); await r.done; assert.equal(p().error, ''); return p().film.renders.at(-1); },
+      build: async () => { let r = studio.renderFilm({...C, id, confirmed: true}); if (r.needTrust) r = studio.renderFilm({...C, id, confirmed: true, trust: r.hash}); assert.ok(r.ok, r.error); await r.done; assert.equal(p().error, ''); return p().film.renders.at(-1); },
       staff: async (task) => { const q = studio.estimate({...C, id, step: 'employee', request: task}); assert.ok(q.ok, q.error); const r = studio.run({...C, id, step: 'employee', request: task, ticket: q.ticket, confirmed: true}); assert.ok(r.ok, r.error); await r.done; return p(); }};
   };
   return {data, studio, C, prompts, make};
@@ -223,6 +223,30 @@ test('chưa đạt thì góp ý mở lại, nhớ cách sửa đã thử; dự �
   await one.op('film-again', {note});
   const n = one.p().film.notes[0];
   assert.deepEqual([n.status, n.rounds, n.failed[0].fix], ['open', 1, 'tắt lỗi']);
+});
+
+test('chạy mã dựng phim phải được anh xác nhận, và xác nhận lại khi mã hoặc tệp nó gọi tới đổi', async () => {
+  const app = await appWith(() => ({}));
+  const one = await app.make('tập một');
+  const dir = filmDir();
+  fs.writeFileSync(path.join(dir, 'tay.mjs'), 'export const dai = 1;\n');
+  fs.writeFileSync(path.join(dir, 'dung.mjs'), "import './tay.mjs';\n" + fs.readFileSync(path.join(dir, 'dung.mjs'), 'utf8'));
+  await one.op('film-attach', {chosen: dir});
+  const ask = (trust) => app.studio.renderFilm({...app.C, id: one.id, confirmed: true, trust});
+  const log = path.join(dir, 'nhat-ky.txt');
+  const a = ask();
+  assert.deepEqual([a.ok, a.needTrust, a.first, a.files], [false, true, true, ['dung.mjs', 'tay.mjs']]);
+  assert.equal(ask('0'.repeat(64)).needTrust, true, 'dấu lạ không thay được xác nhận');
+  assert.ok(!fs.existsSync(log), 'chưa xác nhận thì chưa chạy dòng mã nào');
+  await one.build();
+  const again = ask();
+  assert.ok(again.ok, 'mã không đổi thì không hỏi lại');
+  await again.done;
+  const lines = fs.readFileSync(log, 'utf8');
+  fs.writeFileSync(path.join(dir, 'tay.mjs'), 'export const dai = 2;\n');
+  const b = ask(a.hash);
+  assert.deepEqual([b.needTrust, b.first, b.files], [true, false, ['tay.mjs']]);
+  assert.equal(fs.readFileSync(log, 'utf8'), lines);
 });
 
 test('đáp án bài kiểm tra nằm đúng trong các lựa chọn', () => {

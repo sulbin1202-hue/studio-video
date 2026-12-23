@@ -1,5 +1,5 @@
 import {contextFor,employeeCall,training,skillsOf} from './academy.mjs';
-import {isFilm,loadedFor,buildFilm,effectiveFilm} from './animation/film.mjs';
+import {isFilm,loadedFor,buildFilm,codeCheck,trustCode} from './animation/film.mjs';
 import {setFfmpeg} from './engine/ffmpeg.mjs';
 import {sampleMode, sampleView, buildSample, editSample, undoSample, approveSample, renderSample, acceptFinal, LOCAL} from './sample.mjs';
 import {randomUUID} from 'node:crypto';
@@ -25,7 +25,7 @@ import {chooseOption, editOption, editScript, approveScript, loadModel, pasteMod
 import {khoClips, addKhoClips, addFiles, removeSource, setFileInfo, confirmNguon, projectSegments, librarySegments, nguonOf, VIDEO_EXT} from './nguon.mjs';
 import {rangeCall,refineSegment,STAGES, framesDir, prepareSource, mergePrepared, pendingReads, runReads, skipRead, defaultOrder, setMarks, confirmOrder, acceptGaps} from './doc.mjs';
 import {approvalState, approveScope, reviewHash, preRenderIssues, sourceGapIssues, coverageHash, KIND} from './gates.mjs';
-import {fingerprint} from './vantay.mjs';
+import {fingerprint, fingerprintAsync, rememberIn} from './engine/identity.mjs';
 import {runFfmpeg, listFrames, thumbAt, probe, previewArgs} from './media.mjs';
 import * as ED from './edit.mjs';
 import {voiceConfig, voicePlan, voiceEstimate, runVoice} from './voice.mjs';
@@ -116,6 +116,7 @@ export function createStudio(deps) {
     const c = cfg();
     const channel = getChannel(c.dataDir, channelId);
     if (!channel) return null;
+    rememberIn(path.join(c.dataDir, 'he-thong', 'nguon-da-doc.json'));
     const engineDir = channel.engineDir || c.legacyStudioDir || '';
     const chanDir = path.join(c.dataDir, 'kenh', channel.id);
     const sysFile = path.join(chanDir, '.he-thong-du-an.md');
@@ -309,9 +310,21 @@ export function createStudio(deps) {
   }
 
   // ---- Video mẫu theo nhạc (Canonical Timeline) ----
+  const reading = new Set();
+  function readLater(p, files) {
+    const todo = files.filter((f) => !reading.has(f));
+    if (!todo.length) return;
+    todo.forEach((f) => reading.add(f));
+    (async () => {
+      for (const f of todo) await fingerprintAsync(f).catch(() => {});
+    })().finally(() => {
+      todo.forEach((f) => reading.delete(f));
+      notify(p.channelId, p.id);
+    });
+  }
   const sampleCtx = (ctx, p, extra = {}) => ({
     projDir: ctx.projDir, library: ctx.library, fileOf: (s) => segFile(ctx, s), logo: logoOf(ctx), cacheDir: path.join(ctx.projDir, 'phan-tich'),
-    vision: deps.vision?.() || null, engine: LOCAL, stamp, masterHash, music: p.sample?.music?.file || '', ...extra,
+    vision: deps.vision?.() || null, engine: LOCAL, stamp, masterHash, music: p.sample?.music?.file || '', readLater: (files) => readLater(p, files), ...extra,
   });
   function sampleOf(ctx, p) {
     const v = sampleView(p, sampleCtx(ctx, p));
@@ -535,12 +548,15 @@ export function createStudio(deps) {
     const out = path.join(outDir, p.ownerId?`${p.id}-${p.rev}.mp4`:`${p.id}.mp4`);
     const rc = {w: 1920, h: 1080, fps: 30, crf: 20, ...(ctx.cfg.render || {})};
     const sources=new Map();
+    const idOf=file=>{try{return fingerprint(file)}catch{return ''}};
+    // Băm lại toàn bộ footage trước khi dựng, ở nền để giao diện không khựng.
+    for(const file of new Set(p.tl.clips.map(c=>segFile(ctx,idx.get(c.seg))).filter(Boolean)))await fingerprintAsync(file,{fresh:true}).catch(()=>{});
     const track=file=>{
-      if(!sources.has(file))sources.set(file,fingerprint(file));
+      if(!sources.has(file))sources.set(file,idOf(file));
       return sources.get(file);
     };
     const stale=()=>JSON.stringify(get(p.channelId,p.id))!==JSON.stringify(p) ||
-      [...sources].some(([file,fp])=>!fp||fingerprint(file)!==fp);
+      [...sources].some(([file,fp])=>!fp||idOf(file)!==fp);
     for(const file of [...(p.voice?.beats||[]).map(v=>v?.file),p.tl.music?.file,logoOf(ctx)].filter(Boolean))track(file);
     for(const cue of p.mix?.sfx||[])track(cue.file);
     const audioSources=new Set();
@@ -887,13 +903,15 @@ export function createStudio(deps) {
       return runStep(channelId, id, 'Máy đang render video...', renderProject,'render');
     },
     // Phim hoạt hình: dựng theo cảnh. Mảnh không đổi thì dùng lại, nên sửa một cảnh không dựng lại cả phim.
-    renderFilm: ({channelId, id, confirmed}) => {
+    renderFilm: ({channelId, id, confirmed, trust = ''}) => {
       if (confirmed !== true) return {ok: false, needConfirm: true};
-      const p = get(channelId, id);
+      let p = get(channelId, id);
       const ctx = p && ctxFor(channelId, p);
       if (!ctx || !isFilm(p)) return {ok: false, error: 'Dự án chưa gắn phim hoạt hình.'};
       try {
-        effectiveFilm(p);
+        const code = codeCheck(p);
+        if (!code.trusted && trust !== code.hash) return {ok: false, needTrust: true, hash: code.hash, first: code.first, files: code.changed, error: 'Mã dựng phim chưa được anh xác nhận.'};
+        if (!code.trusted) p = save(trustCode(p, trust));
       } catch (e) {
         return {ok: false, error: e.message};
       }
