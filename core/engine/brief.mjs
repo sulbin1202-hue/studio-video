@@ -10,6 +10,7 @@ export const REQUIREMENT_KINDS = Object.freeze({
   'source-finished': {ops: [], qa: 'source-policy'},
   'source-rgb-on': {ops: [], qa: 'source-policy'},
   'no-voice': {ops: [], qa: 'no-voice'},
+  silent: {ops: [], qa: 'silent'},
   music: {ops: ['audio.music', 'music.beats'], qa: 'music'},
   'beat-sync': {ops: ['music.beats', 'music.sections'], qa: 'beat-sync'},
   'speed-ramp': {ops: ['time.curve'], qa: 'speed-ramp'},

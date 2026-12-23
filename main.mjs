@@ -315,7 +315,7 @@ on('voice:estimate', (a) => estimateStep(a, 'giong'));
 on('voice:run', (a) => runStepTicket(a, 'giong'));
 on('review:approve', (a) => studio.reviewApprove(a));
 on('render:run', (a) => studio.render(a));
-for (const [name, fn] of [['build', 'sampleBuild'], ['edit', 'sampleEdit'], ['undo', 'sampleUndo'], ['approve', 'sampleApprove'], ['accept', 'sampleAccept']]) on('sample:' + name, (a) => studio[fn](a));
+for (const [name, fn] of [['build', 'sampleBuild'], ['arrange', 'sampleArrange'], ['edit', 'sampleEdit'], ['undo', 'sampleUndo'], ['approve', 'sampleApprove'], ['accept', 'sampleAccept']]) on('sample:' + name, (a) => studio[fn](a));
 ipcMain.handle('sample:music', async () => {
   const r = await dialog.showOpenDialog(win, {title: 'Chọn nhạc anh có quyền sử dụng', properties: ['openFile'], filters: [{name: 'Âm thanh', extensions: ['mp3', 'wav', 'm4a', 'aac', 'flac']}]});
   return r.canceled ? '' : r.filePaths[0];

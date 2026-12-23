@@ -8,11 +8,14 @@ import path from 'node:path';
 import {runOk} from './ffmpeg.mjs';
 import {sample, srcTimeAt} from './timeline.mjs';
 
-export const CAMERA_VERSION = 'camera@1';
+export const CAMERA_VERSION = 'camera@2';
 export const ZOOMS = Object.freeze(['none', 'in', 'out']);
 export const ZOOM_MAX = 0.3;
 // Độ rung còn lại sau khi trừ đường máy êm, tính theo % bề ngang khung ra (1% của 1080 là 10,8 px).
 export const SHAKY = 0.3;
+// Bù xong mà đa số vùng hình yên hơn từng này thì mới đúng là máy rung. Không yên hơn nghĩa là vidstab bám theo bàn tay
+// hay vật đang cử động trong khi máy đứng yên: chống rung sẽ làm nền trôi, nên không tự bật.
+export const REAL_GAIN = 0.12;
 const COVER_MAX = 1.16; // phóng tối đa để giấu mép khi bù rung; rung hơn nữa thì chỉ bù một phần
 const MARGIN = 1; // giây đo thêm hai đầu để đường máy êm không gãy ở mép shot
 const LONG = 960; // cạnh dài của hình đem đo
@@ -54,7 +57,21 @@ export async function measureMotion(L, {from, to}, {signal} = {}) {
     await runOk([...head, '-vf', `${size},vidstabtransform=input=do.trf:debug=1:smoothing=0`, '-f', 'null', '-'], {cwd: dir, signal});
     const rows = fs.readFileSync(path.join(dir, 'global_motions.trf'), 'utf8').split('\n').filter((s) => s && !s.startsWith('#')).map((s) => s.trim().split(/\s+/).map(Number));
     if (!rows.length || rows.some((r) => !r.slice(1, 4).every(Number.isFinite))) throw Error('Không đọc được số đo rung.');
-    const out = {version: CAMERA_VERSION, start, fps: L.fps, x: [], y: [], r: []};
+    // Độ lệch giữa hai khung liền nhau, trước và sau khi bù, tính riêng từng ô 12×12 (bỏ rìa vì rìa hở khi dịch).
+    // Máy rung thì gần như mọi ô đều yên hơn. Tay cử động thì nền đang yên lại trôi, nên ô giữa bảng không khá lên.
+    const tiles = async (fix, name) => {
+      await runOk([...head, '-vf', `${size}${fix},crop=iw*0.8:ih*0.8,format=gray,tblend=all_mode=difference,format=gray16le,scale=12:12:flags=area`, '-f', 'rawvideo', name], {cwd: dir, signal});
+      const b = fs.readFileSync(path.join(dir, name));
+      const sum = new Float64Array(144);
+      const n = Math.floor(b.length / 288);
+      for (let f = 1; f < n; f++) for (let i = 0; i < 144; i++) sum[i] += b.readUInt16LE((f * 144 + i) * 2);
+      return sum.map((v) => v / Math.max(1, n - 1) / 256);
+    };
+    const before = await tiles('', 'truoc.raw');
+    const after = await tiles(`,vidstabtransform=input=do.trf:smoothing=${Math.max(5, Math.round(L.fps / 3))}:optzoom=0:interpol=bilinear`, 'sau.raw');
+    const each = [...before].map((v, i) => 1 - (after[i] + 0.05) / (v + 0.05)).sort((x, y) => x - y);
+    const gain = Math.round(each[each.length >> 1] * 1000) / 1000;
+    const out = {version: CAMERA_VERSION, start, fps: L.fps, gain, x: [], y: [], r: []};
     let [x, y, r] = [0, 0, 0];
     for (const m of rows) {
       out.x.push(r5((x += m[1] / w)));
@@ -106,6 +123,8 @@ export function shakeOf(ct, c, motion) {
   const A = ct.output.height / ct.output.width;
   return Math.round(rms(offsets(ct, c, motion, 0.25).map((o) => o.x ** 2 + (o.y * A) ** 2 + ((o.r * Math.PI) / 360) ** 2)) * 1e4) / 100;
 }
+// Rung thật do máy quay: vượt ngưỡng và bù xong hình yên hơn hẳn.
+export const isShaky = (shake, motion) => shake > SHAKY && motion.gain >= REAL_GAIN;
 // Phóng tối thiểu để phần bù không để hở mép.
 function coverFor(list, A) {
   const m = Math.max(A, 1 / A);

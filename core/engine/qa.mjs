@@ -5,6 +5,7 @@ import {probe, run, runOk, FrameReader} from './ffmpeg.mjs';
 import {measureLoudness} from './audio.mjs';
 import {containsRect} from './composition.mjs';
 import {cutFrames, sample, evaluate, srcTimeAt} from './timeline.mjs';
+import {baseTransform} from './camera.mjs';
 import {analyzeFrame, findObjects, trackAt, RGB_ON} from './catalog.mjs';
 
 // Cỡ khung đo: 160×90 cho khung ngang, 90×160 cho khung dọc.
@@ -166,7 +167,8 @@ export async function runQa({ct, brief, assets, finalFile, previewFile, signal})
   add('opening', brief.pin && ct.video[0].layers.some((L) => L.seg === brief.pin) ? 'PASS' : 'FAIL', `Shot đầu dùng ${ct.video[0].layers.map((L) => L.seg).filter(Boolean).join(', ') || '(không rõ)'}, đoạn anh ghim: ${brief.pin || 'không ghim'}`);
   const logo = (ct.overlays || []).find((o) => o.op === 'overlay.logo');
   add('logo', logo && logo.start === 0 && logo.dur === N ? 'PASS' : 'FAIL', logo ? `Logo ${path.basename(logo.file)} đặt góc phải trên ở mọi khung (đối chiếu timeline)` : 'Không có logo trong timeline', {ownerReview: true});
-  add('no-voice', 'PASS', 'CT không có track giọng/sub; âm thanh = nhạc + SFX');
+  add('no-voice', 'PASS', ct.audio.music ? 'CT không có track giọng/sub; âm thanh = nhạc + SFX' : 'CT không có track giọng/sub');
+  add('silent', !ct.audio.music && !ct.audio.sfx.length && !info.audio ? 'PASS' : 'FAIL', info.audio ? 'File có luồng tiếng' : 'File không có luồng tiếng');
 
   // ---- nhịp ----
   const beats = ct.markers.beats;
@@ -192,16 +194,18 @@ export async function runQa({ct, brief, assets, finalFile, previewFile, signal})
   const unexplained = offBeat.filter((f) => !explainedBy(f));
   const beatPlanOk = plannedOff.filter((d) => d <= 1).length / planned.length;
   const beatMeasOk = measured.length ? measuredOff.filter((d) => d <= 1).length / measured.length : 0;
-  add('beat-sync', beatPlanOk >= 0.95 && matched.length >= hard.length * 0.9 && unexplained.length === 0 ? 'PASS' : 'FAIL', `Kế hoạch: ${pct(plannedOff.filter((d) => d <= 1).length, planned.length)}% trong ${planned.length} điểm cắt lệch beat ≤ 1 khung. Đo trên file xuất: phát hiện ${measured.length} cắt cứng, ${pct(matched.length, hard.length)}% cắt cứng kế hoạch thấy đúng khung (±1), ${pct(measuredOff.filter((d) => d <= 1).length, measured.length)}% gián đoạn đo được nằm ≤ 1 khung so với beat; ${offBeat.length - unexplained.length} gián đoạn lệch beat là đuôi flash/zoom blur/transition đã lên kế hoạch, ${unexplained.length} không giải thích được${unexplained.length ? ' (khung ' + unexplained.slice(0, 10).join(', ') + ')' : ''}. Beat do máy đo từ bài nhạc (độ tin cậy ${ct.provenance.music.confidence ?? 'chưa ghi'}).`, {metrics: {plannedCuts: planned.length, hardCuts: hard.length, measuredCuts: measured.length, maxPlannedOffset: Math.max(...plannedOff), unexplained}});
-  add('music', ct.audio.music.file ? 'PASS' : 'FAIL', `Nhạc: ${path.basename(ct.audio.music.file)}, đoạn từ ${ct.audio.music.start.toFixed(2)} s, BPM ${ct.provenance.music.bpm}. Quyền dùng bài nhạc do anh xác nhận, máy không kiểm được.`);
+  add('beat-sync', beatPlanOk >= 0.95 && matched.length >= hard.length * 0.9 && unexplained.length === 0 ? 'PASS' : 'FAIL', `Kế hoạch: ${pct(plannedOff.filter((d) => d <= 1).length, planned.length)}% trong ${planned.length} điểm cắt lệch beat ≤ 1 khung. Đo trên file xuất: phát hiện ${measured.length} cắt cứng, ${pct(matched.length, hard.length)}% cắt cứng kế hoạch thấy đúng khung (±1), ${pct(measuredOff.filter((d) => d <= 1).length, measured.length)}% gián đoạn đo được nằm ≤ 1 khung so với beat; ${offBeat.length - unexplained.length} gián đoạn lệch beat là đuôi flash/zoom blur/transition đã lên kế hoạch, ${unexplained.length} không giải thích được${unexplained.length ? ' (khung ' + unexplained.slice(0, 10).join(', ') + ')' : ''}. Beat do máy đo từ bài nhạc (độ tin cậy ${ct.provenance?.music?.confidence ?? 'chưa ghi'}).`, {metrics: {plannedCuts: planned.length, hardCuts: hard.length, measuredCuts: measured.length, maxPlannedOffset: Math.max(...plannedOff), unexplained}});
+  add('music', ct.audio.music?.file ? 'PASS' : 'FAIL', !ct.audio.music ? 'Timeline không có nhạc' : `Nhạc: ${path.basename(ct.audio.music.file)}, đoạn từ ${ct.audio.music.start.toFixed(2)} s, BPM ${ct.provenance?.music?.bpm}. Quyền dùng bài nhạc do anh xác nhận, máy không kiểm được.`);
 
   // ---- hiệu ứng (đếm trong CT + đo trên file) ----
   const ramps = ct.video.filter((c) => c.layers.some((L) => L.time.mode === 'curve'));
   const rampEndsOnBeat = ramps.filter((c) => Math.abs(nearest(beats, c.start + c.dur) - (c.start + c.dur)) <= 1);
   add('speed-ramp', ramps.length >= 3 && rampEndsOnBeat.length === ramps.length ? 'PASS' : 'FAIL', `${ramps.length} clip có speed curve thật (time remap), ${rampEndsOnBeat.length}/${ramps.length} kết thúc đúng beat ±1 khung`);
-  const punches = ct.video.filter((c) => typeof c.transform.scale === 'object' && c.transform.scale.keys[0].v >= 1.2);
+  // Đo trên phép máy gốc: zoom nhẹ và phần phóng để chống rung không phải punch zoom.
+  const punches = ct.video.filter((c) => typeof baseTransform(c).scale === 'object' && baseTransform(c).scale.keys[0].v >= 1.2);
+  const punchKeys = punches.length ? baseTransform(punches[0]).scale.keys : [];
   const punchOnDown = punches.filter((c) => ct.markers.downbeats.some((d) => Math.abs(d - c.start) <= 1));
-  add('punch-zoom', punches.length >= 3 && punchOnDown.length === punches.length ? 'PASS' : 'FAIL', `${punches.length} punch zoom (scale ${punches[0]?.transform.scale.keys[0].v ?? '-'}→${punches[0]?.transform.scale.keys[1]?.v ?? '-'} trong 9 khung), ${punchOnDown.length} đúng downbeat`);
+  add('punch-zoom', punches.length >= 3 && punchOnDown.length === punches.length ? 'PASS' : 'FAIL', `${punches.length} punch zoom (scale ${punchKeys[0]?.v ?? '-'}→${punchKeys[1]?.v ?? '-'} trong 9 khung), ${punchOnDown.length} đúng downbeat`);
   const flashes = ct.video.flatMap((c) => (c.effects || []).filter((e) => e.op === 'effect.flash').map((e) => c.start + e.start));
   const flashSeen = flashes.filter((f) => M.luma[f] - Math.min(M.luma[f - 2] ?? 1, M.luma[f - 1] ?? 1) > 0.08);
   add('flash', flashes.length >= 2 && flashSeen.length === flashes.length ? 'PASS' : 'FAIL', `${flashes.length} flash trong CT, ${flashSeen.length} đo được trên file (độ sáng tăng > 8% đúng khung)`, {frames: flashes});
@@ -248,8 +252,8 @@ export async function runQa({ct, brief, assets, finalFile, previewFile, signal})
   // ---- âm ----
   const sfxOnBeat = ct.audio.sfx.filter((s) => Math.abs(nearest(beats, s.frame) - s.frame) <= 1);
   add('sfx', ct.audio.sfx.length && sfxOnBeat.length === ct.audio.sfx.length ? 'PASS' : 'FAIL', `${ct.audio.sfx.length} SFX (${[...new Set(ct.audio.sfx.map((s) => s.kind))].join(', ')}), ${sfxOnBeat.length} neo đúng beat; SFX tự tổng hợp bằng code`);
-  const loud = await measureLoudness(finalFile);
-  add('loudness', Math.abs(loud.I + 14) <= 1 && loud.TP <= -1 ? 'PASS' : 'FAIL', `Integrated ${loud.I} LUFS (đích −14 ±1), true peak ${loud.TP} dBFS (≤ −1)`);
+  const loud = info.audio ? await measureLoudness(finalFile) : null;
+  add('loudness', !loud ? 'FAIL' : Math.abs(loud.I + 14) <= 1 && loud.TP <= -1 ? 'PASS' : 'FAIL', !loud ? 'File không có tiếng' : `Integrated ${loud.I} LUFS (đích −14 ±1), true peak ${loud.TP} dBFS (≤ −1)`);
   // ---- không lấp thời lượng ----
   let run0 = 0;
   let longest = 0;

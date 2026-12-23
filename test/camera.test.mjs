@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {ff} from './_studio-thu.mjs';
-import {applyCam, measureMotion, shakeOf, mainLayer, steadyBlock, SHAKY} from '../core/engine/camera.mjs';
+import {applyCam, isShaky, measureMotion, shakeOf, mainLayer, steadyBlock, SHAKY} from '../core/engine/camera.mjs';
 import {validate} from '../core/engine/timeline.mjs';
 import {renderVideo, renderStill} from '../core/engine/render.mjs';
 import {fingerprint} from '../core/engine/identity.mjs';
@@ -37,7 +37,7 @@ for (const [name, o] of [['lắc ngang dọc', {move: 1}], ['lắc kèm xoay, kh
   const ct = ctOf(file);
   const before = await shakeOfFile(await render(ct, name.length + 'truoc'));
   const motion = await measureMotion(mainLayer(ct.video[0]), {from: 0, to: 4});
-  assert.ok(shakeOf(ct, ct.video[0], motion) > SHAKY, 'nhận ra shot rung');
+  assert.ok(isShaky(shakeOf(ct, ct.video[0], motion), motion), 'nhận ra shot rung');
   applyCam(ct, ct.video[0], {steady: true}, motion);
   assert.deepEqual(validate(ct).errors, []);
   const after = await shakeOfFile(await render(ct, name.length + 'sau'));
@@ -92,4 +92,15 @@ test('shot trên nền mờ: báo rõ không chống rung được, không dựn
   ct.video[0].layers[0].dest = {x: 0, y: 0.3, w: 1, h: 0.4};
   assert.match(steadyBlock(ct.video[0]), /nền mờ/);
   assert.throws(() => applyCam(ct, ct.video[0], {steady: true}, {}), /nền mờ/);
+});
+
+test('máy đứng yên, vật lớn cử động trong khung: không nhầm là rung tay', {timeout: 120e3}, async () => {
+  const base = shaky('yen', {move: 0});
+  const file = path.join(dir, 'tay.mp4');
+  // Mảng nhiều vân lắc qua lắc lại trên nền đứng yên, giống bàn tay thao tác trong khung.
+  ff(['-i', base, '-filter_complex', "[0:v]split[a][b];[a]eq=contrast=0.5[n];[b]crop=430:520:300:100,eq=contrast=1.4[v];[n][v]overlay=x='420+14*sin(n*0.9)':y='100+10*cos(n*1.3)'", '-c:v', 'libx264', '-crf', '14', '-pix_fmt', 'yuv420p', file]);
+  const ct = ctOf(file, {x: 0.34, y: 0, w: 0.31640625, h: 1});
+  const motion = await measureMotion(mainLayer(ct.video[0]), {from: 0, to: 4});
+  const shake = shakeOf(ct, ct.video[0], motion);
+  assert.equal(isShaky(shake, motion), false, `rung ${shake}%, lợi ${motion.gain}`);
 });

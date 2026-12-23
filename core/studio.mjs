@@ -1,7 +1,7 @@
 import {contextFor,employeeCall,training,skillsOf} from './academy.mjs';
 import {isFilm,loadedFor,buildFilm,codeCheck,trustCode} from './animation/film.mjs';
 import {setFfmpeg} from './engine/ffmpeg.mjs';
-import {sampleMode, sampleView, buildSample, editSample, undoSample, approveSample, renderSample, acceptFinal, LOCAL} from './sample.mjs';
+import {sampleMode, sampleView, buildSample, arrangeSample, editSample, undoSample, approveSample, renderSample, acceptFinal, LOCAL} from './sample.mjs';
 import {randomUUID} from 'node:crypto';
 import {phase,trackCall,stamp,workspace} from './workspace.mjs';
 import {masterHash} from './delivery.mjs';
@@ -864,6 +864,16 @@ export function createStudio(deps) {
         const next = await buildSample(another ? {...q, sampleSeed: ((q.sampleSeed || 7) * 31 + 17) % 100003} : q, x);
         return {...addLog(next, 'Phòng Dựng phim', `Video mẫu ${Math.round(next.sample.sec)} giây, ${next.sample.clips} shot, nhạc ${next.sample.music.name} ${next.sample.music.bpm} BPM.`), step: Math.max(q.step, 8)};
       }, {music: file, where});
+    },
+    // Xếp tay theo thứ tự đoạn (hoặc danh sách shot), không nhạc.
+    sampleArrange: ({channelId, id, shots = null, where = 'local'}) => {
+      const p = get(channelId, id);
+      if (!p) return {ok: false, error: 'Không thấy dự án.'};
+      if (!nguonOf(p).confirmedAt) return {ok: false, error: 'Anh chốt source ở bước 2 trước.'};
+      return runSample(channelId, id, 'Máy đang xếp shot theo thứ tự...', async (q, x) => {
+        const next = await arrangeSample(q, x, {shots});
+        return {...addLog(next, 'Phòng Dựng phim', `Video mẫu xếp tay ${Math.round(next.sample.sec)} giây, ${next.sample.clips} shot, không nhạc.`), step: Math.max(q.step, 8)};
+      }, {where});
     },
     sampleEdit: ({channelId, id, op, where = 'local'}) => runSample(channelId, id, 'Máy đang dựng lại shot đã sửa...', (p, x) => editSample(p, x, op || {}), {where}),
     sampleUndo: ({channelId, id}) => mutate(channelId, id, (p) => {
