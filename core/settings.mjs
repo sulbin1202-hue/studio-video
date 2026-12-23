@@ -6,7 +6,8 @@ export const LEN_HI = 60;
 
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : NaN);
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
-const r1 = (x) => Math.round(x * 10) / 10;
+// Phút, chính xác tới từng giây (Short 59 giây phải đặt được). Bội của 0,1 phút ra đúng số cũ.
+const perSec = (x) => Math.round((Math.round(x * 60) / 60) * 1e4) / 1e4;
 
 // Làm sạch khoảng độ dài anh nhập. Thiếu một đầu thì lấy đầu kia. Ngược thì đổi chỗ.
 export function normalizeLength({min, max} = {}, fallback = {min: 3, max: 5}) {
@@ -16,7 +17,7 @@ export function normalizeLength({min, max} = {}, fallback = {min: 3, max: 5}) {
   if (!Number.isFinite(a)) a = b;
   if (!Number.isFinite(b)) b = a;
   if (a > b) [a, b] = [b, a];
-  return {min: r1(clamp(a, LEN_LO, LEN_HI)), max: r1(clamp(b, LEN_LO, LEN_HI))};
+  return {min: perSec(clamp(a, LEN_LO, LEN_HI)), max: perSec(clamp(b, LEN_LO, LEN_HI))};
 }
 
 // Dự án bản cũ chỉ có targetMin (một số). Đổi sang khoảng đúng bằng số đó.
@@ -34,10 +35,20 @@ export function lengthOf(p) {
   const maxSec = Math.round(max * 60);
   const targetSec = Math.round((minSec + maxSec) / 2);
   const tol = 0; // D1: approval exceptions explicitly recorded at the gate.
-  return {min, max, minSec, maxSec, targetSec, tol, label: min === max ? `${fmtMin(min)} phút` : `${fmtMin(min)}–${fmtMin(max)} phút`};
+  return {min, max, minSec, maxSec, targetSec, tol, label: lengthLabel(min, max)};
 }
 
 const fmtMin = (m) => String(m).replace('.', ',');
+// Tròn 0,1 phút thì ghi theo phút như trước, lẻ thì ghi giây.
+const even = (m) => Math.abs(m * 10 - Math.round(m * 10)) < 1e-6;
+const inSec = (m) => {
+  const s = Math.round(m * 60);
+  return [Math.floor(s / 60) ? `${Math.floor(s / 60)} phút` : '', s % 60 ? `${s % 60} giây` : ''].filter(Boolean).join(' ');
+};
+function lengthLabel(min, max) {
+  if (even(min) && even(max)) return min === max ? `${fmtMin(min)} phút` : `${fmtMin(min)}–${fmtMin(max)} phút`;
+  return min === max ? inSec(min) : `${inSec(min)}–${inSec(max)}`;
+}
 
 export function lengthVerdict(p, sec) {
   const L = lengthOf(p);

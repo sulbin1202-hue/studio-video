@@ -194,6 +194,13 @@ async function settle(ct, clips, x, {auto = false, onProgress = () => {}} = {}) 
   return ct;
 }
 
+// Bản bị thay hẳn (dựng theo nhạc, phương án khác, xếp lại) cất nguyên vẹn, để anh bấm "Quay lại bản trước" là có lại đủ.
+const stacked = (p) => {
+  if (!p.sample) return [];
+  const {back = [], ...whole} = p.sample;
+  return [...back, {whole, preview: whole.preview}].slice(-10);
+};
+
 // Dựng mới (hoặc dựng phương án khác khi seed đổi).
 export async function buildSample(p, x) {
   const say = x.onProgress || (() => {});
@@ -207,7 +214,7 @@ export async function buildSample(p, x) {
   await settle(plan.ct, plan.ct.video, x, {auto: true, onProgress: (f) => say('Đo rung từng shot', 42 + f * 8)});
   const hash = keep(x.projDir, plan.ct);
   const pv = await preview(plan.ct, hash, {...x, onProgress: (f) => say('Dựng bản xem thử', 50 + f * 48)});
-  return {...p, reviewAt: 0, sample: {hash, ...summary(plan.ct), brief: brief.hash, input: inputHash(p, brief, src, music.fileHash), seed, builtAt: Date.now(), music: {file: x.music, name: path.basename(x.music), bpm: music.tempo.bpm, confidence: music.beatConfidence, id: music.fileHash}, rejected: plan.rejected.slice(0, 20), edits: 0, preview: pv}};
+  return {...p, reviewAt: 0, sample: {hash, ...summary(plan.ct), brief: brief.hash, input: inputHash(p, brief, src, music.fileHash), seed, builtAt: Date.now(), music: {file: x.music, name: path.basename(x.music), bpm: music.tempo.bpm, confidence: music.beatConfidence, id: music.fileHash}, rejected: plan.rejected.slice(0, 20), edits: 0, back: stacked(p), preview: pv}};
 }
 
 // Xếp tay: đúng thứ tự shot anh đưa vào, không nhạc. Không đưa danh sách thì mỗi đoạn một shot theo thứ tự đoạn trong dự án.
@@ -220,8 +227,7 @@ export async function arrangeSample(p, x, {shots = null} = {}) {
   await settle(ct, ct.video, x, {auto: true, onProgress: (f) => say('Đo rung từng shot', 42 + f * 18)});
   const hash = keep(x.projDir, ct);
   const pv = await preview(ct, hash, {...x, onProgress: (f) => say('Dựng bản xem thử', 60 + f * 38)});
-  const back = p.sample?.arranged ? [...(p.sample.back || []), {hash: p.sample.hash, preview: p.sample.preview, ...summary(loadCt(x.projDir, p.sample))}].slice(-10) : [];
-  return {...p, reviewAt: 0, sample: {arranged: true, hash, ...summary(ct), brief: brief.hash, input: inputHash(p, brief, src, ''), seed: p.sampleSeed || 7, builtAt: Date.now(), music: null, rejected: [], edits: 0, back, preview: pv}};
+  return {...p, reviewAt: 0, sample: {arranged: true, hash, ...summary(ct), brief: brief.hash, input: inputHash(p, brief, src, ''), seed: p.sampleSeed || 7, builtAt: Date.now(), music: null, rejected: [], edits: 0, back: stacked(p), preview: pv}};
 }
 
 export async function editSample(p, x, op) {
@@ -246,6 +252,7 @@ export async function editSample(p, x, op) {
 export function undoSample(p) {
   const last = p.sample?.back?.at(-1);
   if (!last || !fs.existsSync(last.preview.file)) throw Error('Không còn bản trước để quay lại.');
+  if (last.whole) return {...p, reviewAt: 0, sampleSeed: last.whole.seed, sample: {...last.whole, back: p.sample.back.slice(0, -1)}};
   return {...p, reviewAt: 0, sample: {...p.sample, ...last, edits: p.sample.edits + 1, back: p.sample.back.slice(0, -1)}};
 }
 

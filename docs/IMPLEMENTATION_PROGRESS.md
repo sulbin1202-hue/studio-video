@@ -1,4 +1,5 @@
 # IMPLEMENTATION_PROGRESS
+Cập nhật: 2026-12-23 (Claude). 2.1.4: dựng theo nhạc hỏi trước khi thay bản xếp tay và quay lại được nguyên vẹn; đặt thời lượng chính xác tới giây. Implemented + Tested (cloud Linux), chưa Accepted. 2.1.3 đã lên `main` (`78ebcd0`) theo lệnh anh Bin.
 Cập nhật: 2026-12-23 (Claude). Theo góp ý anh Bin về Short lắp PC: engine chống rung và zoom theo điểm focus (`core/engine/camera.mjs`), bản xếp tay không nhạc (`core/engine/arrange.mjs`), bảng sửa từng shot trong app (`ui/sample.js`). Implemented + Tested (cloud Linux), chưa Accepted. Anh Bin duyệt đưa 2.1.3 lên `main`.
 Cập nhật: 2026-12-23 (Claude). Kiểm định vòng 3 đạt 4/4, cho chạy thử Dev. Đã chạy trên laptop Windows: app và engine chạy được, Short 59 giây từ footage thật chờ anh duyệt. Còn: app tự xếp cảnh lắp máy, video 16:9 LED thật, sửa một shot trên footage thật, NVENC, Tailscale.
 Cập nhật: 2026-12-23 (Claude). UNIFY-01 sửa vòng 2 (R2-01 đến R2-04) Implemented + Tested (cloud Linux, `d279f16`), chờ Architect, chưa Accepted. Hồ sơ: `docs/collaboration/QA_REPORTS/UNIFY_01_FIX_2.md`.

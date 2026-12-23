@@ -21,6 +21,12 @@ test('độ dài: khoảng anh đặt được làm sạch, dự án cũ giữ �
   assert.deepEqual(normalizeLength({min: 15, max: 10}), {min: 10, max: 15});
   assert.deepEqual(normalizeLength({min: 12}), {min: 12, max: 12});
   assert.deepEqual(normalizeLength({min: 0, max: 999}), {min: 0.5, max: 60});
+  // Đặt được theo giây: 57 đến 59 giây không bị làm tròn thành 1 phút. Giá trị cũ (bội 0,1 phút) giữ nguyên từng số và từng chữ.
+  const S = lengthOf({settings: {length: normalizeLength({min: 57 / 60, max: 0.98})}});
+  assert.deepEqual([S.minSec, S.maxSec, S.label], [57, 59, '57 giây–59 giây']);
+  for (let k = 5; k <= 600; k++) assert.equal(normalizeLength({min: k / 10, max: k / 10}).min, k / 10);
+  assert.equal(lengthOf({settings: {length: {min: 0.9, max: 1}}}).label, '0,9–1 phút');
+  assert.equal(lengthOf({settings: {length: normalizeLength({min: 83 / 60, max: 83 / 60})}}).label, '1 phút 23 giây');
   assert.deepEqual(settingsOf({targetMin: 12}).length, {min: 12, max: 12});
   const old = upgrade({id: 'x', targetMin: 12, log: []});
   assert.equal(old.targetMin, undefined);

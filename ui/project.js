@@ -131,7 +131,7 @@
     const B = v.budget;
     const policy=p.settings?.requirements||{};
     const lenBar = `<div class="lenbar ${B.status}"><b>Độ dài anh đặt: ${esc(v.length.label)}</b>
-      <span class="lenedit"><input type="number" id="lenA" min="0.5" max="60" step="0.5" value="${v.length.min}"> – <input type="number" id="lenB" min="0.5" max="60" step="0.5" value="${v.length.max}"> phút <button class="ghost small" id="lenSave" ${dis()}>Lưu bản brief mới</button></span>
+      <span class="lenedit" title="Tính bằng phút. Ví dụ 0.98 là 59 giây"><input type="number" id="lenA" min="0.5" max="60" step="0.5" value="${v.length.min}"> – <input type="number" id="lenB" min="0.5" max="60" step="0.5" value="${v.length.max}"> phút <button class="ghost small" id="lenSave" ${dis()}>Lưu bản brief mới</button></span>
       <details><summary>Brief v${p.settings?.briefRevision||0} · Thành phần bắt buộc</summary>
       <select id="briefFormat"><option value="standard">Thông thường</option><option value="cinematic" ${p.settings?.format==='cinematic'?'selected':''}>Cinematic</option></select>
       ${Object.entries({voice:'Giọng',subtitle:'Phụ đề',music:'Nhạc',logo:'Logo'}).map(([key,label])=>`<label><input type="checkbox" data-required="${key}" ${(v.production?.[key]??policy[key]??(key==='voice'&&p.settings?.format!=='cinematic'))?'checked':''}>${label}</label>`).join('')}

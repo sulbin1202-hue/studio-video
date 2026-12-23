@@ -2,7 +2,7 @@
 
 | ID | Mức | Vấn đề | Phase sửa |
 |---|---|---|---|
-| U1-aa | Minor | Thời lượng đề bài làm tròn 0,1 phút (`normalizeLength`), nên không đặt đúng 59 giây được; phải đặt 0,9 đến 1 phút | sau 2.1.3 |
+| U1-aa | Minor | Dự án vừa xuất xong chuyển sang mục "Đã làm / Đã đăng", Trang chủ vẫn ghi "Chưa có dự án" nên khó tìm lại để sửa tiếp | roadmap |
 | U1-ab | Minor | Tự đoán rung tay trên footage lắp PC thật lệch với người xem ở 11/42 cảnh: bỏ sót 10, báo nhầm 1. Trong 10 cảnh bỏ sót, chống rung giúp được 5. Anh vẫn bật tắt tay từng shot | cần chỉnh ngưỡng theo số đo thật |
 | U1-y | Minor | Chống rung không khử được nhòe do rung và méo cuộn khung (rolling shutter). Rung quá mạnh thì chỉ bù một phần để không phóng quá 1,16 lần | theo góp ý của anh |
 | U1-z | Minor | Bản xếp tay chưa có chuyển cảnh, chữ, và chưa thêm được nhạc vào sau. Bản theo nhạc không đổi được độ dài và thứ tự shot vì điểm cắt bám nhịp | roadmap |
