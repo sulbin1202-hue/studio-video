@@ -113,7 +113,7 @@ export function createVision({dir, python = ''}) {
         j = JSON.parse(r.out.trim().split('\n').at(-1));
       } catch {}
       if (j?.ok) return {bin, ...j};
-      if (j) last = {bin, ...j};
+      if (j) last ??= {bin, ...j}; // báo lỗi của Python ưu tiên, không phải của cái thử sau cùng
     }
     return last || {ok: false, code: 'PYTHON_MISSING', error: 'Không tìm thấy Python trên máy.'};
   }

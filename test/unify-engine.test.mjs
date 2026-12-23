@@ -130,3 +130,15 @@ test('nhận diện: loại cảnh không phải sản phẩm và cảnh chưa n
   assert.equal((await v.status()).available, false);
   await assert.rejects(v.recognize([{file: clip, inSec: 0, outSec: 1}]), (e) => e.code === 'VISION_UNAVAILABLE');
 });
+
+test('nhận diện: thư viện tokenizers khác phiên bản thì báo ngay lúc kiểm, không đợi tới lúc nhận diện mới lỗi', async (t) => {
+  const d = path.join(dir, 'sai-ban');
+  for (const [name, code] of [['numpy', '__version__="2.0"'], ['onnxruntime', '__version__="1.32.0"'], ['tokenizers', '__version__="1.0.0"\nclass Tokenizer: pass']]) {
+    fs.mkdirSync(path.join(d, 'lib', name), {recursive: true});
+    fs.writeFileSync(path.join(d, 'lib', name, '__init__.py'), code);
+  }
+  const s = await createVision({dir: d}).status();
+  if (s.python.code === 'PYTHON_MISSING') return t.skip('máy chạy test không có Python');
+  assert.equal(s.python.ok, false);
+  assert.match(s.missing.join(), /tokenizers 1\.0\.0 không tương thích, cần 0\.22\.2/);
+});

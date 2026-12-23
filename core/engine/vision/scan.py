@@ -18,6 +18,8 @@ try:
     import onnxruntime as ort
     import tokenizers
     from tokenizers import Tokenizer
+    if not hasattr(Tokenizer, 'enable_padding'):  # bản tokenizers đổi API: báo ngay khi kiểm, không chờ tới lúc nhận diện
+        raise ImportError(f'tokenizers {tokenizers.__version__} không tương thích, cần 0.22.2')
 except Exception as e:  # thư viện thiếu hoặc dựng cho phiên bản Python khác
     print(json.dumps({'ok': False, 'code': 'LIB_MISSING', 'error': str(e)[:400], 'python': sys.version.split()[0]}))
     sys.exit(0 if check else 3)

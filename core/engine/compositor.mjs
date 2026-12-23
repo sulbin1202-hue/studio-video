@@ -263,6 +263,23 @@ function zoomBlur(buf, W, H, amount, n = 6) {
       buf[o + 2] = b / n;
     }
 }
+// Whip đẩy hình sang ngang nên hở một dải đen ở mép. Lấp dải đó bằng hình soi gương, nối liền ở mép cũ của hình.
+function mirrorGap(buf, W, H, shift) {
+  const d = Math.min(W - 1, Math.ceil(Math.abs(shift) * W) + 1);
+  if (Math.abs(shift) * W < 0.01) return;
+  const last = W - 1;
+  for (let Y = 0; Y < H; Y++)
+    for (let k = 0; k < d; k++) {
+      const X = shift > 0 ? k : last - k;
+      let from = 2 * d - k; // cột nguồn tính từ mép hở; quá khung thì dội lại vào trong vùng có hình
+      if (from > last) from = Math.max(d, 2 * last - from);
+      const o = (Y * W + X) * 3;
+      const s = (Y * W + (shift > 0 ? from : last - from)) * 3;
+      buf[o] = buf[s];
+      buf[o + 1] = buf[s + 1];
+      buf[o + 2] = buf[s + 2];
+    }
+}
 function hBlur(buf, W, H, radius) {
   const r = Math.max(1, Math.round(radius));
   const src = Float32Array.from(buf);
@@ -386,10 +403,12 @@ export async function renderFrame(desc, W, H, streams, fps) {
       if (p < 0.5) {
         const e = EASE.inCubic(p * 2);
         out = await renderPart(desc.a, W, H, streams, fps, {x: -dir * e * 0.6});
+        mirrorGap(out, W, H, -dir * e * 0.6);
         hBlur(out, W, H, e * W * 0.06);
       } else {
         const e = 1 - EASE.outCubic((p - 0.5) * 2);
         out = await renderPart(desc.b, W, H, streams, fps, {x: dir * e * 0.6});
+        mirrorGap(out, W, H, dir * e * 0.6);
         hBlur(out, W, H, e * W * 0.06);
       }
     } else throw new Error(`Chuyển cảnh chưa có executor: ${op}`);

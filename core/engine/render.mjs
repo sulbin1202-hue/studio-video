@@ -14,7 +14,7 @@ import {SourceStream, renderFrame, cropUnion, cropMin, drawLogo} from './composi
 import {mixAudio, measureLoudness} from './audio.mjs';
 import {chooseEncoder, encodeArgs} from './encoder.mjs';
 
-export const RENDER_VERSION = 'ct-render@2'; // đổi khi cách vẽ/mã hóa đổi: mọi đoạn cũ tự hết hiệu lực
+export const RENDER_VERSION = 'ct-render@3'; // đổi khi cách vẽ/mã hóa đổi: mọi đoạn cũ tự hết hiệu lực
 
 // Kích thước bộ đệm làm việc của một layer: đủ nét cho khung ra (kể cả punch zoom ~1.3x), không lớn hơn cần.
 function workSize(layer, clip, W, H) {

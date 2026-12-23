@@ -100,3 +100,22 @@ test('HỒI QUY đo cột đen: chỉ tính dải đen liền MÉP (pillarbox), 
   assert.ok(M.edgeBlack[3] > 0.3, `pillarbox đo được (${M.edgeBlack[3]})`);
   assert.ok(M.edgeBlack[15] < 0.02, `dải tối giữa cảnh không bị tính là cột đen (${M.edgeBlack[15]})`);
 });
+
+test('HỒI QUY whip: hình đẩy sang ngang không để hở dải đen ở mép', async () => {
+  const whip = {...ct, video: ct.video.map((c) => ({...c, effects: [], transform: {}})), grade: {look: {}, vignette: 0}};
+  for (const dirX of [1, -1])
+    for (const f of [27, 28, 29, 30, 31, 32]) {
+      const W = 320, H = 180;
+      const buf = await renderStill({...whip, transitions: [{at: 30, op: 'transition.whip', dur: 6, params: {dir: dirX}}]}, f, {W, H});
+      const dark = (x) => { for (let y = 0; y < H; y++) for (let c = 0; c < 3; c++) if (buf[(y * W + x) * 3 + c] > 12) return false; return true; };
+      assert.ok(!dark(0) && !dark(8) && !dark(W - 1) && !dark(W - 9), `khung ${f}, hướng ${dirX}: mép còn đen`);
+    }
+});
+
+test('HỒI QUY đo cột đen: góc tối có hạt và vệt sáng trong footage là nội dung, dải phẳng mới là viền', async () => {
+  const f = path.join(dir, 'toi.mp4');
+  // Mép trái là vùng rất tối có vệt chuyển sắc (0 → 10/255), phần còn lại sáng.
+  await runOk(['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', "color=c=black:size=320x180:rate=30:duration=0.2,format=gbrp,geq=r='if(lt(X,60),10*Y/H,130)':g='if(lt(X,60),10*Y/H,130)':b='if(lt(X,60),10*Y/H,130)'", '-c:v', 'libx264rgb', '-crf', '0', '-f', 'matroska', f]);
+  const M = await measureFrames(f);
+  assert.equal(M.edgeBlack[2], 0);
+});

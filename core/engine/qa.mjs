@@ -29,14 +29,19 @@ export async function measureFrames(file, {tall = false, signal} = {}) {
     luma.push(l / (TW * TH) / 255);
     diff.push(prev ? d / b.length / 255 : 0);
     // cột đen kiểu pillarbox: dải cột liền nhau TỪ MÉP trái/phải có độ sáng max < 12/255.
+    // Cột phải PHẲNG (mỗi kênh màu chênh không quá 4/255 từ trên xuống): vùng không có hình thì phẳng,
+    // còn góc case tối trong footage vẫn có hạt và vệt sáng, là nội dung cảnh.
     // (Vùng tối nằm giữa khung là nội dung cảnh — khe tối trong case — không phải viền đen; bản cũ đếm cả chúng.)
     const dark = (x) => {
-      let mx = 0;
-      for (let y = 0; y < TH; y++) {
-        const p = (y * TW + x) * 3;
-        mx = Math.max(mx, b[p], b[p + 1], b[p + 2]);
-      }
-      return mx < 12;
+      const hi = [0, 0, 0];
+      const lo = [255, 255, 255];
+      for (let y = 0; y < TH; y++)
+        for (let c = 0; c < 3; c++) {
+          const v = b[(y * TW + x) * 3 + c];
+          if (v > hi[c]) hi[c] = v;
+          if (v < lo[c]) lo[c] = v;
+        }
+      return hi.every((v, c) => v < 12 && v - lo[c] <= 4);
     };
     let left = 0;
     while (left < TW && dark(left)) left++;
@@ -103,8 +108,9 @@ export async function runQa({ct, brief, assets, finalFile, previewFile, signal})
   const names = (xs) => [...new Set(xs.map((x) => x.name))].slice(0, 5).join(', ');
   const notFinished = cuts.filter((x) => x.finished !== true);
   const notRgb = cuts.filter((x) => x.rgbOn !== true);
+  const weak = cuts.filter((x) => x.rgbOn === true && (x.vivid ?? 0) <= RGB_ON);
   add('source-finished', notFinished.length ? 'FAIL' : 'PASS', `${used.length} nguồn, ${cuts.length} khúc dùng, ${notFinished.length} khúc chưa xác nhận hoàn thiện${notFinished.length ? ': ' + names(notFinished) : ''}. Dựa trên nhãn của anh hoặc bước đọc source, máy không tự kết luận.`);
-  add('source-rgb-on', notRgb.length ? 'FAIL' : 'PASS', `${notRgb.length} khúc không thấy LED sáng; độ rực thấp nhất ${Math.min(...cuts.map((x) => x.vivid ?? 0)).toFixed(3)} (ngưỡng ${RGB_ON})`);
+  add('source-rgb-on', notRgb.length ? 'FAIL' : 'PASS', `${notRgb.length} khúc không thấy LED sáng; độ rực thấp nhất ${Math.min(...cuts.map((x) => x.vivid ?? 0)).toFixed(3)} (ngưỡng ${RGB_ON})${weak.length ? `. ${weak.length} khúc tính là đạt vì nhãn của anh, máy đo dưới ngưỡng: ${names(weak)}` : ''}`, {ownerReview: weak.length > 0});
   const notProduct = cuts.filter((x) => !(x.product >= 0.5));
   add('source-product', notProduct.length ? 'FAIL' : 'PASS', `Nhận diện CLIP cục bộ: ${cuts.length - notProduct.length}/${cuts.length} khúc có sản phẩm (${[...new Set(cuts.map((x) => x.label).filter(Boolean))].join(', ')}). Đây là ước lượng của máy theo nhóm, không phải nhận đúng tên linh kiện.`, {ownerReview: true});
   add('opening', brief.pin && ct.video[0].layers.some((L) => L.seg === brief.pin) ? 'PASS' : 'FAIL', `Shot đầu dùng ${ct.video[0].layers.map((L) => L.seg).filter(Boolean).join(', ') || '(không rõ)'}, đoạn anh ghim: ${brief.pin || 'không ghim'}`);
