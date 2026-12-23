@@ -240,3 +240,17 @@ table.khung td:first-child { white-space: nowrap; }
 .sm-shots td{vertical-align:middle}
 .sm-shots td:last-child{display:flex;flex-wrap:wrap;gap:4px}
 .sm-shots button.small{padding:4px 8px}
+.sm-shots .bad{color:var(--red)}
+.sm-work{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+.sm-stage{position:relative;flex:1 1 420px;min-width:0}
+.sm-work.tall .sm-stage{flex:0 0 auto}
+.sm-work.tall video.final{width:auto;height:min(68vh,640px);aspect-ratio:9/16}
+.sm-work .sm-form{flex:1 1 300px}
+.sm-form h3{flex-basis:100%;margin:0}
+.sm-stage #smDot{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 2px #000,0 0 0 1px #000 inset;pointer-events:none}
+.sm-form{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;padding:8px 0}
+.sm-form label{display:flex;flex-direction:column;gap:4px}
+.sm-form label.inline{flex-direction:row;align-items:center}
+.sm-form input[type=number]{width:90px}
+.sm-form select[data-f=seg]{max-width:320px}
+.sm-form p,.sm-form .row{flex-basis:100%}

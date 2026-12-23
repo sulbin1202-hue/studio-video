@@ -13,7 +13,7 @@ export const ZOOMS = Object.freeze(['none', 'in', 'out']);
 export const ZOOM_MAX = 0.3;
 // Độ rung còn lại sau khi trừ đường máy êm, tính theo % bề ngang khung ra (1% của 1080 là 10,8 px).
 export const SHAKY = 0.3;
-// Bù xong mà đa số vùng hình yên hơn từng này thì mới đúng là máy rung. Không yên hơn nghĩa là vidstab bám theo bàn tay
+// Bù xong mà ít nhất 70% vùng hình yên hơn từng này thì mới đúng là máy rung. Không yên hơn nghĩa là vidstab bám theo bàn tay
 // hay vật đang cử động trong khi máy đứng yên: chống rung sẽ làm nền trôi, nên không tự bật.
 export const REAL_GAIN = 0.12;
 const COVER_MAX = 1.16; // phóng tối đa để giấu mép khi bù rung; rung hơn nữa thì chỉ bù một phần
@@ -58,7 +58,7 @@ export async function measureMotion(L, {from, to}, {signal} = {}) {
     const rows = fs.readFileSync(path.join(dir, 'global_motions.trf'), 'utf8').split('\n').filter((s) => s && !s.startsWith('#')).map((s) => s.trim().split(/\s+/).map(Number));
     if (!rows.length || rows.some((r) => !r.slice(1, 4).every(Number.isFinite))) throw Error('Không đọc được số đo rung.');
     // Độ lệch giữa hai khung liền nhau, trước và sau khi bù, tính riêng từng ô 12×12 (bỏ rìa vì rìa hở khi dịch).
-    // Máy rung thì gần như mọi ô đều yên hơn. Tay cử động thì nền đang yên lại trôi, nên ô giữa bảng không khá lên.
+    // Máy rung thì gần như mọi ô đều yên hơn. Tay cử động thì nền đang yên lại trôi, nên nhiều ô xấu đi. Lấy mức mà 70% số ô đạt được.
     const tiles = async (fix, name) => {
       await runOk([...head, '-vf', `${size}${fix},crop=iw*0.8:ih*0.8,format=gray,tblend=all_mode=difference,format=gray16le,scale=12:12:flags=area`, '-f', 'rawvideo', name], {cwd: dir, signal});
       const b = fs.readFileSync(path.join(dir, name));
@@ -70,7 +70,7 @@ export async function measureMotion(L, {from, to}, {signal} = {}) {
     const before = await tiles('', 'truoc.raw');
     const after = await tiles(`,vidstabtransform=input=do.trf:smoothing=${Math.max(5, Math.round(L.fps / 3))}:optzoom=0:interpol=bilinear`, 'sau.raw');
     const each = [...before].map((v, i) => 1 - (after[i] + 0.05) / (v + 0.05)).sort((x, y) => x - y);
-    const gain = Math.round(each[each.length >> 1] * 1000) / 1000;
+    const gain = Math.round(each[Math.floor(each.length * 0.3)] * 1000) / 1000;
     const out = {version: CAMERA_VERSION, start, fps: L.fps, gain, x: [], y: [], r: []};
     let [x, y, r] = [0, 0, 0];
     for (const m of rows) {
