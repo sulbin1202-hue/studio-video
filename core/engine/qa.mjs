@@ -10,13 +10,12 @@ import {analyzeFrame, findObjects, trackAt, RGB_ON} from './catalog.mjs';
 // Cỡ khung đo: 160×90 cho khung ngang, 90×160 cho khung dọc.
 const sizeOf = (tall) => (tall ? [90, 160] : [160, 90]);
 
-// Đọc mọi khung ở 160×90: độ sáng trung bình + chênh lệch với khung trước + tỉ lệ cột đen ở hai mép.
+// Đọc mọi khung ở 160×90: độ sáng trung bình + chênh lệch với khung trước + tỉ lệ viền đen hai bên (pillarbox) và trên dưới (letterbox).
 export async function measureFrames(file, {tall = false, signal} = {}) {
   const [TW, TH] = sizeOf(tall);
   const rd = new FrameReader(['-hide_banner', '-loglevel', 'error', '-i', file, '-vf', `scale=${TW}:${TH}:flags=area`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', 'pipe:1'], TW * TH * 3, {signal});
   const luma = [];
   const diff = [];
-  const edgeBlack = [];
   const thumbs = [];
   let prev = null;
   for (let b; (b = await rd.next()); ) {
@@ -28,31 +27,82 @@ export async function measureFrames(file, {tall = false, signal} = {}) {
     }
     luma.push(l / (TW * TH) / 255);
     diff.push(prev ? d / b.length / 255 : 0);
-    // cột đen kiểu pillarbox: dải cột liền nhau TỪ MÉP trái/phải có độ sáng max < 12/255.
-    // Cột phải PHẲNG (mỗi kênh màu chênh không quá 4/255 từ trên xuống): vùng không có hình thì phẳng,
-    // còn góc case tối trong footage vẫn có hạt và vệt sáng, là nội dung cảnh.
-    // (Vùng tối nằm giữa khung là nội dung cảnh — khe tối trong case — không phải viền đen; bản cũ đếm cả chúng.)
-    const dark = (x) => {
-      const hi = [0, 0, 0];
-      const lo = [255, 255, 255];
-      for (let y = 0; y < TH; y++)
-        for (let c = 0; c < 3; c++) {
-          const v = b[(y * TW + x) * 3 + c];
-          if (v > hi[c]) hi[c] = v;
-          if (v < lo[c]) lo[c] = v;
-        }
-      return hi.every((v, c) => v < 12 && v - lo[c] <= 4);
-    };
-    let left = 0;
-    while (left < TW && dark(left)) left++;
-    let right = 0;
-    while (right < TW - left && dark(TW - 1 - right)) right++;
-    edgeBlack.push((left + right) / TW);
     thumbs.push(b);
     prev = b;
   }
   signal?.throwIfAborted();
-  return {luma, diff, edgeBlack, thumbs};
+  return {luma, diff, thumbs, ...blackBars(thumbs, TW, TH)};
+}
+
+// Viền đen là dải TỐI và PHẲNG bám mép khung. Hai cách đo, lấy số lớn hơn:
+//  1. Từng khung: cả dải < 12/255 và chênh không quá 4/255. Bắt được viền hiện thoáng qua vài khung (lỗi whip cũ).
+//  2. Kéo dài 12 khung: lấy trung bình theo thời gian rồi theo từng khúc của dải, nên hạt nhiễu và vết nén tự triệt tiêu.
+//     Viền là màu đen nên ba kênh màu bằng nhau; nền case tối ám xanh hay ám tím là nội dung.
+//     Góc case tối trong footage vẫn giữ vệt sáng và chuyển sắc sau khi lấy trung bình, nên không bị coi là viền.
+// Vùng tối nằm giữa khung (khe tối trong case) không bám mép nên không tính.
+const BAR = {dark: 12, flat: 4, run: 12, hop: 6, parts: 8, smooth: 2.5, noise: 6, tint: 3};
+export function blackBars(thumbs, TW, TH) {
+  const pillarbox = new Array(thumbs.length).fill(0);
+  const letterbox = new Array(thumbs.length).fill(0);
+  const axes = [
+    {out: pillarbox, lines: TW, len: TH, at: (l, p) => (p * TW + l) * 3},
+    {out: letterbox, lines: TH, len: TW, at: (l, p) => (l * TW + p) * 3},
+  ];
+  // Bề dày hai dải bám hai mép, theo phần khung.
+  const edges = (n, isBar) => {
+    let a = 0;
+    while (a < n && isBar(a)) a++;
+    let b = 0;
+    while (b < n - a && isBar(n - 1 - b)) b++;
+    return (a + b) / n;
+  };
+  for (const {out, lines, len, at} of axes) {
+    thumbs.forEach((b, f) => {
+      out[f] = edges(lines, (l) => {
+        for (let c = 0; c < 3; c++) {
+          let hi = 0;
+          let lo = 255;
+          for (let p = 0; p < len; p++) {
+            const v = b[at(l, p) + c];
+            if (v > hi) hi = v;
+            if (v < lo) lo = v;
+          }
+          if (hi >= BAR.dark || hi - lo > BAR.flat) return false;
+        }
+        return true;
+      });
+    });
+    for (let f0 = 0; f0 + BAR.run <= thumbs.length; f0 += BAR.hop) {
+      const run = thumbs.slice(f0, f0 + BAR.run);
+      const share = edges(lines, (l) => {
+        const tone = [];
+        for (let c = 0; c < 3; c++) {
+          const part = new Float64Array(BAR.parts);
+          const count = new Float64Array(BAR.parts);
+          let sq = 0;
+          for (const b of run) {
+            let sum = 0;
+            for (let p = 0; p < len; p++) {
+              const v = b[at(l, p) + c];
+              const k = Math.floor((p * BAR.parts) / len);
+              part[k] += v;
+              count[k]++;
+              sum += v;
+              sq += v * v;
+            }
+            if (sum / len >= BAR.dark) return false; // khung nào cũng phải tối
+          }
+          const means = part.map((x, k) => x / count[k]);
+          const mean = means.reduce((a, x) => a + x, 0) / BAR.parts;
+          tone.push(mean);
+          if (Math.max(...means) - Math.min(...means) > BAR.smooth || Math.sqrt(Math.max(0, sq / (len * run.length) - mean * mean)) > BAR.noise) return false;
+        }
+        return Math.max(...tone) - Math.min(...tone) <= BAR.tint;
+      });
+      if (share) for (let f = f0; f < f0 + BAR.run; f++) out[f] = Math.max(out[f], share);
+    }
+  }
+  return {pillarbox, letterbox};
 }
 
 // Cắt cứng đo được: khung có chênh lệch vượt 3.5× trung vị lân cận và > 0.06.
@@ -186,8 +236,10 @@ export async function runQa({ct, brief, assets, finalFile, previewFile, signal})
       comp.push(L.mode + (L.framing ? '/' + L.framing : ''));
     }
   const modes = Object.entries(comp.reduce((m, k) => ((m[k] = (m[k] || 0) + 1), m), {})).map(([k, v]) => `${k}×${v}`).join(', ');
-  const blackFrames = M.edgeBlack.filter((x) => x > 0.08).length;
-  add('composition', !violations && blackFrames / N < 0.01 ? 'PASS' : 'FAIL', `Bố cục: ${modes}. ${violations} lần cắt ra ngoài vùng sản phẩm. ${blackFrames}/${N} khung có cột đen > 8% (không pillarbox vô chủ đích). Độ phóng hiệu dụng thấp nhất ${minZoom.toFixed(2)} (<1 là phóng lên, mềm hình). Cần Owner xem chất lượng thẩm mỹ.`, {ownerReview: true});
+  const side = M.pillarbox.filter((x) => x > 0.08).length;
+  const top = M.letterbox.filter((x) => x > 0.08).length;
+  const blackFrames = M.pillarbox.filter((x, f) => x > 0.08 || M.letterbox[f] > 0.08).length;
+  add('composition', !violations && blackFrames / N < 0.01 ? 'PASS' : 'FAIL', `Bố cục: ${modes}. ${violations} lần cắt ra ngoài vùng sản phẩm. Viền đen > 8%: ${side}/${N} khung ở hai bên, ${top}/${N} khung ở trên dưới. Độ phóng hiệu dụng thấp nhất ${minZoom.toFixed(2)} (<1 là phóng lên, mềm hình). Cần Owner xem chất lượng thẩm mỹ.`, {ownerReview: true});
   // ---- màu ----
   const clipLuma = ct.video.map((c) => M.luma[c.start + (c.dur >> 1)]);
   const mean = clipLuma.reduce((a, v) => a + v, 0) / clipLuma.length;
