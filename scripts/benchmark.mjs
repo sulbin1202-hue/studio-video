@@ -45,7 +45,7 @@ if (!pf.ok) process.exit(2);
 const footDir = arg('--footage') || path.join(cache, 'footage');
 let manifest = [];
 if (!arg('--footage')) manifest = await synthFootage(footDir, {threads: os.cpus().length});
-const files = fs.readdirSync(footDir).filter((f) => /\.(mp4|mov|m4v|mkv)$/i.test(f)).sort();
+const files = fs.readdirSync(footDir).filter((f) => !f.includes('.dang.') && /\.(mp4|mov|m4v|mkv)$/i.test(f)).sort();
 let t = Date.now();
 const assets = await Promise.all(files.map((f) => {
   const m = manifest.find((x) => x.file === f);

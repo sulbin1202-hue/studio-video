@@ -8,8 +8,8 @@
   let where = 'local';
 
   function steps(v) {
-    const name = {3: 'Đọc source (không bắt buộc)', 4: 'Đánh dấu đoạn', 8: 'Video mẫu theo nhạc', 12: 'Bản xuất'};
-    return v.steps.filter((s) => [1, 2, 3, 4, 8, 12, 13].includes(s.n)).map((s) => (name[s.n] ? {...s, label: name[s.n]} : s));
+    const name = {3: 'Đọc source', 4: 'Đánh dấu đoạn', 8: 'Video mẫu theo nhạc', 12: 'Bản xuất'};
+    return v.steps.filter((s) => [1, 2, 3, 4, 8, 12, 13].includes(s.n)).map((s, i) => ({...s, label: name[s.n] || s.label, no: i + 1}));
   }
   function reachable(v, n) {
     if (n <= 2) return true;

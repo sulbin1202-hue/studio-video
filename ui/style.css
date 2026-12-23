@@ -234,3 +234,9 @@ table.khung td:first-child { white-space: nowrap; }
 .chip{background:#0f1218;border:1px solid var(--line);color:inherit;border-radius:14px;padding:3px 10px;font-size:12px;cursor:pointer}
 .chip b{color:var(--muted);font-weight:600;margin-left:2px}
 .chip.on{border-color:var(--red);background:#2a1214}
+
+/* Video mẫu theo nhạc */
+.rail-i .lb{min-width:0;overflow-wrap:anywhere}
+.sm-shots td{vertical-align:middle}
+.sm-shots td:last-child{display:flex;flex-wrap:wrap;gap:4px}
+.sm-shots button.small{padding:4px 8px}

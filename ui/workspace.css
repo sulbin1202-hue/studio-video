@@ -34,3 +34,6 @@
 .bs2 [data-op=tour]{background:#e5c9a1;color:#192635;font-weight:600}
 .bs-tour[open]{display:flex;flex-direction:column;width:96vw;height:94vh}
 .bs-tour iframe{width:100%;flex:1;min-height:0;border:0}
+.film-scenes{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.film-scenes button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px}
+#ws-film-player{max-height:60vh;max-width:100%}

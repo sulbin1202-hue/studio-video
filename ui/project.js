@@ -124,7 +124,7 @@
       .map((s) => {
         const ok = reachable(p, s.n);
         const st = s.n < at ? 'done' : s.n === at ? 'now' : 'later';
-        return `<button class="rail-i ${st} ${s.n === cur.sel ? 'on' : ''}" data-sel="${s.n}" ${ok ? '' : 'disabled'}><span class="num">${s.n < at ? '✓' : s.n}</span><span class="lb">${esc(s.label)}</span>${s.cost ? `<span class="cost ${s.cost}">${COST[s.cost]}</span>` : ''}<span class="nt">${esc(stepNote(p, s.n))}</span></button>`;
+        return `<button class="rail-i ${st} ${s.n === cur.sel ? 'on' : ''}" data-sel="${s.n}" ${ok ? '' : 'disabled'}><span class="num">${s.n < at ? '✓' : s.no || s.n}</span><span class="lb">${esc(s.label)}</span>${s.cost ? `<span class="cost ${s.cost}">${COST[s.cost]}</span>` : ''}<span class="nt">${esc(stepNote(p, s.n))}</span></button>`;
       })
       .join('');
     const s = steps.find((x) => x.n === cur.sel);
@@ -148,7 +148,7 @@
       <p>Thay đổi yêu cầu cần duyệt lại. Nếu lệch nhiều, sửa cảnh ở bước 6 hoặc bổ sung nguồn trước khi đổi mục tiêu.</p></details>
       <span class="muted small">${esc(B.text)}</span>${v.analysis ? `<span class="pill ${v.analysis.length.ok ? '' : 'warn'}">${esc(v.analysis.length.text)}</span>` : ''}</div>`;
     box.innerHTML = `<button id="openStudio" class="primary">Văn phòng 3D · Phòng sản xuất</button>${banner}${lenBar}<div class="ed"><nav class="rail">${rail}<p class="muted small rail-n">AI = tốn hạn mức Claude, credit = tốn credit giọng. App luôn hỏi trước khi chạy.</p></nav>
-      <div class="pane"><h2 class="pane-h">${s.n}. ${esc(s.label)}</h2>${guideHtml(v, cur.sel)}${panel(v, cur.sel)}</div></div>
+      <div class="pane"><h2 class="pane-h">${s.no || s.n}. ${esc(s.label)}</h2>${guideHtml(v, cur.sel)}${panel(v, cur.sel)}</div></div>
       <details class="box"><summary>Nhật ký dự án</summary><ul class="log">${p.log
         .slice()
         .reverse()
@@ -252,7 +252,7 @@
   function guideHtml(v, n) {
     const g = guideOf(v, n);
     const icon = g.kind === 'done' ? '✓' : g.kind === 'wait' ? '⏳' : '👉';
-    const go = g.go ? `<button class="primary pulse" data-go="${g.go}">Tiếp: bước ${g.go} →</button>` : '';
+    const go = g.go ? `<button class="primary pulse" data-go="${g.go}">Tiếp: bước ${v.sample ? window.BSSample.steps(v).find((x) => x.n === g.go)?.no : g.go} →</button>` : '';
     return `<div class="guide ${g.kind}"><span class="g-ic">${icon}</span><div class="g-t"><b>${g.kind === 'done' ? 'Xong bước này' : g.kind === 'wait' ? 'Đang chạy' : 'Việc cần làm'}</b><div>${esc(g.text)}</div></div>${go}</div>`;
   }
   // Trạng thái trích ảnh của clip máy: ok = có ảnh, fail = trích không ra ảnh, missing = chưa trích.
