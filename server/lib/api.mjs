@@ -107,10 +107,12 @@ export function createApi({db, cfg, queue, startedAt, events}) {
     return null;
   });
   // File đầu vào cho việc dựng: hỏi server đã có chưa rồi mới gửi. Body là nội dung file, không qua JSON.
-  route('POST', '/api/v1/assets/check', ({body}) => {
+  route('POST', '/api/v1/assets/check', async ({body}) => {
     const list = Array.isArray(body.files) ? body.files.slice(0, 1000) : [];
     if (!list.every(isRef)) throw new JobError('BAD_INPUT', 'Danh sách file không hợp lệ.');
-    return {ok: true, missing: list.filter((f) => !hasAsset(cfg, f)).map(({sha, ext}) => ({sha, ext}))};
+    const missing = [];
+    for (const f of list) if (!(await hasAsset(cfg, f))) missing.push({sha: f.sha, ext: f.ext});
+    return {ok: true, missing};
   });
   route('PUT', '/api/v1/assets/:sha', async ({p, url, req}) => ({ok: true, ...(await receive(cfg, {sha: p.sha, ext: url.searchParams.get('ext')}, req))}), {raw: true});
   route('GET', '/api/v1/settings', () => ({ok: true, settings: loadSettings(db), storage: {dataRoot: cfg.dataRoot, archiveRoot: cfg.archiveRoot}}));

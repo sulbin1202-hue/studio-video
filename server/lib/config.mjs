@@ -15,6 +15,7 @@ export const DEFAULTS = Object.freeze({
   dataRoot: '',      // SSD: dự án đang làm, cache, model, log
   archiveRoot: '',   // HDD: video hoàn chỉnh, lưu trữ, backup (để trống = dùng dataRoot)
   ffmpegPath: '',
+  assetQuotaBytes: 0, // giới hạn kho file laptop gửi lên; 0 = 300 GB. Luôn chừa thêm 5 GB trống trên ổ
   allowedInputRoots: [], // thư mục được phép đọc file đầu vào (ngoài dataRoot/archiveRoot)
 });
 

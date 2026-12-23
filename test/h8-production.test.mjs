@@ -92,17 +92,18 @@ test('máy chủ và máy này ra cùng kết quả: phân tích, đo nhạc, d�
 test('kho file: sai nội dung, sai đuôi, chưa ghép thiết bị đều bị từ chối và không để lại file', async () => {
   const s = await boot();
   try {
+    const NOI_DUNG = '\0\0\0\x10ftypisom nội dung'; // server nhận file theo byte đầu, không nhận chữ thường đội đuôi mp4
     const put = (sha, ext, body, token = s.token) => fetch(`${s.url}/api/v1/assets/${sha}?ext=${ext}`, {method: 'PUT', headers: {authorization: 'Bearer ' + token}, body});
-    const sha = crypto.createHash('sha256').update('nội dung').digest('hex');
+    const sha = crypto.createHash('sha256').update(NOI_DUNG).digest('hex');
     assert.equal((await put(sha, 'mp4', 'nội dung khác')).status, 400);
-    assert.equal((await put(sha, 'exe', 'nội dung')).status, 400);
-    assert.equal((await put('..%2F..%2Fx', 'mp4', 'nội dung')).status, 400);
-    assert.equal((await put(sha, 'mp4', 'nội dung', 'x'.repeat(43))).status, 401);
+    assert.equal((await put(sha, 'exe', NOI_DUNG)).status, 400);
+    assert.equal((await put('..%2F..%2Fx', 'mp4', NOI_DUNG)).status, 400);
+    assert.equal((await put(sha, 'mp4', NOI_DUNG, 'x'.repeat(43))).status, 401);
     assert.deepEqual(fs.readdirSync(path.join(s.dataRoot, 'assets')), []);
-    assert.equal((await put(sha, 'mp4', 'nội dung')).status, 200);
-    assert.equal((await (await put(sha, 'mp4', 'nội dung')).json()).duplicate, true);
+    assert.equal((await put(sha, 'mp4', NOI_DUNG)).status, 200);
+    assert.equal((await (await put(sha, 'mp4', NOI_DUNG)).json()).duplicate, true);
     const ref = {sha: 'a'.repeat(64), ext: 'json'};
-    const {job} = await s.client.submit({type: 'production.render', input: {ct: ref, ctHash: 'x', mode: 'final', files: []}});
+    const {job} = await s.client.submit({type: 'production.render', input: {ct: ref, ctHash: 'a'.repeat(64), mode: 'final', files: []}});
     const j = await until(async () => (await s.client.job(job.id)).job.state === 'FAILED' && (await s.client.job(job.id)).job);
     assert.equal(j.errorCode, 'ASSET_MISSING');
     await assert.rejects(s.client.submit({type: 'production.render', input: {ct: {sha: '../../etc/passwd', ext: 'json'}, mode: 'final'}}), /không hợp lệ/);
