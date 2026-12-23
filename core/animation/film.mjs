@@ -90,7 +90,7 @@ export function lessonFrom(p, dataDir, {note, skill}) {
 // ---- Dựng phim (chạy trong job của studio) ----
 // Dựng phim là chạy mã trong thư mục phim trên máy anh. Mã mới hoặc mã đã đổi thì anh phải xác nhận lại theo đúng dấu nội dung.
 export function codeCheck(p) {
-  const code = filmCode(effectiveFilm(p), p.film.dir);
+  const code = filmCode(effectiveFilm(p), p.film.dir, loadFilm(p.film.dir));
   const old = new Map((p.film.trust?.files || []).map((f) => [f.file, f.sha]));
   return {...code, trusted: p.film.trust?.hash === code.hash, first: !p.film.trust, changed: code.files.filter((f) => old.get(f.file) !== f.sha).map((f) => f.file)};
 }

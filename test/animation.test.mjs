@@ -235,7 +235,7 @@ test('chạy mã dựng phim phải được anh xác nhận, và xác nhận l�
   const ask = (trust) => app.studio.renderFilm({...app.C, id: one.id, confirmed: true, trust});
   const log = path.join(dir, 'nhat-ky.txt');
   const a = ask();
-  assert.deepEqual([a.ok, a.needTrust, a.first, a.files], [false, true, true, ['dung.mjs', 'tay.mjs']]);
+  assert.deepEqual([a.ok, a.needTrust, a.first, a.files], [false, true, true, ['dung.mjs', 'tay.mjs', 'phim.json']]);
   assert.equal(ask('0'.repeat(64)).needTrust, true, 'dấu lạ không thay được xác nhận');
   assert.ok(!fs.existsSync(log), 'chưa xác nhận thì chưa chạy dòng mã nào');
   await one.build();
@@ -247,6 +247,14 @@ test('chạy mã dựng phim phải được anh xác nhận, và xác nhận l�
   const b = ask(a.hash);
   assert.deepEqual([b.needTrust, b.first, b.files], [true, false, ['tay.mjs']]);
   assert.equal(fs.readFileSync(log, 'utf8'), lines);
+  // Đối số nằm trong phim.json cũng đổi được cách mã chạy.
+  const ran = ask(b.hash);
+  assert.ok(ran.ok);
+  await ran.done;
+  const man = path.join(dir, 'phim.json');
+  fs.writeFileSync(man, JSON.stringify({...JSON.parse(fs.readFileSync(man, 'utf8')), args: ['khac']}));
+  const c = ask(b.hash);
+  assert.deepEqual([c.needTrust, c.files], [true, ['phim.json']]);
 });
 
 test('đáp án bài kiểm tra nằm đúng trong các lựa chọn', () => {

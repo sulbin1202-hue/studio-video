@@ -58,7 +58,7 @@
    if(!confirm('Dựng phim trên máy này? Chương trình dựng trong thư mục phim sẽ chạy trên máy của anh. Không tốn token.'))return 'stay';
    let r=await window.bs.filmRender(c,id,true);
    if(r.needTrust){
-    if(!confirm((r.first?'Đây là lần đầu app chạy mã dựng của phim này.':'Mã dựng phim đã đổi từ lần anh xác nhận.')+' Các tệp sẽ chạy trên máy anh:\n\n'+r.files.join('\n')+'\n\nChỉ đồng ý khi anh biết các tệp này từ đâu ra.'))return 'stay';
+    if(!confirm((r.first?'Đây là lần đầu app chạy mã dựng của phim này.':'Mã dựng phim đã đổi từ lần anh xác nhận.')+' Các tệp sẽ chạy trên máy anh:\n\n'+r.files.map(f=>f==='phim.json'?'phim.json (đối số, tham số, cảnh nào chạy tệp nào)':f).join('\n')+'\n\nChỉ đồng ý khi anh biết các tệp này từ đâu ra.'))return 'stay';
     r=await window.bs.filmRender(c,id,true,r.hash);
    }
    if(!r.ok)throw Error(r.error);

@@ -76,6 +76,10 @@ export function judgeFrames(rows, film) {
   };
 }
 
+// Chương trình dựng còn vẽ khung phụ (nằm giữa hai khung) để làm nhòe chuyển động. Chỉ dòng đúng nhịp fps mới là
+// số đo của một khung thật. Trả số khung, hoặc -1 nếu là khung phụ.
+const frameOf = (t, fps) => (Math.abs(t * fps - Math.round(t * fps)) <= 0.01 ? Math.round(t * fps) : -1);
+
 // Số đo khớp tay do chương trình dựng ghi ra: [giây, tay, cảnh, vai, khuỷu, cổ tay, sai số, dài bắp tay, dài cẳng tay].
 export function judgeArms(rows, fps) {
   if (!rows.length) return null;
@@ -83,14 +87,13 @@ export function judgeArms(rows, fps) {
   let bone = {v: 0, at: 0};
   const lines = new Map();
   const jump = [];
-  for (const [t, j, mode, a, e, b, , up, low] of rows) {
+  for (const [t, j, mode, a, e, b, , up, low] of [...rows].sort((x, y) => x[0] - y[0])) {
     for (const [got, want] of [[dist(a, e), up], [dist(e, b), low]]) {
       const v = Math.abs(got - want) / want;
       if (v > bone.v) bone = {v, at: Math.round(t * fps)};
     }
-    // Chỉ so các khung đúng nhịp fps: chương trình dựng còn vẽ thêm khung phụ để làm nhòe chuyển động.
-    const f = Math.round(t * fps);
-    if (Math.abs(t * fps - f) > 1e-3) continue;
+    const f = frameOf(t, fps);
+    if (f < 0) continue;
     const key = mode + '/' + j;
     const p = lines.get(key);
     if (p && f === p.f + 1 && dist(e, p.e) > LIMITS.elbowJump) jump.push(f);
@@ -99,13 +102,34 @@ export function judgeArms(rows, fps) {
   return {'bone-length': {ok: bone.v <= LIMITS.bone, worst: bone.v, at: bone.v > LIMITS.bone ? [bone.at] : []}, 'joint-jump': {ok: !jump.length, at: jump}};
 }
 
+// Số khung chưa đo đủ. Mỗi khung cần dòng đúng nhịp của mọi tay phải đo; và trong một cảnh, một dáng của một tay
+// đã có số đo thì không được hở khung nào từ lúc bắt đầu tới lúc kết thúc.
+function armHoles(rows, film) {
+  const arms = film.arms || [...new Set(rows.map((r) => r[1]))];
+  const sceneOf = (f) => film.scenes.find((s) => f >= s.from && f < s.to)?.id;
+  const byArm = new Map(arms.map((j) => [j, new Set()]));
+  const runs = new Map();
+  for (const [t, j, mode] of rows) {
+    const f = frameOf(t, film.fps);
+    if (f < 0) continue;
+    byArm.get(j)?.add(f);
+    const key = JSON.stringify([sceneOf(f), mode, j]);
+    if (!runs.has(key)) runs.set(key, new Set());
+    runs.get(key).add(f);
+  }
+  const missing = new Set();
+  for (let f = 0; f < film.frames; f++) if (!arms.length || [...byArm.values()].some((s) => !s.has(f))) missing.add(f);
+  for (const s of runs.values()) for (let f = Math.min(...s); f < Math.max(...s); f++) if (!s.has(f)) missing.add(f);
+  return missing.size;
+}
+
 // Xương tay chỉ được ghi ĐẠT khi mọi khung đều có số đo hợp lệ. Đo được một phần: phần đó có lỗi thì vẫn báo lỗi,
 // không có lỗi thì ghi chưa đo hết, kèm số khung còn thiếu.
 function judgeTelemetry(files, missing, film) {
   const rows = [];
   let why = !files.length ? 'chương trình dựng không ghi số đo khớp tay' : missing.length ? `chương trình dựng không ghi số đo cho mảnh ${missing.join(', ')}` : '';
   const vec = (v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
-  const good = (r) => Array.isArray(r) && Number.isFinite(r[0]) && vec(r[3]) && vec(r[4]) && vec(r[5]) && r[7] > 0 && r[8] > 0;
+  const good = (r) => Array.isArray(r) && r[0] >= 0 && r[0] * film.fps < film.frames && Number.isInteger(r[1]) && typeof r[2] === 'string' && vec(r[3]) && vec(r[4]) && vec(r[5]) && r[7] > 0 && r[8] > 0;
   for (const f of files) {
     try {
       const all = JSON.parse(fs.readFileSync(f, 'utf8'));
@@ -116,10 +140,8 @@ function judgeTelemetry(files, missing, film) {
       why ||= 'không đọc được số đo: ' + e.message.slice(0, 120);
     }
   }
-  const seen = new Set(rows.map((r) => Math.round(r[0] * film.fps)));
-  let hole = 0;
-  for (let f = 0; f < film.frames; f++) if (!seen.has(f)) hole++;
-  if (hole) why ||= `${hole}/${film.frames} khung không có số đo`;
+  const holes = armHoles(rows, film);
+  if (holes) why ||= `${holes}/${film.frames} khung không có đủ số đo đúng nhịp khung`;
   const got = rows.length ? judgeArms(rows, film.fps) : {'bone-length': {ok: true}, 'joint-jump': {ok: true}};
   for (const r of Object.values(got)) if (r.ok && why) r.why = why + (rows.length ? '; phần đo được không thấy lỗi' : '');
   return got;

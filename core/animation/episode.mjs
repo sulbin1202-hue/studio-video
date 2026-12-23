@@ -2,6 +2,7 @@
 //
 // Phim được mô tả bằng file phim.json (schema bin-film/1). App không tự vẽ nhân vật: nó gọi chương trình dựng
 // của phim (ví dụ mã Python + ModernGL của phim hamster) theo từng khoảng khung, rồi ghép lại.
+//   arms:      [-1, 1]  các tay phải có số đo ở mọi khung (không khai thì lấy mọi tay xuất hiện trong số đo)
 //   scenes:    [{id, title, from, to, script?, params?}]  khoảng khung [from, to), liền nhau, phủ hết phim
 //   dissolves: [{at, from, to}]                           khung hòa hình quanh điểm nối "at"
 // Mỗi mảnh (thân cảnh hoặc hòa hình) có khóa nội dung. Khóa không đổi thì dùng lại đúng file cũ, từng byte.
@@ -36,9 +37,13 @@ export function codeFiles(dir, script) {
   return out;
 }
 // Toàn bộ mã sẽ chạy trên máy anh khi dựng phim này, kèm dấu nội dung. Anh xác nhận theo dấu này.
-export function filmCode(film, dir) {
+// phim.json cũng đổi được cách chạy (đối số, tên biến, chương trình và tham số từng cảnh), nên phần đó có dấu riêng.
+// manifest: phim.json gốc. Bản sửa anh tự nhập trong app không bắt xác nhận lần nữa, trừ khi dùng tệp mã khác.
+export function filmCode(film, dir, manifest = film) {
   const files = [...new Set([film.script, ...film.scenes.map((s) => s.script)].filter(Boolean).flatMap((s) => codeFiles(dir, s)))].sort();
   const list = files.map((f) => ({file: f, sha: sha(fs.readFileSync(realFile(dir, f)))}));
+  const how = {script: manifest.script, args: manifest.args || [], env: manifest.env, scenes: manifest.scenes.map((s) => [s.id, s.script || '', Object.entries(s.params || {}).sort()])};
+  list.push({file: 'phim.json', sha: sha(JSON.stringify(how))});
   return {files: list, hash: sha(JSON.stringify(list))};
 }
 
@@ -55,6 +60,7 @@ export function checkFilm(film) {
   for (const k of ['w', 'h', 'fps', 'frames']) need(isInt(film?.[k]) && film[k] > 0, `${k} phải là số nguyên dương`);
   need(typeof film?.script === 'string' && film.script, 'thiếu script dựng');
   for (const k of ['begin', 'end', 'out']) need(/^[A-Z][A-Z0-9_]*$/.test(film?.env?.[k] || '') && !RESERVED.test(film.env[k]), `thiếu tên biến env.${k}`);
+  need(film?.arms === undefined || (Array.isArray(film.arms) && film.arms.length > 0 && film.arms.every(isInt)), 'arms phải là danh sách số tay');
   const files = [film?.script, film?.audio, ...(film?.assets || []), ...(film?.scenes || []).map((s) => s.script)].filter(Boolean);
   for (const f of files) need(!path.isAbsolute(f) && !/^[a-z]:/i.test(f) && !String(f).split(/[\\/]/).includes('..'), `đường dẫn phải nằm trong thư mục phim: ${f}`);
   const scenes = film?.scenes || [];
@@ -99,7 +105,8 @@ export function chunksOf(film) {
 }
 
 // Tính khóa của từng mảnh. Cảnh có script riêng (bản sửa) thì chỉ mảnh chạm tới cảnh đó đổi khóa.
-export function chunkPlan(film, dir) {
+// runner: chương trình chạy mã và phiên bản của nó.
+export function chunkPlan(film, dir, runner = '') {
   const seen = new Map();
   const fileHash = (f) => {
     if (!seen.has(f)) seen.set(f, sha(fs.readFileSync(realFile(dir, f))));
@@ -115,7 +122,7 @@ export function chunkPlan(film, dir) {
     const script = own[0] || film.script;
     const params = Object.assign({}, ...parts.map((s) => s.params || {}));
     const deps = codeFiles(dir, script).slice(1).sort().map((f) => [f, fileHash(f)]);
-    const key = sha(JSON.stringify([FILM_SCHEMA, film.w, film.h, film.fps, c.from, c.to, fileHash(script), Object.entries(params).sort(), assets, ...(deps.length ? [deps] : [])])).slice(0, 32);
+    const key = sha(JSON.stringify([FILM_SCHEMA, film.w, film.h, film.fps, c.from, c.to, runner, film.args || [], film.env, fileHash(script), Object.entries(params).sort(), assets, deps])).slice(0, 32);
     return {...c, script, params, key};
   });
 }
@@ -145,7 +152,7 @@ function launch(cmd, args, {cwd, env, signal, onLine}) {
   });
 }
 
-async function renderChunk(film, c, {dir, out, python, launcher, signal, onProgress}) {
+async function renderChunk(film, c, {dir, out, python, launcher, runner, signal, onProgress}) {
   const tmp = out.replace(/\.mp4$/, '.dang.mp4');
   const [cmd, ...pre] = [...(launcher || []), python];
   await launch(cmd, [...pre, realFile(dir, c.script), ...(film.args || [])], {
@@ -158,22 +165,26 @@ async function renderChunk(film, c, {dir, out, python, launcher, signal, onProgr
   if (n !== c.to - c.from) throw new Error(`Mảnh ${c.id} có ${n} khung, cần ${c.to - c.from}.`);
   if (info.video?.w !== film.w || info.video?.h !== film.h) throw new Error(`Mảnh ${c.id} sai cỡ hình ${info.video?.w}×${info.video?.h}.`);
   // Mã hoặc tệp hình bị sửa trong lúc dựng thì mảnh này không còn ứng với khóa của nó.
-  if (chunkPlan(film, dir).find((x) => x.id === c.id)?.key !== c.key) {
+  if (chunkPlan(film, dir, runner).find((x) => x.id === c.id)?.key !== c.key) {
     fs.rmSync(tmp, {force: true});
     throw new Error(`Mã dựng hoặc tệp của phim đã đổi trong lúc dựng mảnh ${c.id}. Anh dựng lại.`);
   }
   if (fs.existsSync(tmp + '.json')) fs.renameSync(tmp + '.json', out + '.json');
-  fs.writeFileSync(out + '.sha256', sha(fs.readFileSync(tmp)));
+  else fs.rmSync(out + '.json', {force: true});
   fs.renameSync(tmp, out);
+  fs.writeFileSync(out + '.sha256', sealOf(c, out));
 }
-// Mảnh cũ chỉ được dùng lại khi nội dung còn đúng. Mảnh dựng từ trước khi có dấu thì kiểm đủ khung rồi ghi dấu.
-async function reusable(c, file) {
-  if (!fs.existsSync(file)) return false;
-  const now = sha(fs.readFileSync(file));
-  if (fs.existsSync(file + '.sha256')) return fs.readFileSync(file + '.sha256', 'utf8') === now;
-  if ((await countFrames(file).catch(() => 0)) !== c.to - c.from) return false;
-  fs.writeFileSync(file + '.sha256', now);
-  return true;
+// Dấu của một mảnh gắn khóa, hình và số đo khớp tay với nhau. Mảnh cũ chỉ được dùng lại khi dấu còn đúng;
+// không có dấu thì dựng lại, đủ số khung không chứng minh được đó là đúng cảnh.
+const sealOf = (c, file) => sha(JSON.stringify([c.key, sha(fs.readFileSync(file)), fs.existsSync(file + '.json') ? sha(fs.readFileSync(file + '.json')) : '']));
+const reusable = (c, file) => fs.existsSync(file) && fs.existsSync(file + '.sha256') && fs.readFileSync(file + '.sha256', 'utf8') === sealOf(c, file);
+
+// Tên chương trình chạy mã và phiên bản nó tự báo. Không chạy được thì báo ngay, chưa dựng gì.
+async function runnerOf(python, launcher, signal) {
+  const [cmd, ...pre] = [...launcher, python];
+  let said = '';
+  await launch(cmd, [...pre, '--version'], {env: process.env, signal, onLine: (t) => (said += t)});
+  return [...launcher, python, said.trim()].join(' ');
 }
 
 export async function countFrames(file) {
@@ -184,8 +195,9 @@ export async function countFrames(file) {
 // Dựng phim. cache: kho mảnh. Trả {file, chunks:[{id, reused, key, sec}], telemetry}.
 export async function renderFilm(film, {dir, cache, out, python = 'python', launcher = [], parallel = 1, only = null, signal, onProgress = () => {}}) {
   checkFilm(film);
-  const plan = chunkPlan(film, dir);
   fs.mkdirSync(cache, {recursive: true});
+  const runner = await runnerOf(python, launcher, signal);
+  const plan = chunkPlan(film, dir, runner);
   const wanted = only ? plan.filter((c) => c.scenes.some((s) => only.includes(s))) : plan;
   const done = new Map();
   let ready = 0;
@@ -203,8 +215,8 @@ export async function renderFilm(film, {dir, cache, out, python = 'python', laun
       const t = Date.now();
       let reused = false;
       try {
-        reused = await reusable(c, file);
-        if (!reused) await renderChunk(film, c, {dir, out: file, python, launcher, signal: stop.signal});
+        reused = reusable(c, file);
+        if (!reused) await renderChunk(film, c, {dir, out: file, python, launcher, runner, signal: stop.signal});
       } catch (e) {
         failure ||= e;
         stop.abort();
