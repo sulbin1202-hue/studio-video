@@ -21,6 +21,8 @@ import {resolveGit, checkUpdate, applyUpdate} from './core/update.mjs';
 import {loadLog, saveLog, recordCall, summarize} from './core/quota.mjs';
 import {profileOf, profilePaths, scopedData} from './core/profile.mjs';
 import {createServerControl} from './core/server-control.mjs';
+import {createRemoteEngine} from './core/remote-engine.mjs';
+import {createVision} from './core/engine/vision.mjs';
 import {EP001} from './server/workers/scenes.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -237,6 +239,13 @@ const studio = createStudio({
   globalRules,
   quotaFile,
   onChange: (channelId, id) => win?.webContents.send('project:changed', {channelId, id}),
+  // Video mẫu theo nhạc: dựng ở máy này hoặc máy chủ H8 đã ghép (tab Máy chủ).
+  vision: () => createVision({dir: path.join(config().dataDir, 'he-thong', 'nhan-dien')}),
+  engines: () => [{id: 'local', label: 'Máy này'}, serverCtl?.engineChoice()].filter(Boolean),
+  engineAt: (where) => {
+    if (where !== 'server' || !serverCtl?.engineChoice()) throw new Error('Chưa ghép máy chủ. Anh vào tab Máy chủ để ghép, hoặc chọn dựng ở Máy này.');
+    return createRemoteEngine(serverCtl.client(), {tmpDir: path.join(app.getPath('userData'), 'may-chu-tam'), project: 'Video mẫu'});
+  },
 });
 // IPC không gửi được Promise: bỏ trường done của việc chạy nền.
 const plain = (r) => (r && typeof r === 'object' && 'done' in r ? (({done, ...x}) => x)(r) : r);
@@ -306,6 +315,11 @@ on('voice:estimate', (a) => estimateStep(a, 'giong'));
 on('voice:run', (a) => runStepTicket(a, 'giong'));
 on('review:approve', (a) => studio.reviewApprove(a));
 on('render:run', (a) => studio.render(a));
+for (const [name, fn] of [['build', 'sampleBuild'], ['edit', 'sampleEdit'], ['undo', 'sampleUndo'], ['approve', 'sampleApprove'], ['accept', 'sampleAccept']]) on('sample:' + name, (a) => studio[fn](a));
+ipcMain.handle('sample:music', async () => {
+  const r = await dialog.showOpenDialog(win, {title: 'Chọn nhạc anh có quyền sử dụng', properties: ['openFile'], filters: [{name: 'Âm thanh', extensions: ['mp3', 'wav', 'm4a', 'aac', 'flac']}]});
+  return r.canceled ? '' : r.filePaths[0];
+});
 on('film:render', (a) => studio.renderFilm(a));
 on('render:cancel', (a) => studio.renderCancel(a));
 on('render:open', (a) => {

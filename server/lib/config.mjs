@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-export const SERVER_VERSION = '0.8.0-h8.0';
+export const SERVER_VERSION = '0.9.0-h8.1';
 export const DEFAULT_PORT = 47800;
 
 export const DEFAULTS = Object.freeze({
@@ -37,7 +37,7 @@ export function checkHost(host) {
   return '';
 }
 
-export const FOLDERS = ['server', 'models', 'workflows', 'projects', 'characters', 'storyboards', 'scenes', 'audio', 'music', 'sfx', 'renders', 'cache', 'logs'];
+export const FOLDERS = ['server', 'models', 'workflows', 'projects', 'characters', 'storyboards', 'scenes', 'audio', 'music', 'sfx', 'assets', 'renders', 'cache', 'logs'];
 export const ARCHIVE_FOLDERS = ['exports', 'archives', 'backups'];
 
 // Tạo cây thư mục BinStudio (chỉ tạo, không bao giờ xóa hay di chuyển dữ liệu có sẵn).

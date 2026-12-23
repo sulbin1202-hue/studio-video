@@ -37,7 +37,7 @@
   <h3>Hồ sơ nhân vật</h3>
   ${cast.map(x=>`<details><summary><b>${esc(x.name||x.part)}</b> · hồ sơ v${x.version}${x.missing.length?' · chưa chốt '+esc(x.missing.join(', ')):''}</summary>
    <p>${esc(Object.entries({...x.look,...x.wardrobe}).map(([k,v])=>k+': '+v).join('. '))}</p><p>Hành vi: ${esc(x.behaviour.join('; '))}</p><small>Nguồn: ${esc(x.source)}</small>
-   ${field('name-'+x.id,'Tên',x.name)}${field('personality-'+x.id,'Tính cách',x.personality)}${field('voice-'+x.id,'Giọng nói',x.voice)}${b('film-character','Lưu hồ sơ',x.id)}</details>`).join('')}
+   ${field('name-'+x.id,'Tên',x.name)}${field('personality-'+x.id,'Tính cách',x.personality)}${field('voice-'+x.id,'Giọng nói',x.voice)}${field('reference-'+x.id,'Ảnh hoặc video mẫu anh duyệt',x.reference)}${b('film-character','Lưu hồ sơ',x.id)}</details>`).join('')}
   <h3>Thư viện kỹ năng</h3>
   ${d.skills.map(s=>{
    const count=k=>s.lessons.filter(l=>l.status===k).length;
@@ -65,7 +65,7 @@
    'film-fix':{note:key,cause:val('cause-'+key),causeBasis:val('basis-'+key),fix:val('fix-'+key),script:val('script-'+key),params},
    'film-ok':{note:key},'film-again':{note:key},'film-lesson':{note:key,skill:val('skill-'+key)},
    'film-approve':{target:key},'film-decline':{target:key},'film-exam':{skill:key},
-   'film-character':{target:key,name:val('name-'+key),personality:val('personality-'+key),voice:val('voice-'+key)},
+   'film-character':{target:key,name:val('name-'+key),personality:val('personality-'+key),voice:val('voice-'+key),reference:val('reference-'+key)},
   }[op];
   if(!args)throw Error('Thao tác không hỗ trợ');
   if(op==='film-approve'&&!confirm('Duyệt bài học này? Mọi dự án hoạt hình sau sẽ nạp phiên bản kỹ năng mới.'))return 'stay';

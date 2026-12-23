@@ -1,6 +1,7 @@
 import {contextFor,employeeCall,training,skillsOf} from './academy.mjs';
 import {isFilm,loadedFor,buildFilm,effectiveFilm} from './animation/film.mjs';
 import {setFfmpeg} from './engine/ffmpeg.mjs';
+import {sampleMode, sampleView, buildSample, editSample, undoSample, approveSample, renderSample, acceptFinal, LOCAL} from './sample.mjs';
 import {randomUUID} from 'node:crypto';
 import {phase,trackCall,stamp,workspace} from './workspace.mjs';
 import {masterHash} from './delivery.mjs';
@@ -148,7 +149,7 @@ export function createStudio(deps) {
     let p = get(channelId, id);
     const ctx = p && ctxFor(channelId, p);
     if (!ctx) return {ok: false, error: 'Không thấy dự án.'};
-    const role=typeof type==='object'?type.role:({refine:2,doc:2,hop:1,'kich-ban':3,sua:3,giong:6,render:5,phim:5})[type]||2;
+    const role=typeof type==='object'?type.role:({refine:2,doc:2,hop:1,'kich-ban':3,sua:3,giong:6,render:5,phim:5,mau:5})[type]||2;
     if(p.ownerId&&workspace(ctx.projDir,db=>db.prepare("SELECT 1 FROM attempts WHERE status='UNKNOWN_OUTCOME'").get()) && (typeof type==='object'||type in RUN_LABEL))
       return {ok:false,error:'Có giao dịch chưa rõ kết quả. Đối soát trong Studio trước khi gọi tiếp.'};
     const activeJob=p.ownerId?{id:randomUUID(),type:typeof type==='object'?'employee':type,role}:null;
@@ -265,7 +266,7 @@ export function createStudio(deps) {
     const logo = logoOf(ctx);
     const tl = p.tl;
     const vcfg = voiceConfig(ctx.engineDir, ctx.channel);
-    const showLib = p.step >= 3 && p.step <= 8;
+    const showLib = (p.step >= 3 && p.step <= 8) || (sampleMode(p) && !!nguonOf(p).confirmedAt);
     return {
       project: p,
       steps: STEPS,
@@ -275,6 +276,7 @@ export function createStudio(deps) {
       analysis: p.script ? analyze(p.script, {project: p}) : null,
       timeline: p.script ? buildTimeline(p.script, idx, {project: p}) : null,
       production: productionOf(p),
+      sample: sampleOf(ctx, p),
       productionInfo: {profiles: PROFILE_LABEL, sourcePolicies: SOURCE_POLICIES, transitions: TRANSITIONS, effects: EFFECTS, speeds: SPEEDS, capabilities: CAPABILITIES, notices: capabilityNotices(p)},
       duration: durationLedger(p, {segments: ctx.segments}),
       segs,
@@ -304,6 +306,45 @@ export function createStudio(deps) {
       coverage: p.read?.coverage || null,
       gapAccepted: !!p.read?.gapAck && !sourceGapIssues(p).length,
     };
+  }
+
+  // ---- Video mẫu theo nhạc (Canonical Timeline) ----
+  const sampleCtx = (ctx, p, extra = {}) => ({
+    projDir: ctx.projDir, library: ctx.library, fileOf: (s) => segFile(ctx, s), logo: logoOf(ctx), cacheDir: path.join(ctx.projDir, 'phan-tich'),
+    vision: deps.vision?.() || null, engine: LOCAL, stamp, masterHash, music: p.sample?.music?.file || '', ...extra,
+  });
+  function sampleOf(ctx, p) {
+    const v = sampleView(p, sampleCtx(ctx, p));
+    if (!v) return null;
+    const s = p.sample;
+    return {...v, previewUrl: s?.preview ? fileUrl(s.preview.file) : '', finalUrl: s?.final?.ct === s?.hash ? fileUrl(s?.final?.file) : '', canUndo: !!s?.back?.length, engines: deps.engines?.() || [{id: 'local', label: 'Máy này'}]};
+  }
+  // Một việc dựng của đường video mẫu: có tiến độ, dừng được, lỗi thì giữ nguyên bản cũ.
+  function runSample(channelId, id, label, fn, extra = {}) {
+    const p0 = get(channelId, id);
+    if (!p0 || !sampleMode(p0)) return {ok: false, error: 'Dự án này không dựng theo nhạc. Đổi kiểu sản xuất sang Nhạc dẫn dắt, không giọng, không sub.'};
+    let engine;
+    try {
+      engine = extra.where && extra.where !== 'local' ? deps.engineAt(extra.where) : LOCAL;
+    } catch (e) {
+      return {ok: false, error: e.message};
+    }
+    const stop = new AbortController();
+    const item = {owner: keyOf(channelId, id), cancel: () => stop.abort()};
+    const r = runStep(channelId, id, label, async (ctx, p) => {
+      setFfmpeg(deps.ffmpeg(ctx.engineDir));
+      try {
+        return await fn(p, sampleCtx(ctx, p, {engine, signal: stop.signal, encoder: deps.encoder?.(), onProgress: (text, pct) => setProgress(p, text, Math.round(pct)), ...(extra.music ? {music: extra.music} : {})}), ctx);
+      } catch (e) {
+        if (stop.signal.aborted) throw Error('Anh đã dừng. Bản trước được giữ nguyên.');
+        throw e;
+      }
+    }, 'mau');
+    if (r.ok) {
+      renders.add(item);
+      r.done.finally(() => renders.delete(item));
+    }
+    return r;
   }
 
   function spendSummary(p) {
@@ -795,12 +836,52 @@ export function createStudio(deps) {
     },
     gapAccept: ({channelId, id, reason}) => mutate(channelId, id, (p) => acceptGaps(p, reason, {now: now(), hashOf: coverageHash})),
 
+    // Video mẫu theo nhạc: không gọi AI, không gọi giọng. another: phương án khác (đổi hạt giống).
+    sampleBuild: ({channelId, id, music = '', another = false, where = 'local'}) => {
+      const p = get(channelId, id);
+      const ctx = p && ctxFor(channelId, p);
+      if (!ctx) return {ok: false, error: 'Không thấy dự án.'};
+      if (!nguonOf(p).confirmedAt) return {ok: false, error: 'Anh chốt source ở bước 2 trước.'};
+      const file = music || p.sample?.music?.file || pickMusic(ctx);
+      if (!file || !fs.existsSync(file)) return {ok: false, error: 'Chưa có nhạc. Anh chọn một file nhạc có quyền sử dụng.'};
+      return runSample(channelId, id, 'Máy đang dựng video mẫu theo nhạc...', async (q, x) => {
+        const next = await buildSample(another ? {...q, sampleSeed: ((q.sampleSeed || 7) * 31 + 17) % 100003} : q, x);
+        return {...addLog(next, 'Phòng Dựng phim', `Video mẫu ${Math.round(next.sample.sec)} giây, ${next.sample.clips} shot, nhạc ${next.sample.music.name} ${next.sample.music.bpm} BPM.`), step: Math.max(q.step, 8)};
+      }, {music: file, where});
+    },
+    sampleEdit: ({channelId, id, op, where = 'local'}) => runSample(channelId, id, 'Máy đang dựng lại shot đã sửa...', (p, x) => editSample(p, x, op || {}), {where}),
+    sampleUndo: ({channelId, id}) => mutate(channelId, id, (p) => {
+      try {
+        return undoSample(p);
+      } catch (e) {
+        return {...p, error: e.message};
+      }
+    }),
+    sampleApprove: ({channelId, id}) => mutate(channelId, id, (p, ctx) => {
+      if (!sampleMode(p)) return null;
+      const r = approveSample(p, sampleCtx(ctx, p), now());
+      return r.ok ? {...addLogP(r.project, 'Duyệt video mẫu.'), step: Math.max(p.step, 12)} : {...p, error: r.error};
+    }),
+    sampleAccept: ({channelId, id, reasons}) => mutate(channelId, id, (p, ctx) => {
+      try {
+        const q = acceptFinal(p, sampleCtx(ctx, p), reasons, now());
+        return addLogP(q, 'Chấp nhận bản xuất kèm lý do: ' + q.sample.final.accepted.map((a) => `${a.text}: ${a.reason}`).join('; '));
+      } catch (e) {
+        return {...p, error: e.message};
+      }
+    }),
+
     // Bước 12: render (máy làm, hỏi lại trước khi chạy vì tốn thời gian).
-    render: ({channelId, id, confirmed}) => {
+    render: ({channelId, id, confirmed, where = 'local'}) => {
       if (confirmed !== true) return {ok: false, needConfirm: true};
       const p = get(channelId, id);
       const ctx = p && ctxFor(channelId, p);
       if (!ctx) return {ok: false, error: 'Không thấy dự án.'};
+      if (sampleMode(p)) return runSample(channelId, id, 'Máy đang dựng bản xuất...', async (q, x) => {
+        const next = await renderSample(q, x);
+        const f = next.sample.final;
+        return addLog(next, 'Phòng Kiểm định', `Bản xuất ${Math.round(f.sec)} giây bằng ${f.encoder}, kiểm ${f.qa.pass}/${f.qa.total} mục đạt${f.qa.fails.length ? ', chưa đạt: ' + f.qa.fails.map((k) => k.text).join('; ') : ''}.`);
+      }, {where});
       const bl = [...renderIssues(ctx,p).filter(x=>x.code==='review-approval'), ...reviewIssues(ctx,p)].filter((x) => x.kind === KIND.BLOCKER);
       if (bl.length) return {ok: false, blockers: bl, error: 'Chưa render được: ' + bl.map((b) => `${b.label}${b.detail ? ` (${b.detail})` : ''}`).join('; ')};
       return runStep(channelId, id, 'Máy đang render video...', renderProject,'render');

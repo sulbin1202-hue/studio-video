@@ -4,6 +4,7 @@ import {renderSample} from './render-sample.mjs';
 import {renderScenes} from './scenes.mjs';
 import {makeQaVideo} from './qa-video.mjs';
 import {benchmarkJob} from './benchmark.mjs';
+import {mediaAnalyze, musicAnalyze, visionRecognize, productionRender} from './production.mjs';
 
 export function createWorkers(getQueue) {
   return {
@@ -13,5 +14,9 @@ export function createWorkers(getQueue) {
     'render.scenes': renderScenes,
     'qa.video': makeQaVideo(getQueue),
     'benchmark.run': benchmarkJob,
+    'media.analyze': mediaAnalyze,
+    'music.analyze': musicAnalyze,
+    'vision.recognize': visionRecognize,
+    'production.render': productionRender,
   };
 }

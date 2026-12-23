@@ -14,6 +14,7 @@ fs.rmSync(out, {recursive: true, force: true});
 fs.mkdirSync(path.join(out, 'app'), {recursive: true});
 const copy = (from, to) => fs.cpSync(from, to, {recursive: true, filter: (s) => !/node_modules|\.tmp|\.test\./.test(s)});
 for (const f of ['app.mjs', 'main.mjs', 'cli.mjs', 'package.json', 'package-lock.json', 'requirements-lock.txt', 'lib', 'workers']) copy(path.join(SRV, f), path.join(out, 'app', f));
+copy(path.join(ROOT, 'core', 'engine'), path.join(out, 'app', 'engine')); // engine dùng chung với app, xem server/lib/engine.mjs
 for (const f of fs.readdirSync(path.join(SRV, 'windows'))) copy(path.join(SRV, 'windows', f), path.join(out, f));
 fs.mkdirSync(path.join(out, 'docs'), {recursive: true});
 for (const f of fs.readdirSync(path.join(SRV, 'docs'))) copy(path.join(SRV, 'docs', f), path.join(out, 'docs', f));

@@ -40,7 +40,7 @@ export function event(db,rev,kind,job=null,role=null){
  db.prepare('INSERT INTO events(rev,job,role,kind,at) VALUES(?,?,?,?,?)').run(rev,job,role,kind,Date.now());
 }
 export function stamp(p){
- return digest([p.priority,p.script?.scenes,p.settings,p.tl,p.voice,p.nguon?.clips?.map(x=>[x.key,x.file,x.dur]),p.mix]);
+ return digest([p.priority,p.script?.scenes,p.settings,p.tl,p.voice,p.nguon?.clips?.map(x=>[x.key,x.file,x.dur]),p.mix,...(p.sample?[p.sample.hash]:[])]);
 }
 export function writeHead(db,input,kind='edit'){
  const prev=readHead(db);

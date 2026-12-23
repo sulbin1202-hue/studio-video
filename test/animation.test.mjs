@@ -232,3 +232,12 @@ test('đáp án bài kiểm tra nằm đúng trong các lựa chọn', () => {
     assert.equal(new Set(e.options).size, 4);
   }
 });
+
+test('tài liệu kỹ năng khớp với kho app đang nạp; nhân vật thiếu mẫu thì nói thiếu, không tự lấy hình máy dựng', async () => {
+  const {docs} = await import('../scripts/animation-docs.mjs');
+  for (const [name, text] of Object.entries(docs())) assert.equal(fs.readFileSync(path.join(REPO, 'docs', 'animation', name), 'utf8'), text, name + ' lệch, chạy node scripts/animation-docs.mjs');
+  const {characters, characterPrompt} = await import('../core/animation/characters.mjs');
+  const all = characters('');
+  assert.ok(all.vo.missing.includes('ảnh mẫu anh duyệt') && !all.chong.missing.includes('ảnh mẫu anh duyệt'));
+  assert.match(characterPrompt([all.vo]), /Chưa chốt:.*ảnh mẫu anh duyệt/);
+});

@@ -80,6 +80,22 @@ export function createRemoteClient({url, token = '', fetchImpl = fetch, timeoutM
     action: (id, act, body = {}) => call('POST', `/api/v1/jobs/${encodeURIComponent(id)}/${act}`, {body}),
     logs: (id, after = 0) => get(`/api/v1/jobs/${encodeURIComponent(id)}/logs?after=${after}`),
     artifacts: (id) => get(`/api/v1/jobs/${encodeURIComponent(id)}/artifacts`),
+    missingAssets: async (files) => (await withRetry(() => call('POST', '/api/v1/assets/check', {body: {files}}))).missing,
+    // Gửi một file lên kho theo nội dung. Gửi lại an toàn: server tự tính SHA-256 và bỏ qua file đã có.
+    async upload({sha, ext, file}, {signal} = {}) {
+      return withRetry(async () => {
+        let res;
+        try {
+          res = await fetchImpl(`${base}/api/v1/assets/${sha}?ext=${ext}`, {method: 'PUT', duplex: 'half', headers: {authorization: 'Bearer ' + token, 'content-length': String(fs.statSync(file).size)}, body: Readable.toWeb(fs.createReadStream(file)), signal});
+        } catch (e) {
+          signal?.throwIfAborted();
+          throw new RemoteError('Đứt kết nối khi gửi file (' + (e.cause?.code || e.message) + ').', {network: true, code: 'NETWORK'});
+        }
+        const data = await res.json().catch(() => null);
+        if (!res.ok) throw new RemoteError(data?.error || 'Máy chủ không nhận file (HTTP ' + res.status + ')', {status: res.status, code: data?.code || ''});
+        return data;
+      });
+    },
     settings: () => get('/api/v1/settings'),
     saveSettings: (patch) => call('PUT', '/api/v1/settings', {body: patch}),
     budget: () => get('/api/v1/budget'),

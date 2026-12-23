@@ -188,6 +188,13 @@ export function createServerControl({userData, appDir, execPath = process.execPa
     providers: async () => client().providers(),
     benchmarks: async () => (await client().benchmarks()).benchmarks,
     devices: async () => (await client().devices()).devices,
+    // Nơi dựng video cho app: chỉ hiện máy chủ khi đã ghép thiết bị. Việc có chạy được hay không thì báo lúc chạy.
+    engineChoice: () => {
+      const c = loadCfg();
+      const url = effUrl(c);
+      return url && c.pairedUrl === url && readToken() ? {id: 'server', label: c.mode === 'local' ? 'Máy chủ trên máy này' : `Máy chủ ${new URL(url).hostname}`} : null;
+    },
+    client,
     close: () => { if (unsub) unsub(); },
     _paths: {cfgFile, localData, dlDir},
   };
