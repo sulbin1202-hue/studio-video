@@ -31,7 +31,7 @@
     if (n === 3 || n === 4) return {kind: 'done', text: n === 3 ? 'Bước này không bắt buộc với video không lời. Muốn app chỉ dùng cảnh máy đã hoàn thiện thì đánh dấu “Lộ kết quả” ở bước Đánh dấu đoạn.' : 'Đánh dấu “Lộ kết quả” cho cảnh máy đã hoàn thiện, “Bỏ” cho cảnh không dùng. Đổi nhãn xong thì dựng lại video mẫu.', go: 8};
     if (n === 8) {
       if (!s.built) return {kind: 'todo', text: 'Có nhạc: chọn nhạc rồi bấm “Dựng theo nhạc”, máy tự cắt theo nhịp. Cần đúng thứ tự công việc: bấm “Xếp theo thứ tự đoạn, không nhạc” rồi sửa từng shot. Không tốn AI, không tốn credit.', hit: '#smBuild'};
-      if (s.issues.length) return {kind: 'todo', text: s.issues.map((i) => i.label + (i.detail ? ` (${i.detail})` : '')).join('; ') + '.', hit: '#smBuild'};
+      if (s.issues.length) return {kind: 'todo', text: s.issues.map((i) => i.label + (i.detail ? ` (${i.detail})` : '')).join('; ') + '.', hit: s.arranged ? '' : '#smBuild'};
       if (!s.approved) return {kind: 'todo', text: 'Xem bản mẫu. Shot nào chưa ưng thì bấm “Sửa” ở shot đó, máy chỉ dựng lại shot đã sửa. Ưng rồi bấm “Duyệt video mẫu”.', hit: '#smOk'};
       return {kind: 'done', text: 'Video mẫu đã duyệt. Bước tiếp: dựng bản xuất.', go: 12};
     }
@@ -83,7 +83,7 @@
       const m = p.sample?.music;
       return `<div class="row"><select id="smMusic"><option value="">${m ? 'Giữ nhạc: ' + esc(m.name) : 'Tự chọn trong thư viện nhạc'}</option>${v.musics.map((x) => `<option value="${esc(x.file)}">${esc(x.name)}</option>`).join('')}</select>
         <button class="ghost" id="smPick" ${dis}>Chọn file nhạc khác</button>${choose(v)}
-        <button class="primary" id="smBuild" ${dis}>${m ? 'Dựng lại theo nhạc' : 'Dựng theo nhạc'}</button><button class="ghost" id="smArrange" ${dis}>${s.arranged ? 'Xếp lại từ đầu' : 'Xếp theo thứ tự đoạn, không nhạc'}</button>${m ? `<button class="ghost" id="smOther" ${dis}>Phương án khác</button>` : ''}${p.busy ? '<button class="ghost" id="smStop">Dừng</button>' : ''}</div>
+        <button class="${s.arranged ? 'ghost' : 'primary'}" id="smBuild" ${dis}>${m ? 'Dựng lại theo nhạc' : 'Dựng theo nhạc'}</button><button class="ghost" id="smArrange" ${dis}>${s.arranged ? 'Xếp lại từ đầu' : 'Xếp theo thứ tự đoạn, không nhạc'}</button>${m ? `<button class="ghost" id="smOther" ${dis}>Phương án khác</button>` : ''}${p.busy ? '<button class="ghost" id="smStop">Dừng</button>' : ''}</div>
       ${s.built ? `<div class="sm-work ${p.sample.h > p.sample.w ? 'tall' : ''}"><div class="sm-stage"><video class="final" id="smPlayer" controls src="${esc(s.previewUrl)}"></video><i id="smDot" hidden></i></div>${s.shots.some((c) => c.id === open) ? editor(v, s.shots.find((c) => c.id === open), dis) : ''}</div>
       <p class="muted small">${fmt(p.sample.sec)} · ${s.shots.length} shot · ${m ? `nhạc ${esc(m.name)} ${m.bpm} BPM` : 'xếp tay, không nhạc'} · bản xem thử ${p.sample.w / 2}×${p.sample.h / 2}, bản xuất ${p.sample.w}×${p.sample.h}${p.sample.edits ? ` · đã sửa ${p.sample.edits} lần, lần cuối dựng lại ${p.sample.preview.rendered}/${p.sample.preview.total} đoạn` : ''}</p>
       <div class="row"><button class="primary" id="smOk" ${s.issues.length || s.approved ? 'disabled' : dis}>${s.approved ? 'Đã duyệt' : 'Duyệt video mẫu'}</button>${s.canUndo ? `<button class="ghost" id="smUndo" ${dis}>Quay lại bản trước</button>` : ''}${s.shots.some((c) => c.handheld && !c.cam?.steady) ? `<button class="ghost" id="smSteady" ${dis}>Chống rung mọi shot rung tay</button>` : ''}</div>
@@ -116,9 +116,12 @@
       reload();
     };
     $('#smWhere')?.addEventListener('change', (e) => (where = e.target.value));
-    $('#smBuild')?.addEventListener('click', () => go('build', {music: $('#smMusic')?.value || ''}));
-    $('#smOther')?.addEventListener('click', () => go('build', {another: true}));
+    // Dựng mới thay cả bản đang xem: bản xếp tay hoặc đã sửa từng shot thì phải hỏi trước.
+    const mayReplace = () => !(v.sample.arranged || v.project.sample?.edits) || confirm(`Dựng mới sẽ thay ${v.sample.arranged ? 'bản xếp tay' : 'bản anh đã sửa'} đang xem (${v.sample.shots.length} shot). Đổi ý thì bấm “Quay lại bản trước”. Anh dựng mới chứ?`);
+    $('#smBuild')?.addEventListener('click', () => mayReplace() && go('build', {music: $('#smMusic')?.value || ''}));
+    $('#smOther')?.addEventListener('click', () => mayReplace() && go('build', {another: true}));
     $('#smPick')?.addEventListener('click', async () => {
+      if (!mayReplace()) return;
       const f = await window.bs.sampleMusic();
       if (f) go('build', {music: f});
     });
@@ -150,7 +153,7 @@
     }));
     $('#smSteady')?.addEventListener('click', () => go('edit', {op: {type: 'steady-all'}}));
     $('#smArrange')?.addEventListener('click', () => {
-      if (!v.sample.built || confirm('Xếp lại từ đầu theo thứ tự đoạn? Các sửa đổi trên bản đang xem sẽ không còn trong bản mới.')) go('arrange', {});
+      if (!v.sample.built || confirm('Xếp lại từ đầu theo thứ tự đoạn? Bản mới không có các chỗ anh đã sửa. Đổi ý thì bấm “Quay lại bản trước”.')) go('arrange', {});
     });
     const c = v.sample.shots.find((x) => x.id === open);
     if (!c || !$('#smForm')) return;

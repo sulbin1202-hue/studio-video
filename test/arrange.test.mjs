@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {setup, ff} from './_studio-thu.mjs';
 import {getProject, saveProject} from '../core/projects.mjs';
+import {synthPhonk, writeWav} from './fixtures/synth-music.mjs';
 import {probe} from '../core/engine/ffmpeg.mjs';
 
 const env = setup();
@@ -82,6 +83,24 @@ test('sửa sai thì báo lý do và giữ nguyên bản cũ', {timeout: 120e3},
     assert.match(q.error, why);
     assert.equal(q.sample.hash, hash);
   }
+});
+
+test('dựng theo nhạc đè lên bản xếp tay: quay lại được nguyên bản xếp tay cùng các chỗ đã sửa', {timeout: 300e3}, async () => {
+  const old = p().sample;
+  const music = path.join(root, 'phonk.wav');
+  writeWav(music, synthPhonk({bpm: 120, layout: [['intro', 2], ['build', 2], ['drop', 10], ['outro', 2]]}));
+  let q = await run(studio.sampleBuild({...a, music}));
+  assert.equal(q.error, '');
+  assert.ok(!q.sample.arranged && q.sample.music);
+  studio.sampleUndo(a);
+  q = p();
+  assert.deepEqual([q.sample.hash, q.sample.arranged, q.sample.music, q.sample.sec, q.sample.back.length], [old.hash, true, null, old.sec, old.back.length]);
+  assert.ok(!view().issues.some((i) => i.code !== 'sample-length'), JSON.stringify(view().issues));
+  // Xếp lại từ đầu cũng vậy.
+  await run(studio.sampleArrange(a));
+  assert.notEqual(p().sample.hash, old.hash);
+  studio.sampleUndo(a);
+  assert.equal(p().sample.hash, old.hash);
 });
 
 test('tổng ra ngoài khoảng anh đặt: báo và không cho duyệt; đúng lại thì duyệt, xuất file không tiếng, QA đạt', {timeout: 300e3}, async () => {

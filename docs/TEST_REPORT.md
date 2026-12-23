@@ -2,6 +2,8 @@
 
 | Test ID | Ngày | Version | Input | Kỳ vọng | Thực tế | Kết quả |
 |---|---|---|---|---|---|---|
+| T-U1G-ALL | 2026-12-23 | 2.1.4 | `node --test` toàn bộ; `e2e/xep-tay.mjs` | mọi ca đạt | 266/266; 13/13. Hai test mới đỏ trước khi sửa (test thời lượng đỏ vì lỗi viết test, không tính là bằng chứng) | PASS (cloud Linux) |
+| T-U1E-WIN | 2026-12-23 | 2.1.3 `3173a67` | toàn bộ test trên laptop Windows | mọi ca đạt | 264/265; trượt 1 do tệp cũ còn kiểu xuống dòng Windows, lấy lại tệp rồi chạy riêng thì 12/12 | PASS có ghi chú |
 | T-U1E-SHORT | 2026-12-23 | 2.1.3 `3173a67` | Short lắp PC bản 2 từ footage thật, xếp và dựng trong app trên laptop Windows | 59 giây, đủ bước, bớt rung | 42 cảnh, 59 giây, không tiếng, máy kiểm 7/7. Bảy cảnh chống rung giảm rung (vd 11,3 còn 3,5 px); ấn VGA và khóa nắp CPU còn rung thấy được | PASS kỹ thuật; chờ anh Bin xem |
 | T-U1E-ALL | 2026-12-23 | 2.1.3 | `node --test` toàn bộ sau khi thêm chống rung, xếp tay, sửa từng shot | mọi ca đạt | 265/265, 0 lỗi | PASS (cloud Linux, footage tự tạo) |
 | T-U1E-CAM | 2026-12-23 | 2.1.3 | clip tự tạo có rung biết trước, đo lại trên file đã dựng | rung còn dưới 35% | đạt cả lắc ngang dọc lẫn lắc kèm xoay; tay cử động trên nền yên không bị nhầm là rung; không hở mép | PASS |

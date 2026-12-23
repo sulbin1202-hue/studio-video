@@ -104,6 +104,11 @@ await settle(() => /đã sửa 4 lần/.test(document.querySelector('#projBody')
 await w.click('#smUndo');
 await settle(() => /đã sửa 5 lần/.test(document.querySelector('#projBody').textContent));
 ok((await names()) === '0221345', 'bỏ shot rồi quay lại: ' + (await names()));
+// Nút "Dựng theo nhạc" phải hỏi trước khi thay bản xếp tay; bấm Hủy thì không mất gì.
+await w.evaluate(() => { window.asked = ''; window.confirm = (t) => ((window.asked = t), false); });
+await w.click('#smBuild');
+await w.waitForTimeout(500);
+ok(/thay bản xếp tay/.test(await w.evaluate(() => window.asked)) && (await names()) === '0221345', 'dựng theo nhạc hỏi trước, Hủy thì giữ nguyên bản xếp tay');
 ok(!errors.length, 'không có lỗi giao diện ' + errors.join(' | '));
 await app.close();
 fs.rmSync(home, {recursive: true, force: true});
