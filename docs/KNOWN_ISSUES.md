@@ -2,6 +2,7 @@
 
 | ID | Mức | Vấn đề | Phase sửa |
 |---|---|---|---|
+| 211-a | Minor | 2.1.1: nhập studio cũ 2 cấp và track Giọng chưa thử trên Windows; track Giọng chưa có test hồi quy tự động | nghiệm thu 2.1.1 |
 | H8-a | Major | Bộ cài Windows + server chưa chạy trên Windows/PC thật (chỉ kiểm cú pháp PowerShell 7 và chạy server trên Linux) | H8 nghiệm thu |
 | H8-b | Major | GPU/NVENC/OOM/benchmark GPU chưa chạy trên GPU thật (cloud không có GPU; OOM chỉ test bằng worker giả lập) | H8 nghiệm thu trên PC |
 | H8-c | Minor | ffmpeg-static (Linux) thiếu bộ lọc drawtext: cảnh animatic không có chữ; bản Windows cần kiểm | H8 |
