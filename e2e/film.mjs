@@ -61,7 +61,7 @@ const render = async (no) => {
     const p = read();
     if ((p.film?.renders.length || 0) >= no && !p.busy) break;
     if (p.error) throw Error('App báo: ' + p.error);
-    const now = await w.textContent('.banner.busy').catch(() => '');
+    const now = await w.textContent('.act.busy').catch(() => '');
     if (now && now !== said) console.log('  ', Math.round((Date.now() - t) / 1000) + 's', (said = now).trim().replace(/\s+/g, ' ').slice(0, 120));
     await new Promise((r) => setTimeout(r, 1000));
   }

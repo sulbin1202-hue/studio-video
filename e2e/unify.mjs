@@ -57,15 +57,15 @@ await w.waitForLoadState('domcontentloaded');
 await app.evaluate(({dialog}, f) => { dialog.showOpenDialog = async () => ({canceled: false, filePaths: [f]}); }, music);
 // Chờ xong một việc; app báo lỗi thì dừng ngay và in lỗi, không chờ hết giờ.
 const until = async (q, ms) => {
-  await w.waitForFunction((x) => document.querySelector('.banner.bad') || (document.querySelector(x) && !document.querySelector('.banner.busy')), q, {timeout: ms});
-  const bad = await w.$eval('.banner.bad', (e) => e.textContent).catch(() => '');
+  await w.waitForFunction((x) => document.querySelector('.act-err') || (document.querySelector(x) && !document.querySelector('.act.busy')), q, {timeout: ms});
+  const bad = await w.$eval('.act-err', (e) => e.textContent).catch(() => '');
   if (bad) { await shot('loi'); throw Error('App báo: ' + bad); }
 };
 const shot = async (n) => shots && w.screenshot({path: path.join(shots, n + '.png'), fullPage: true});
 await w.waitForSelector(`[data-pid="${id}"]`, {timeout: 20000});
 await w.click(`[data-pid="${id}"]`);
 await w.waitForSelector('#smPick');
-const rail = await w.$$eval('.rail-i', (a) => a.map((x) => x.textContent));
+const rail = await w.$$eval('.stage-b, .rail-i', (a) => a.map((x) => x.textContent));
 ok(!rail.some((x) => /Giọng|Kịch bản|Phụ đề|Sub/.test(x)), 'video không lời: không có bước kịch bản, sub, giọng (' + rail.length + ' bước)');
 await shot('1-chua-dung');
 await w.click('#smPick');
@@ -82,11 +82,10 @@ const now = await w.$$eval('.sm-shots tr td:nth-child(3)', (a) => a.map((x) => x
 ok(now.filter((x, i) => x !== before[i]).length === 1, 'đổi cảnh: đúng một shot đổi');
 ok(/dựng lại \d+\/\d+ đoạn/.test(await w.textContent('#projBody')), 'hiện số đoạn phải dựng lại');
 await w.click('#smOk');
-await w.waitForFunction(() => document.querySelector('#smOk')?.textContent === 'Đã duyệt');
+await w.waitForSelector('#smFinal'); // duyệt xong app tự mở bước Bản xuất
 ok(true, 'duyệt video mẫu');
 await shot('3-da-duyet');
 if (!process.argv.includes('--no-final')) {
-  await w.click('[data-sel="12"]');
   await w.click('#smFinal');
   await w.waitForFunction(() => /Kiểm \d+\/\d+ mục đạt/.test(document.querySelector('#projBody').textContent), null, {timeout: 500000});
   ok(true, (await w.textContent('#projBody')).match(/Kiểm \d+\/\d+ mục đạt[^.]{0,40}/)[0]);

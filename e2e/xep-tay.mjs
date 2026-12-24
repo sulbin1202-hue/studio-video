@@ -54,8 +54,8 @@ w.on('dialog', (d) => (errors.push('hộp báo: ' + d.message()), d.accept()));
 await w.waitForLoadState('domcontentloaded');
 // Chờ xong một việc; app báo lỗi thì dừng ngay và in lỗi, không chờ hết giờ.
 const until = async (q, ms) => {
-  await w.waitForFunction((x) => document.querySelector('.banner.bad') || (document.querySelector(x) && !document.querySelector('.banner.busy')), q, {timeout: ms});
-  const bad = await w.$eval('.banner.bad', (e) => e.textContent).catch(() => '');
+  await w.waitForFunction((x) => document.querySelector('.act-err') || (document.querySelector(x) && !document.querySelector('.act.busy')), q, {timeout: ms});
+  const bad = await w.$eval('.act-err', (e) => e.textContent).catch(() => '');
   if (bad) { await shot('loi'); throw Error('App báo: ' + bad); }
 };
 const shot = async (n) => shots && w.screenshot({path: path.join(shots, n + '.png'), fullPage: true});
@@ -105,10 +105,12 @@ await w.click('#smUndo');
 await settle(() => /đã sửa 5 lần/.test(document.querySelector('#projBody').textContent));
 ok((await names()) === '0221345', 'bỏ shot rồi quay lại: ' + (await names()));
 // Nút "Dựng theo nhạc" phải hỏi trước khi thay bản xếp tay; bấm Hủy thì không mất gì.
-await w.evaluate(() => { window.asked = ''; window.confirm = (t) => ((window.asked = t), false); });
 await w.click('#smBuild');
+await w.waitForSelector('#confirm:not(.hidden)');
+const asked = await w.textContent('#confirm');
+await w.click('#confirm .cf-no');
 await w.waitForTimeout(500);
-ok(/thay bản xếp tay/.test(await w.evaluate(() => window.asked)) && (await names()) === '0221345', 'dựng theo nhạc hỏi trước, Hủy thì giữ nguyên bản xếp tay');
+ok(/thay bản xếp tay/.test(asked) && (await names()) === '0221345', 'dựng theo nhạc hỏi trước, Hủy thì giữ nguyên bản xếp tay');
 ok(!errors.length, 'không có lỗi giao diện ' + errors.join(' | '));
 await app.close();
 fs.rmSync(home, {recursive: true, force: true});

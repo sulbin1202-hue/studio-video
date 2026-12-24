@@ -10,6 +10,18 @@ const MODELS = [
 let S = null; // trạng thái từ máy
 let busy = false;
 
+// Thông báo ngắn ở góc màn hình, thay hộp alert của Windows (hộp đó chặn cả app). Lỗi ở lại tới khi anh đóng.
+function toast(text, kind = 'bad') {
+  const el = document.createElement('div');
+  el.className = 'toast ' + kind;
+  el.innerHTML = `<span>${esc(text)}</span><button class="ghost small" aria-label="Đóng">×</button>`;
+  el.querySelector('button').onclick = () => el.remove();
+  (document.querySelector('dialog[open]') || document.body).append($('#toasts')); // dialog che mọi thứ bên ngoài nó
+  $('#toasts').append(el);
+  while ($('#toasts').children.length > 3) $('#toasts').firstChild.remove();
+  if (kind !== 'bad') setTimeout(() => el.remove(), 5000);
+}
+
 async function refresh() {
   S = await window.bs.state();
   render();
@@ -61,20 +73,25 @@ document.querySelectorAll('.nav').forEach(b => b.addEventListener('click', async
   if (!tool) return show(b.dataset.view);
   try {
     if (window.BSProject.tool(tool)) return;
+    // Phòng làm việc luôn gắn với việc thật: mở dự án gần nhất. Chưa có dự án thì mới xem phòng trống.
+    if (tool === 'office' && S && activeChannel()) {
+      const [last] = (await window.bs.projects(activeChannel().id)).filter((p) => !p.archived).sort((x, y) => y.updatedAt - x.updatedAt);
+      if (last) return window.BSProject.open(activeChannel().id, last.id, {room: true});
+    }
     show('tools');
     b.classList.add('on');
     const ch = S && activeChannel();
     const box = $('#toolProjects');
-    box.innerHTML = '<h2>' + esc(b.textContent) + ' · Chọn dự án</h2>';
+    box.innerHTML = '<h2>' + esc(b.textContent) + '</h2>';
     // Văn phòng 3D mở được cả khi chưa có kênh/dự án: phòng rảnh (ngoại tuyến, không có việc thật) hoặc demo mô phỏng.
     if (tool === 'office') {
-      box.insertAdjacentHTML('beforeend', '<div class="row"><button class="primary" id="officeIdle">Mở phòng làm việc (chế độ rảnh)</button><button class="ghost" id="officeDemo">▶ Chạy demo</button></div><p class="muted small">Chế độ rảnh và demo chỉ để xem văn phòng, nhân viên không làm việc thật và không tốn AI hay credit. Muốn giao việc thật thì chọn một dự án bên dưới.</p>');
+      box.insertAdjacentHTML('beforeend', '<div class="row"><button class="primary" id="officeIdle">Xem phòng trống</button><button class="ghost" id="officeDemo">▶ Chạy demo</button></div><p class="muted small">Chưa có dự án nào nên nhân viên chưa có việc. Tạo dự án rồi mở lại, phòng sẽ hiện đúng việc từng người đang làm.</p>');
       $('#officeIdle').onclick = () => openOffice(false);
       $('#officeDemo').onclick = () => openOffice(true);
     }
     const list = ch ? await window.bs.projects(ch.id) : [];
     if (!b.classList.contains('on') || !$('#view-tools').classList.contains('on')) return;
-    if (!list.length) box.insertAdjacentHTML('beforeend','<p>Vào Trang chủ tạo dự án trước.</p>');
+    if (!list.length) box.insertAdjacentHTML('beforeend','<p>Tạo dự án trước đã anh nhé.</p>');
     for (const project of list) {
       const row = document.createElement('button');
       row.className = 'prow';
@@ -85,7 +102,7 @@ document.querySelectorAll('.nav').forEach(b => b.addEventListener('click', async
       };
       box.append(row);
     }
-  } catch (err) { alert(err.message); }
+  } catch (err) { toast(err.message); }
 }));
 // Phòng 3D không gắn dự án: chỉ hiển thị, nhãn rõ là ngoại tuyến/demo (không giả tiến độ thật).
 function openOffice(demo) {
@@ -107,7 +124,6 @@ $('#chanSel').addEventListener('change', async (e) => {
 });
 
 // ---------- Dự án ----------
-const STEP_NAME = ['', 'Dự án', 'Chọn source', 'Đọc source', 'Thứ tự', 'Kịch bản khung', 'Ý tưởng và lời', 'Cắt đoạn', 'Timeline', 'Sub', 'Lồng tiếng', 'Duyệt tổng', 'Render', 'Xuất và đăng'];
 async function refreshProjects() {
   const ch = S && activeChannel();
   if (!ch) {
@@ -116,20 +132,37 @@ async function refreshProjects() {
     return;
   }
   const list = await window.bs.projects(ch.id);
-  const row = (p) =>
-    `<div class="prow" data-pid="${esc(p.id)}"><b>${esc(p.title)}</b><span class="pill">${p.posted ? 'Đã đăng' : p.rendered ? 'Đã render' : `${p.step}. ${STEP_NAME[p.step] || ''}`}</span>${p.length ? `<span class="pill">${esc(p.length)}</span>` : ''}${
-      p.busy ? `<span class="small warn"><span class="spin"></span>${esc(p.busy)}</span>` : p.error ? '<span class="small bad-t">Lỗi, mở để chạy lại</span>' : ''
-    }<span class="grow"></span><span class="muted small">${new Date(p.updatedAt).toLocaleString('vi-VN')}</span></div>`;
-  const now = list.filter((p) => !p.archived && !p.rendered && !p.posted);
-  const done = list.filter((p) => p.archived || p.rendered || p.posted);
-  $('#projList').innerHTML = now.map(row).join('') || '<p class="muted">Chưa có dự án. Bấm “＋ Dự án mới”, gõ ý tưởng, rồi chọn footage cho video. Dự án cũ chỉ mở khi anh bấm vào.</p>';
-  $('#projDone').innerHTML = done.map(row).join('') || '<p class="muted">Chưa có.</p>';
+  const card = (p) => {
+    const line = p.busy ? `<span class="spin"></span>${esc(p.busy)}` : p.posted ? 'Đã đăng' : p.next ? `<b>${esc(p.next.name)}:</b> ${esc(p.next.text)}` : 'Đã xong';
+    return `<button class="pcard" data-pid="${esc(p.id)}"><span class="pc-img">${p.cover ? `<img alt="" src="${esc(p.cover)}">` : ''}<em>${esc(p.posted ? 'Đã đăng' : p.stage)}</em></span>
+      <span class="pc-b"><strong>${esc(p.title)}</strong><span class="pc-next ${p.busy ? 'warn' : p.error ? 'bad-t' : ''}">${line}</span><span class="muted small">${p.length ? esc(p.length) + ' · ' : ''}${new Date(p.updatedAt).toLocaleString('vi-VN', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'})}</span></span></button>`;
+  };
+  const now = list.filter((p) => !p.archived && !p.posted);
+  const done = list.filter((p) => p.archived || p.posted);
+  $('#projList').innerHTML = now.map(card).join('') || '<p class="muted">Chưa có dự án. Bấm “＋ Làm video mới” để bắt đầu.</p>';
+  $('#projDone').innerHTML = done.map(card).join('') || '<p class="muted">Chưa có.</p>';
   $$('[data-pid]').forEach((el) => el.addEventListener('click', () => window.BSProject.open(ch.id, el.dataset.pid)));
 }
+// Ba kiểu video hay làm. unit: số giây của một đơn vị anh gõ (short gõ theo giây cho dễ).
+const KINDS = {
+  loi: {unit: 60, name: 'phút', production: null},
+  short: {unit: 1, name: 'giây', min: 30, max: 59, production: {profile: 'MUSIC_DRIVEN', voice: false, subtitle: false, music: true, beatSync: true, aspect: '9:16'}},
+  ngang: {unit: 60, name: 'phút', min: 1, max: 3, production: {profile: 'MUSIC_DRIVEN', voice: false, subtitle: false, music: true, beatSync: true, aspect: '16:9'}},
+};
+const kindOf = () => KINDS[$('[name=npKind]:checked').value];
+function setKind() {
+  const k = kindOf();
+  for (const [id, v] of [['#npMin', k.min ?? S.config.lengthMin], ['#npMax', k.max ?? S.config.lengthMax]]) {
+    Object.assign($(id), {min: 30 / k.unit, max: 3600 / k.unit, step: k.unit === 1 ? 1 : 0.5});
+    $(id).value = v;
+  }
+  $('#npUnit').textContent = k.name;
+  $('#npMore').classList.toggle('hidden', !!k.production);
+}
+$$('[name=npKind]').forEach((r) => r.addEventListener('change', setKind));
 $('#newProject').addEventListener('click', () => {
   $('#newForm').classList.toggle('hidden');
-  $('#npMin').value = S.config.lengthMin;
-  $('#npMax').value = S.config.lengthMax;
+  setKind();
   $('#npMsg').textContent = '';
   $('#npIdea').focus();
 });
@@ -138,14 +171,14 @@ $('#newForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const ch = activeChannel();
   const idea = $('#npIdea').value.trim();
-  const mauUrl = $('#npMau').value.trim();
-  if (!ch) return;
-  if (!idea && !mauUrl) {
-    $('#npMsg').textContent = 'Anh ghi ý tưởng hoặc dán link video mẫu.';
-    return;
-  }
+  const k = kindOf();
+  const mauUrl = k.production ? '' : $('#npMau').value.trim();
+  if (!ch) return ($('#npMsg').textContent = 'Anh tạo kênh trước (mục Kênh).');
+  if (!idea && !mauUrl) return ($('#npMsg').textContent = 'Anh ghi vài chữ video nói về gì.');
+  const [min, max] = [Number($('#npMin').value), Number($('#npMax').value)].map((x) => (x * k.unit) / 60);
+  if (!min || !max || max < min) return ($('#npMsg').textContent = 'Độ dài chưa đúng: số sau phải lớn hơn số trước.');
   $('#npGo').disabled = true;
-  const r = await window.bs.projectCreate({channelId: ch.id, idea, mauUrl, length: {min: Number($('#npMin').value) || S.config.lengthMin, max: Number($('#npMax').value) || Number($('#npMin').value) || S.config.lengthMax}, wantSurvey: $('#npSurvey').checked});
+  const r = await window.bs.projectCreate({channelId: ch.id, idea, mauUrl, length: {min, max}, production: k.production, wantSurvey: !k.production && $('#npSurvey').checked});
   $('#npGo').disabled = false;
   if (!r.ok) {
     $('#npMsg').textContent = (r.errors || [r.error]).join(' ');
@@ -156,7 +189,7 @@ $('#newForm').addEventListener('submit', async (e) => {
   $('#newForm').classList.add('hidden');
   window.BSProject.open(ch.id, r.project.id);
 });
-window.BS = {show, refreshProjects};
+window.BS = {show, refreshProjects, toast};
 
 // ---------- Kênh ----------
 function renderChannels() {

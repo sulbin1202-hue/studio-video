@@ -74,7 +74,11 @@ async function idle() {
   }
   throw new Error('5 phút không có tiến độ mới: ' + last);
 }
-const rail = (k) => w.click(`[data-sel="${k}"]`);
+// Mở một bước như anh bấm: chặng trước, rồi bước nhỏ bên trong (nếu chặng có nhiều bước).
+const rail = async (k) => {
+  if (!(await w.$(`[data-sel="${k}"]`))) await w.click(`.stage-b[data-steps~="${k}"]`);
+  if (await w.$(`[data-sel="${k}"]`)) await w.click(`[data-sel="${k}"]`);
+};
 async function confirmRun(btn) {
   const before = calls();
   await w.click(btn);
@@ -111,7 +115,7 @@ const id = await w.evaluate(async (c) => (await window.bs.projects(c))[0].id, ch
 await w.evaluate(([c, i]) => ((window.__ch = c), (window.__id = i)), [ch, id]);
 if (!(await w.isVisible('#view-project'))) await w.click(`[data-pid="${id}"]`);
 await w.waitForSelector('.lenbar');
-check((await w.textContent('.lenbar')).includes('10–15 phút'), 'thanh độ dài hiện 10–15 phút');
+check((await w.textContent('.lenbar')).includes('10–15 phút'), 'đầu màn dự án hiện 10–15 phút');
 
 // Bước 2: thêm clip (hộp chọn file của Windows được thay bằng gọi thẳng), chốt source.
 await w.evaluate(([c, i, f]) => window.bs.nguonAddFiles(c, i, [f]), [ch, id, src]);
@@ -174,6 +178,7 @@ await shot('da-duyet');
 // Bước 7: cắt đoạn (giữ điểm cắt app gợi ý) rồi ghép timeline.
 await rail(7);
 await shot('cat-doan');
+check((await w.$$('#pjCrew .mate')).length === 8, 'luôn thấy đủ 8 nhân viên');
 check((await w.$$('.cut video[src]')).length === 0, 'bước 7 chưa nạp video nào (chỉ ảnh)');
 await w.click('#cutOk');
 await w.waitForTimeout(800);
