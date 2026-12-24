@@ -44,7 +44,7 @@ Trạng thái: Not Started / Planned / In Progress / Implemented / Tested / Acce
 | R39 | YouTube: OAuth mã hóa, 3 chế độ, private trước, chống trùng, resumable | Publishing | P3 | publishing test | Not Started |
 | R40 | Khóa/token không trong code/log/UI | Security | P0 (redact) / P3 | grep log | Planned |
 | R41 | UX Guided/Fast/Auto, báo việc tiếp theo | UI | P2/P3 | — | Not Started |
-| R42 | Văn phòng 3D/2D theo trạng thái thật | Virtual Studio | P4 | 3D integrity | Not Started |
+| R42 | Văn phòng 3D/2D theo trạng thái thật | core/crew.mjs, ui/marketing-3d, ui/project.js | P4 | crew.test, marketing-3d/test.cjs, e2e/nhan-vien | Tested (cloud Linux) |
 | R43 | Rubric 100 điểm, ngưỡng 85 hiệu chỉnh theo anh | QA | P1A trở đi | mỗi lần chạy thật | Planned |
 | R44 | Mẫu báo cáo test + regression mỗi lỗi quan trọng | TEST_REPORT | mọi phase | — | In Progress |
 | R45 | Quy tắc phong cách video (khớp lời–hình, không spoil, nhạc, phụ đề 1 chữ, không trùng cảnh) | QA/Editor | P1/P2 | QA content | Implemented một phần (1.0) |
@@ -122,3 +122,7 @@ Trạng thái: Not Started / Planned / In Progress / Implemented / Tested / Acce
 | U1-18 | Cảnh rung: chống rung và zoom nhẹ vào mục tiêu | engine/camera.mjs, sample.mjs | Góp ý 23/12 | camera.test, arrange.test | Tested (cloud Linux, footage tự tạo) |
 | U1-19 | Chỉnh từng đoạn trong app: cảnh, điểm vào, độ dài, khung, zoom, chống rung, thứ tự, thêm, bỏ | engine/arrange.mjs, engine/ct-edit.mjs, ui/sample.js | Góp ý 23/12 | arrange.test, e2e/xep-tay | Tested (cloud Linux, footage tự tạo) |
 | U1-20 | Short lắp PC: xong bước mới cắt, VGA gắn hẳn rồi mới bắt ốc | core/skills/short-gioi-thieu-pc.json (PC-17) | Góp ý 23/12 | xem bằng mắt | In Progress |
+| UI22-01 | Giao diện dễ dùng: 6 chặng, một ô việc tiếp theo, không hộp báo chặn app | ui/project.js, ui/app.js, ui/sample.js | Lệnh 24/12 | e2e/ui-ca-luong, unify, xep-tay | Tested (cloud Linux) |
+| UI22-02 | Xếp thứ tự và gắn vai trò cho nhiều cảnh một lần, máy xếp sẵn sau khi đọc | ui/project.js, studio.mjs | Lệnh 24/12 | e2e/nhan-vien, source-gap.test | Tested (cloud Linux) |
+| UI22-03 | 8 nhân viên 3D nối thật với nền app, đồng nhất mọi màn | core/crew.mjs, academy.mjs, ui/marketing-3d | Lệnh 24/12 | crew.test, e2e/nhan-vien | Tested (cloud Linux) |
+| UI22-04 | Clip 1 đến 2 giây trích được ảnh; khoảng chưa đọc xử lý bằng một nút; dự án kẹt tự hết | media.mjs, doc.mjs | Lệnh 24/12 | source-gap.test, e2e/nhan-vien | Tested (cloud Linux, clip tự tạo) |

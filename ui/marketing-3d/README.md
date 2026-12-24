@@ -1,5 +1,7 @@
 # OFFICE-B1 · Bin Studio Marketing 3D
 
+Từ 2.2.0 phòng nằm trong màn dự án (`index.html#embed`, gắn ở `ui/project.js`). Gói `receive()` có thêm `crew`: bảng 8 nhân viên từ `core/crew.mjs`. Có `crew` thì phòng lấy trạng thái từ đó, không suy từ jobs và tasks. `heavy:true` thì vẽ 8 hình mỗi giây. Phần dưới mô tả bản xem riêng.
+
 Bản thử trực quan 2.0.3 · Chủ dự án cho phép merge PR #12. ui/workspace.js gắn cảnh trong iframe cục bộ với dữ liệu đọc từ info/pulse, giữ hành động ghi trong luồng giao việc cũ. Chọn nhân viên rồi cuộn xuống Giao việc. Dùng bản nhẹ để mở cảnh cũ và vẫy tay. Không thay đổi schema, engine hoặc IPC. Ngoài module chỉ sửa giao diện chứa phòng, kiểm tra Electron và số phiên bản.
 
 ## Chạy, chỉnh sửa, kiểm thử

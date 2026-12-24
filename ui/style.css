@@ -307,3 +307,4 @@ table.khung td:first-child { white-space: nowrap; }
 .idea>summary{font-weight:600;color:var(--text)}
 .sm-work{scroll-margin-top:112px}
 #app.nochat #top{padding:8px 0;margin-bottom:12px}
+.pre{white-space:pre-line;overflow-wrap:anywhere}

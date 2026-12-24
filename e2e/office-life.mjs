@@ -43,6 +43,8 @@ await frame.click('text=Gọi họp (demo)');
 await win.waitForTimeout(1500);
 const s2 = await state();
 ok(s2.meeting, 'bấm Gọi họp (demo) mở cuộc họp mô phỏng');
+// Chờ khung hình kế tiếp vẽ băng rôn: máy không có card đồ họa vẽ chậm hơn 1,5 giây mỗi khung.
+await frame.waitForFunction(() => /HỌP DEMO/.test(document.querySelector('#life')?.innerText || ''), null, {timeout: 15000}).catch(() => {});
 const banner = await frame.evaluate(() => document.querySelector('#life')?.innerText || '');
 ok(/HỌP DEMO/.test(banner), `băng rôn họp demo: ${banner.replace(/\s+/g, ' ').slice(0, 60)}`);
 await win.waitForTimeout(8000);

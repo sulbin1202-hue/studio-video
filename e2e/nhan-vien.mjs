@@ -17,7 +17,7 @@ const shots = process.env.SHOTS || '';
 const ok = (c, m) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) process.exitCode = 1; };
 fs.mkdirSync(path.join(home, '.local', 'bin'), {recursive: true});
 fs.symlinkSync(path.join(APP, 'e2e', 'claude-gia.mjs'), path.join(home, '.local', 'bin', 'claude'));
-const env = {...process.env, HOME: home, XDG_CONFIG_HOME: path.join(home, '.config'), BS_GIA_CHO: '40000'};
+const env = {...process.env, HOME: home, XDG_CONFIG_HOME: path.join(home, '.config'), BS_GIA_CHO: '30000'};
 const launch = () => _electron.launch({executablePath: path.join(APP, 'node_modules', 'electron', 'dist', 'electron'), args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', ...(shots ? ['--force-device-scale-factor=2'] : []), APP, '--dev'], env});
 
 let app = await launch();

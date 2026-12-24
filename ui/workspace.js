@@ -6,7 +6,7 @@
  const select=(key,items,value)=>`<select id="ws-${key}">${items.map(([id,name])=>`<option value="${esc(id)}" ${id===value?'selected':''}>${esc(name)}</option>`).join('')}</select>`;
  const check=(id,label,on)=>`<label><input type="checkbox" id="ws-${id}" ${on?'checked':''}> ${label}</label>`;
  const pages=['Giao việc','Mục tiêu và nguồn','Bàn dựng','Phòng chiếu','Phòng học','Đăng YouTube','Lịch sử','Hoạt hình'];
- const ask=(html,ok='Đồng ý')=>window.BSEditor.confirmBox({title:'Anh xác nhận nhé',html:`<p>${esc(html)}</p>`,ok},document.querySelector('dialog.bs2[open]'));
+ const ask=(html,ok='Đồng ý')=>window.BSEditor.confirmBox({title:'Anh xác nhận nhé',html:`<p class="pre">${esc(html)}</p>`,ok},document.querySelector('dialog.bs2[open]'));
  const toast=(t,k)=>window.BS.toast(t,k);
  // Công cụ nâng cao của dự án. Phòng 3D nằm ở màn dự án (ui/project.js), không có bản thứ hai ở đây.
  window.BSWorkspace=async(v,P,{role:first=1}={})=>{
@@ -22,7 +22,7 @@
  const dlg=document.createElement('dialog');dlg.className='bs2';document.body.append(dlg);
  const el=k=>dlg.querySelector('#ws-'+k),val=k=>el(k)?.value||'',on=k=>!!el(k)?.checked;
  let role=first,tab=0,info,exam,film,interval,locked=false;
- dlg.onclose=()=>{document.body.append(document.getElementById('confirm'),document.getElementById('toasts'));clearInterval(interval);dlg.remove();if(P.isOpen(c,id))P.reload()};
+ dlg.onclose=()=>{document.querySelector('#confirm .cf-no').onclick?.();document.body.append(document.getElementById('confirm'),document.getElementById('toasts'));clearInterval(interval);dlg.remove();if(P.isOpen(c,id))P.reload()};
  dlg.showModal();
  const call=async(op,args={})=>{
   const r=await window.bs.workspace({op,channelId:c,id,rev:p.rev,...args});
