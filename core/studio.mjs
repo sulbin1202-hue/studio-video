@@ -23,7 +23,7 @@ import {loadSegments, rankSegments, thumbPath, videoPath} from './kho.mjs';
 import {STEPS, createProject, getProject, saveProject, listProjects, projectPath, markPosted, addLog} from './projects.mjs';
 import {chooseOption, editOption, editScript, approveScript, loadModel, pasteModel, planStep, runPlanned} from './pipeline.mjs';
 import {khoClips, addKhoClips, addFiles, removeSource, setFileInfo, confirmNguon, projectSegments, librarySegments, nguonOf, VIDEO_EXT} from './nguon.mjs';
-import {rangeCall,refineSegment,STAGES, framesDir, prepareSource, mergePrepared, pendingReads, runReads, skipRead, defaultOrder, setMarks, confirmOrder, acceptGaps} from './doc.mjs';
+import {rangeCall,refineSegment,STAGES, framesDir, prepareSource, mergePrepared, pendingReads, runReads, skipRead, defaultOrder, setMarks, confirmOrder, acceptGaps, needsHeal, healSource, skipGapSegments, READ_MISSING} from './doc.mjs';
 import {approvalState, approveScope, reviewHash, preRenderIssues, sourceGapIssues, coverageHash, KIND} from './gates.mjs';
 import {fingerprint, fingerprintAsync, rememberIn} from './engine/identity.mjs';
 import {runFfmpeg, listFrames, thumbAt, probe, previewArgs} from './media.mjs';
@@ -81,6 +81,7 @@ export function createStudio(deps) {
   const jobs = new Map(); // việc nền đang chạy của từng dự án (để test và lúc tắt app chờ xong)
   const progress = new Map();
   const segCache = new Map();
+  const healed = new Set();
   // Lệnh ffmpeg đang render, gắn khóa dự án để Dừng chỉ hủy đúng dự án đó (QA10).
   const renders = new Set();
   const spendBuf = new Map();
@@ -418,8 +419,9 @@ export function createStudio(deps) {
       const files = nguonOf(p).clips.filter((c) => c.kind === 'file');
       if (files.some((c) => !c.sheets && !c.sheetsFail)) return {ok: false, error: 'Máy chưa trích ảnh xong cho các clip mới. Anh chờ máy trích xong (miễn phí) rồi bấm lại.'};
       if (!ctx.library.length) return {ok: false, error: 'Dự án chưa có footage.'};
-      const calls = pendingReads(ctx, p, {projDir: ctx.projDir});
-      return calls.length ? {ok: true, calls} : {ok: false, error: 'Không có clip nào để đọc.'};
+      const only = request === READ_MISSING ? READ_MISSING : '';
+      const calls = pendingReads(ctx, p, {projDir: ctx.projDir, only});
+      return calls.length ? {ok: true, calls} : {ok: false, error: only ? 'Phần còn thiếu không có ảnh để đọc (clip hỏng hoặc file không còn). Anh bấm “Không dùng phần này” để đi tiếp.' : 'Không có clip nào để đọc.'};
     }
     if (step === 'giong') {
       if (!p.script) return {ok: false, error: 'Chưa có kịch bản.'};
@@ -500,7 +502,7 @@ export function createStudio(deps) {
             return {project:{...p,lastEmployee:result,employeeResults:{...p.employeeResults,[request]:result}}};
           }
           const gctx = {...ctx, ai};
-          if (step === 'doc') return {project: await runReads(gctx, p, {projDir: ctx.projDir})};
+          if (step === 'doc') return {project: autoOrder(ctx, await runReads(gctx, p, {projDir: ctx.projDir, only: request === READ_MISSING ? READ_MISSING : ''}))};
           if (step === 'giong') return {project: await runVoiceStep(ctx, p, only, safePay)};
           return {project: await runPlanned(gctx, p, step, {request})};
         });
@@ -513,6 +515,10 @@ export function createStudio(deps) {
       }
     },taskRole?{role:taskRole}:step);
   }
+
+  // Đọc xong thì máy xếp sẵn theo vai trò cảnh và giờ quay, anh chỉ sửa chỗ chưa ưng. Thứ tự anh đã xếp thì giữ.
+  const orderOf = (ctx, p) => defaultOrder(librarySegments(p, ctx.allSegments), new Map(nguonOf(p).clips.map((c, i) => [c.kind === 'kho' ? c.clip : c.key, {created: c.created || 0, pos: i}])));
+  const autoOrder = (ctx, p) => (p.error || p.marks?.order?.length ? p : setMarks(p, {order: orderOf(ctx, p)}));
 
   async function runVoiceStep(ctx, p, only, pay) {
     const v = voiceConfig(ctx.engineDir, ctx.channel);
@@ -728,6 +734,7 @@ export function createStudio(deps) {
       const p = freshen(get(channelId, id));
       const ctx = p && ctxFor(channelId, p);
       if (p && !p.busy && nguonOf(p).clips.some(needsPoster)) posterJob(channelId, id);
+      heal(channelId, p);
       return ctx ? viewOf(ctx, p) : null;
     },
     // Bước 1. Không gọi AI.
@@ -767,11 +774,7 @@ export function createStudio(deps) {
 
     // Bước 4: thứ tự.
     orderSet: ({channelId, id, order, seg}) => mutate(channelId, id, (p) => setMarks(p, {order, seg})),
-    orderAuto: ({channelId, id}) =>
-      mutate(channelId, id, (p, ctx) => {
-        const meta = new Map(nguonOf(p).clips.map((c, i) => [c.kind === 'kho' ? c.clip : c.key, {created: c.created || 0, pos: i}]));
-        return setMarks(p, {order: defaultOrder(ctx.library, meta)});
-      }),
+    orderAuto: ({channelId, id}) => mutate(channelId, id, (p, ctx) => setMarks(p, {order: orderOf(ctx, p)})),
     orderConfirm: ({channelId, id}) => mutate(channelId, id, (p, ctx) => confirmOrder(p, ctx.library.map((s) => s.id), {now: now()})),
 
     // Bước tốn tiền (3b, 5, 6, sửa, 10): ước tính rồi chạy đúng vé.
@@ -850,7 +853,11 @@ export function createStudio(deps) {
       const next = save({...addLogP(r.project, 'Duyệt tổng: sub, giọng, ý tưởng, kịch bản.' + note), reviewAt: t, step: Math.max(p.step, 12), error: '', needException: []});
       return {...viewOf(ctxFor(channelId, next), next), ok: true};
     },
-    gapAccept: ({channelId, id, reason}) => mutate(channelId, id, (p) => acceptGaps(p, reason, {now: now(), hashOf: coverageHash})),
+    // skip: anh chọn "Không dùng phần này", các đoạn chưa đọc bị đánh dấu bỏ để không phòng nào lấy.
+    gapAccept: ({channelId, id, reason, skip = false}) => mutate(channelId, id, (p, ctx) => {
+      const next = acceptGaps(p, reason, {now: now(), hashOf: coverageHash});
+      return skip && !next.error ? skipGapSegments(next, ctx.library) : next;
+    }),
 
     // Video mẫu theo nhạc: không gọi AI, không gọi giọng. another: phương án khác (đổi hạt giống).
     sampleBuild: ({channelId, id, music = '', another = false, where = 'local'}) => {
@@ -992,6 +999,16 @@ export function createStudio(deps) {
         .map((s) => segView(ctx, s));
     },
   };
+
+  // Dự án đọc bằng bản cũ: tự trích lại ảnh clip ngắn và nhập phần lẻ dưới một giây (miễn phí). Mỗi lần mở app thử một lần.
+  function heal(channelId, p) {
+    if (!p || p.busy) return;
+    const key = keyOf(channelId, p.id);
+    if (healed.has(key) || busy.has(key) || !needsHeal(p)) return;
+    healed.add(key);
+    runStep(channelId, p.id, 'Máy đang trích lại ảnh các clip ngắn (miễn phí, không dùng AI)...', (ctx, q) =>
+      healSource(q, {projDir: ctx.projDir, bin: deps.ffmpeg(ctx.engineDir), spawn: deps.spawn, onClip: (k, name, total) => setProgress(q, `Trích ảnh clip ${k}/${total}: ${name}`, Math.round(((k - 1) / total) * 100))}));
+  }
 
   function prepare({channelId, id}) {
     return runStep(channelId, id, 'Máy đang đo clip và trích ảnh (miễn phí, không dùng AI)...', (ctx, p) =>
