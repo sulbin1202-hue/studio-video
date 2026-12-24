@@ -1,6 +1,10 @@
 # DECISION_LOG
 
 ## Đã quyết (từ anh Bin)
+- 2026-12-24 (18:12): AI đọc cảnh quay rồi tự đặt tên từng cảnh (Mở hộp, Gắn RAM, Gắn SSD, Tháo seal...) theo đúng nội dung video; anh chỉ xem và sửa chỗ sai. Không dùng danh sách tên cố định.
+  - Quyết định kỹ thuật (Claude): 7 vai trò cảnh (F07) không còn hiện ra màn hình, chỉ còn là dữ liệu trong để máy xếp thứ tự và giữ luật không lộ kết quả sớm. Đổi cảnh sang một tên đã có thì vai trò theo tên đó.
+  - Quyết định kỹ thuật (Claude): tên anh sửa lưu riêng, thắng tên AI, đọc lại không ghi đè; AI viết lời được dặn tin tên này hơn mô tả cũ.
+  - Quyết định kỹ thuật (Claude): tên nằm trong lượt đọc sẵn có, không thêm lượt. Dự án đã đọc từ trước có nút đặt tên từ mô tả (chỉ gửi chữ, 150 cảnh một lượt, có hộp ước tính).
 - 2026-12-24: Thiết kế lại giao diện cho dễ dùng, thao tác đơn giản, phòng 3D nối thật với nền app cho cả 8 nhân viên, làm đồng nhất.
   - Quyết định kỹ thuật (Claude): giữ nguyên 13 bước trong dữ liệu, chỉ gom thành 6 chặng trên màn hình, nên dự án cũ mở được bình thường.
   - Quyết định kỹ thuật (Claude): `core/crew.mjs` là nơi duy nhất tính "ai đang làm gì" từ dữ liệu dự án và việc nền đang chạy. Dải nhân viên, trang Dự án và phòng 3D chỉ đọc bảng đó. Bỏ "văn phòng bản nhẹ" (`ui/crew.js`) và phòng 3D thứ hai trong Công cụ nâng cao vì nói khác nhau.

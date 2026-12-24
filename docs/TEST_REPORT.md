@@ -2,6 +2,8 @@
 
 | Test ID | Ngày | Version | Input | Kỳ vọng | Thực tế | Kết quả |
 |---|---|---|---|---|---|---|
+| T-UI22-TAG | 2026-12-24 | 2.2.0 | `test/ten-canh.test.mjs` 7 ca, `e2e/ten-canh.mjs`: hai video khác chủ đề ra tên khác nhau, sửa một cảnh, đổi tên cả nhóm, dự án cũ | mọi ca đạt | 7/7 và 11/11. AI giả: chứng minh logic, không chứng minh AI thật gọi đúng tên | PASS |
+| T-UI22-ALL2 | 2026-12-24 | 2.2.0 | chạy lại toàn bộ sau khi thêm tên cảnh: `node --test`, `nhan-vien`, `unify --no-final`, `xep-tay` | mọi ca đạt | 284/284, 14/14, 7/7, 13/13 | PASS |
 | T-UI22-ALL | 2026-12-24 | 2.2.0 | `node --test` toàn bộ (chia 2 phần chạy song song) | mọi ca đạt | 277/277 | PASS (cloud Linux) |
 | T-UI22-FLOW | 2026-12-24 | 2.2.0 | `e2e/ui-ca-luong.mjs`: video có lời từ tạo dự án tới xuất, app thật, AI và giọng giả | chạy hết, đúng 10 đến 15 phút | video 776 giây, 0 lỗi giao diện | PASS |
 | T-UI22-CREW | 2026-12-24 | 2.2.0 | `e2e/nhan-vien.mjs`: dự án kẹt kiểu 2.1.4, họp, phòng 3D, chọn nhiều cảnh, giao việc | hết kẹt bằng một nút; đúng ba người vào phòng họp | 14/14 | PASS |

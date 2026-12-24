@@ -62,7 +62,7 @@ export function rankSegments(segments, query, {limit = 220} = {}) {
   const scored = segments
     .filter((s) => s.q !== 'C')
     .map((s) => {
-      const text = new Set(tokens(`${s.mota} ${s.clipMota} ${s.tags.join(' ')}`));
+      const text = new Set(tokens(`${s.tag || ''} ${s.mota} ${s.clipMota} ${s.tags.join(' ')}`));
       let score = q.reduce((a, t) => a + (text.has(t) ? 1 : 0), 0);
       if (score && s.q === 'A') score += 0.5;
       if (score && s.hero) score += 0.5;
@@ -76,7 +76,7 @@ export function rankSegments(segments, query, {limit = 220} = {}) {
 
 // Danh sách gọn cho AI: mỗi dòng một đoạn.
 export function segmentsForPrompt(segs) {
-  return segs.map((s) => `${s.id} | ${s.dur.toFixed(1)}s | ${s.q}${s.hero ? '★' : ''}${s.doc ? ' dọc' : ''} | ${s.mota}${s.stage ? ` | ${s.stage}` : ''}${s.result ? ' | KẾT QUẢ' : ''}`).join('\n');
+  return segs.map((s) => `${s.id} | ${s.dur.toFixed(1)}s | ${s.q}${s.hero ? '★' : ''}${s.doc ? ' dọc' : ''} | ${s.tag ? `${s.tag}${s.tagMine ? ' (anh Bin đặt tên, tin tên này hơn mô tả)' : ''}: ` : ''}${s.mota}${s.stage ? ` | ${s.stage}` : ''}${s.result ? ' | KẾT QUẢ' : ''}`).join('\n');
 }
 
 // Tóm tắt kho theo thẻ chủ đề (để Họp biết kho có gì mà không cần danh sách dài).

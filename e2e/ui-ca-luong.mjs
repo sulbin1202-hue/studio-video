@@ -145,8 +145,8 @@ await rail(4);
 await w.click('#ordAuto');
 await w.waitForTimeout(500);
 await shot('thu-tu');
-check((await w.textContent('.chips')).includes('Thực hiện'), 'bước 4 có bộ lọc vai trò cảnh dùng chung');
-check(!(await w.textContent('.ords')).includes('Bật máy'), 'bước 4 không còn giai đoạn riêng của video lắp máy');
+check((await w.$$('[data-ofilter^="#"]')).length > 1 && !(await w.$('.ord-n:text-is("Chưa có tên")')), 'bước 4: cảnh nào cũng có tên AI đặt, lọc theo tên');
+check(!/Thực hiện, thao tác|Chuẩn bị, trước khi làm/.test(await w.textContent('#pjPane')), 'bước 4 không còn nhãn vai trò cố định');
 await w.click('#ordOk');
 await w.waitForTimeout(500);
 

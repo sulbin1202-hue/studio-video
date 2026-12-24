@@ -126,3 +126,4 @@ Trạng thái: Not Started / Planned / In Progress / Implemented / Tested / Acce
 | UI22-02 | Xếp thứ tự và gắn vai trò cho nhiều cảnh một lần, máy xếp sẵn sau khi đọc | ui/project.js, studio.mjs | Lệnh 24/12 | e2e/nhan-vien, source-gap.test | Tested (cloud Linux) |
 | UI22-03 | 8 nhân viên 3D nối thật với nền app, đồng nhất mọi màn | core/crew.mjs, academy.mjs, ui/marketing-3d | Lệnh 24/12 | crew.test, e2e/nhan-vien | Tested (cloud Linux) |
 | UI22-04 | Clip 1 đến 2 giây trích được ảnh; khoảng chưa đọc xử lý bằng một nút; dự án kẹt tự hết | media.mjs, doc.mjs | Lệnh 24/12 | source-gap.test, e2e/nhan-vien | Tested (cloud Linux, clip tự tạo) |
+| UI22-05 | AI tự đặt tên từng cảnh theo nội dung video, anh chỉ sửa chỗ sai | core/ten-canh.mjs, doc.mjs, nguon.mjs, studio.mjs, ui/project.js | Lệnh 24/12 18:12 | ten-canh.test, e2e/ten-canh | Tested (cloud Linux, AI giả) |

@@ -12,6 +12,7 @@ import {callKey} from './gate.mjs';
 import {sourceGapIssues} from './gates.mjs';
 
 import {STAGES, STAGE_IDS, normStage, isResult} from './vai-tro.mjs';
+import {TAG_RULE, cleanTag, sameNamer} from './ten-canh.mjs';
 export {STAGES, LEGACY_STAGE, normStage, isResult} from './vai-tro.mjs';
 
 const stageRank = (id) => {
@@ -83,15 +84,15 @@ export const READ_SCHEMA = {
             type: 'array',
             items: {
               type: 'object',
-              properties: {from: {type: 'number'}, to: {type: 'number'}, mota: {type: 'string'}, stage: {type: 'string', enum: STAGE_IDS}, q: {type: 'string', enum: ['A', 'B', 'C']}, result: {type: 'boolean'}},
-              required: ['from', 'to', 'mota', 'stage', 'q'],
+              properties: {from: {type: 'number'}, to: {type: 'number'}, tag: {type: 'string'}, mota: {type: 'string'}, stage: {type: 'string', enum: STAGE_IDS}, q: {type: 'string', enum: ['A', 'B', 'C']}, result: {type: 'boolean'}},
+              required: ['from', 'to', 'tag', 'mota', 'stage', 'q'],
             },
           },
         },
         required: ['key', 'doan'],
       },
     },
-    kho: {type: 'array', items: {type: 'object', properties: {id: {type: 'string'}, stage: {type: 'string', enum: STAGE_IDS}, result: {type: 'boolean'}}, required: ['id', 'stage']}},
+    kho: {type: 'array', items: {type: 'object', properties: {id: {type: 'string'}, tag: {type: 'string'}, stage: {type: 'string', enum: STAGE_IDS}, result: {type: 'boolean'}}, required: ['id', 'tag', 'stage']}},
   },
   required: ['story', 'clips', 'kho'],
 };
@@ -173,6 +174,7 @@ function readPrompt(ctx, p, batch, k, n) {
     `Việc của bước ĐỌC SOURCE${n > 1 ? ` (phần ${k + 1}/${n})` : ''}: hiểu footage anh vừa quay cho dự án này và trình tự thật của nó, đúng với chủ đề của dự án (xem "Ý tưởng của anh"), không mặc định đây là video lắp máy.`,
     `Mỗi tấm ảnh ghép có ${SHEET_COLS}x${SHEET_ROWS} ô, đọc từ trái sang phải, trên xuống dưới, mỗi ô cách nhau ${SHEET_EVERY} giây (ô đầu là giây bắt đầu của tấm). Dùng công cụ Read mở TỪNG tấm.`,
     '1. clips: với mỗi clip, chia ĐÚNG khoảng giây của phần này thành các đoạn liền mạch 2-12 giây, phủ hết khoảng đó (from, to tính bằng giây trong clip). mota: thấy gì trong hình, cụ thể (tay làm gì, vật gì, chữ đọc được). q: A đẹp rõ, B dùng được, C lỗi (mờ, rung, che, tối).',
+    `   tag = ${TAG_RULE.join(' ')}`,
     `   stage = VAI TRÒ của đoạn trong câu chuyện của video này (không phải tên bước kỹ thuật). Chọn đúng một:\n${STAGES.map((s) => `   - ${s.id}: ${s.label}. ${s.hint}.`).join('\n')}\n   Đoạn có tay đang thao tác thì là thuc-hien, kể cả khi đồ vật đã đẹp hoặc đã sáng đèn. Chỉ quay đồ vật đứng yên để khoe thì là chi-tiet hoặc ket-qua.`,
     '   result=true CHỈ khi đoạn để lộ điều video định giữ tới cuối mới tiết lộ: thành phẩm hoàn chỉnh sau khi làm, cảnh "sau" của so sánh trước/sau, kết quả đo/test cuối, kết luận. Video review hoặc giới thiệu một sản phẩm có sẵn (không có màn tiết lộ) thì result=false. Không chắc thì false. stage=ket-qua luôn đi với result=true.',
     'Không bịa thứ không thấy trong hình. Không chắc thì ghi "không rõ".',
@@ -237,7 +239,7 @@ export function planRead(ctx, p, {projDir}) {
 function cleanDoan(list, dur) {
   const least = Math.min(0.5, dur > 0 ? dur : 0.5) - 1e-6; // clip ngắn hơn nửa giây: cả clip là một đoạn
   const raw = (list || [])
-    .map((d) => ({from: Math.max(0, Number(d.from) || 0), to: Math.min(dur || 1e9, Number(d.to) || 0), mota: String(d.mota || '').slice(0, 300), stage: normStage(d.stage) || 'phu', q: ['A', 'B', 'C'].includes(d.q) ? d.q : 'B', result: isResult(d.stage, d.result)}))
+    .map((d) => ({from: Math.max(0, Number(d.from) || 0), to: Math.min(dur || 1e9, Number(d.to) || 0), mota: String(d.mota || '').slice(0, 300), ...(cleanTag(d.tag) ? {tag: cleanTag(d.tag)} : {}), stage: normStage(d.stage) || 'phu', q: ['A', 'B', 'C'].includes(d.q) ? d.q : 'B', result: isResult(d.stage, d.result)}))
     .filter((d) => d.to - d.from >= least)
     .sort((a, b) => a.from - b.from);
   const out = [];
@@ -264,23 +266,25 @@ export function applyRead(p, results, {now = Date.now()} = {}) {
   const list = Array.isArray(results) ? results : [results];
   const n = nguonOf(p);
   const doanBy = new Map();
+  // Các phần đọc riêng có thể viết cùng một tên hơi khác nhau: gộp về một cách viết.
+  const same = sameNamer();
   for (const st of list) for (const c of st?.clips || []) doanBy.set(c.key, [...(doanBy.get(c.key) || []), ...(c.doan || [])]);
   const clips = n.clips.map((c) => {
     // Clip có trong dự án mà lượt đọc không trả đoạn nào: giữ nguyên, phần chưa đọc của nó là lỗ (coverageOf).
     if (c.kind !== 'file' || !doanBy.has(c.key)) return c;
     const kept = closeRounding(cleanDoan(doanBy.get(c.key), c.dur), c.dur || 0).slice(0, MAX_DOAN);
     // Số thứ tự: đoạn đọc được giữ số 1..k như trước, đoạn "chưa đọc" đánh số tiếp sau (không làm đổi số của đoạn đã đọc).
-    return withUnread({...c, doan: []}, kept.map((d, i) => ({...d, n: i + 1})));
+    return withUnread({...c, doan: []}, kept.map((d, i) => ({...d, ...(d.tag ? {tag: same(d.tag)} : {}), n: i + 1})));
   });
   const coverage = coverageOf(clips);
   const {gaps, gapSec, total} = coverage;
   const seg = {...(p.marks?.seg || {})};
-  for (const st of list) for (const k of st?.kho || []) if (k.id) seg[k.id] = {...(seg[k.id] || {}), stage: normStage(k.stage) || 'phu', result: isResult(k.stage, k.result)};
+  for (const st of list) for (const k of st?.kho || []) if (k.id) seg[k.id] = {...(seg[k.id] || {}), ...(same(k.tag) ? {tagAi: same(k.tag)} : {}), stage: normStage(k.stage) || 'phu', result: isResult(k.stage, k.result)};
   const story = list.map((st) => String(st?.story || '').trim()).filter(Boolean).join(' ').slice(0, 3000);
   const next = {...p, nguon: {...n, clips}, marks: {order: [], seg}, read: {at: now, story, coverage}, readDraft: null};
   const count = clips.reduce((a, c) => a + (c.doan?.filter((d) => !d.unread).length || 0), 0);
   const gapNote = gaps.length ? ` CÒN ${gaps.length} khoảng chưa đọc (${Math.round(gapSec)} giây / ${Math.round(total)} giây): anh đọc lại hoặc ghi lý do chấp nhận trước khi viết kịch bản.` : ` Phủ đủ ${Math.round(total)} giây source.`;
-  return {...addLog(next, 'Phòng Hình ảnh', `Đọc source${list.length > 1 ? ` (${list.length} phần)` : ''}: chia ${count} đoạn, gắn vai trò cảnh.${gapNote}`), step: Math.max(p.step, 4), busy: '', error: ''};
+  return {...addLog(next, 'Phòng Hình ảnh', `Đọc source${list.length > 1 ? ` (${list.length} phần)` : ''}: chia ${count} đoạn, đặt tên từng cảnh.${gapNote}`), step: Math.max(p.step, 4), busy: '', error: ''};
 }
 
 // Đánh lại các đoạn "chưa đọc" của một clip theo đúng các lỗ hiện tại. Đoạn đã đọc giữ nguyên số (thứ tự anh xếp trỏ vào số đó).
@@ -329,13 +333,14 @@ export function applyMissing(p, results, {now = Date.now()} = {}) {
   const by = new Map();
   for (const st of results) for (const c of st?.clips || []) by.set(c.key, [...(by.get(c.key) || []), ...(c.doan || [])]);
   let added = 0;
+  const same = sameNamer(n.clips.flatMap((c) => (c.doan || []).map((d) => d.tag).filter(Boolean)));
   const clips = n.clips.map((c) => {
     if (c.kind !== 'file' || !by.has(c.key)) return c;
     const read = (c.doan || []).filter((d) => !d.unread);
     const fresh = cleanDoan(by.get(c.key), c.dur);
     const least = Math.min(0.5, c.dur || 0.5) - 1e-6;
     let k = Math.max(0, ...(c.doan || []).map((d) => d.n));
-    const fill = gapsOf(read, c.dur || 0).flatMap((g) => fresh.map((d) => ({...d, from: Math.max(d.from, g.from), to: Math.min(d.to, g.to)})).filter((d) => d.to - d.from >= least)).map((d) => ({...d, n: ++k}));
+    const fill = gapsOf(read, c.dur || 0).flatMap((g) => fresh.map((d) => ({...d, from: Math.max(d.from, g.from), to: Math.min(d.to, g.to)})).filter((d) => d.to - d.from >= least)).map((d) => ({...d, ...(d.tag ? {tag: same(d.tag)} : {}), n: ++k}));
     added += fill.length;
     return withUnread(c, closeRounding([...read, ...fill].sort((a, b) => a.from - b.from), c.dur || 0));
   });
@@ -410,6 +415,8 @@ export function setMarks(p, {order, seg}) {
       m.seg[id] = {
         ...cur,
         ...(v.stage !== undefined ? {stage: normStage(v.stage) || (v.stage === '' ? '' : 'phu')} : {}),
+        // Để trống là trả về tên AI đặt.
+        ...(v.tag !== undefined ? {tag: cleanTag(v.tag)} : {}),
         ...(v.result !== undefined ? {result: !!v.result} : {}),
         ...(v.skip !== undefined ? {skip: !!v.skip} : {}),
       };
@@ -444,6 +451,8 @@ export async function refineSegment(ctx,p,id){
  const next=structuredClone(p);
  const d=next.nguon.clips.find(x=>x.key===seg.clip).doan.find(x=>x.n===seg.n);
  d.mota=evidence.map(x=>x.mota).join(' ').slice(0,500);
+ const tag=cleanTag(evidence.find(x=>x.tag)?.tag);
+ if(tag)d.tag=sameNamer(ctx.library.map(x=>x.tag).filter(Boolean))(tag);
  d.analysis={method:'sheet',model:call.model,at:Date.now(),from:seg.from,to:seg.to,images:call.images};
  next.approvedAt=0;next.reviewAt=0;next.approval={};
  return next;

@@ -2,6 +2,9 @@
 
 | ID | Mức | Vấn đề | Phase sửa |
 |---|---|---|---|
+| UI22-e | Observation | Chưa đo AI thật đặt tên đúng bao nhiêu phần trăm trên footage của anh. AI xem ảnh ghép nhiều ô nhỏ nên linh kiện nhỏ có thể gọi sai | thử trên dự án thật |
+| UI22-f | Minor | Source dài đọc nhiều phần: hai phần có thể gọi cùng một việc bằng hai tên khác nghĩa chữ (Gắn RAM, Lắp RAM). App chỉ tự gộp khác hoa thường, dấu câu; còn lại gộp bằng nút Đổi tên | theo góp ý |
+| UI22-g | Minor | Dự án đang đọc dở bằng bản cũ sẽ đọc lại từ đầu vì đề bài gửi AI đã đổi. Hộp ước tính báo trước | chấp nhận |
 | UI22-a | Minor | Phòng 3D cần card đồ họa hỗ trợ WebGL2. Máy không có thì phòng báo rõ, dải tám nhân viên vẫn đủ việc | theo máy thật |
 | UI22-b | Minor | Màn nhỏ dưới 1250 px: dải nhân viên ẩn chức danh, chỉ còn tên và trạng thái | theo góp ý |
 | UI22-c | Observation | Công cụ nâng cao (Mục tiêu và nguồn, Bàn dựng, Phòng học, Đăng YouTube, Lịch sử) giữ cách trình bày cũ, chưa thiết kế lại | chờ anh góp ý |

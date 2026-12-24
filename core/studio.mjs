@@ -36,15 +36,17 @@ import {indexSegments, analyze, buildTimeline} from './script.mjs';
 import {buildPostText, PLATFORMS, accountUrl} from './platforms.mjs';
 import {loadLog, summarize} from './quota.mjs';
 import {createGate} from './gate.mjs';
+import {planNames, runNames, renamePatch} from './ten-canh.mjs';
 import {setLength, lengthOf} from './settings.mjs';
 import {durationBudget} from './budget.mjs';
 import {productionOf, durationLedger, capabilityNotices, CAPABILITIES, TRANSITIONS, EFFECTS, SPEEDS, PROFILE_LABEL, SOURCE_POLICIES, RENDER_TOLERANCE_SEC} from './production.mjs';
 
-export const AI_STEPS = ['doc', 'hop', 'kich-ban', 'sua'];
+export const AI_STEPS = ['doc', 'ten', 'hop', 'kich-ban', 'sua'];
 const RUN_LABEL = {
   refine:'Đọc lại đoạn nguồn đã chọn...',
   employee:'Đang xử lý việc được giao...',
-  doc: 'Phòng Hình ảnh đang xem footage, chia đoạn và gắn giai đoạn...',
+  doc: 'Phòng Hình ảnh đang xem footage, chia đoạn và đặt tên cảnh...',
+  ten: 'Đang đặt tên cho từng cảnh...',
   hop: 'Các phòng đang họp đưa phương án...',
   'kich-ban': 'Phòng Biên kịch đang viết kịch bản từng chương, chọn hình trong footage của dự án...',
   sua: 'Phòng Biên kịch đang sửa kịch bản...',
@@ -202,7 +204,7 @@ export function createStudio(deps) {
     if (!ctx.frames.has(s.clip)) ctx.frames.set(s.clip, listFrames(framesDir(ctx.projDir, s.clip)).thumbs);
     return thumbAt(ctx.frames.get(s.clip), s.from);
   }
-  const segView = (ctx, s) => ({id: s.id, clip: s.clip, mota: s.mota, dur: s.dur, from: s.from, to: s.to, q: s.q, stage: s.stage || '', result: !!s.result, skip: !!s.skip, abs: !!s.abs, thumb: fileUrl(s.abs ? fileThumb(ctx, s) : thumbPath(ctx.engineDir, s)), video: fileUrl(segFile(ctx, s))});
+  const segView = (ctx, s) => ({id: s.id, clip: s.clip, mota: s.mota, tag: s.tag || '', tagMine: !!s.tagMine, unread: !!s.unread, dur: s.dur, from: s.from, to: s.to, q: s.q, stage: s.stage || '', result: !!s.result, skip: !!s.skip, abs: !!s.abs, thumb: fileUrl(s.abs ? fileThumb(ctx, s) : thumbPath(ctx.engineDir, s)), video: fileUrl(segFile(ctx, s))});
   const previewUrl = (ctx, c) => fileUrl(path.join(framesDir(ctx.projDir, c.key), 'preview.mp4')) || fileUrl(c.file);
 
   function nguonView(ctx, p) {
@@ -434,6 +436,10 @@ export function createStudio(deps) {
       const calls = pendingReads(ctx, p, {projDir: ctx.projDir, only});
       return calls.length ? {ok: true, calls} : {ok: false, error: only ? 'Phần còn thiếu không có ảnh để đọc (clip hỏng hoặc file không còn). Anh bấm “Không dùng phần này” để đi tiếp.' : 'Không có clip nào để đọc.'};
     }
+    if (step === 'ten') {
+      const calls = planNames(ctx, p);
+      return calls.length ? {ok: true, calls} : {ok: false, error: 'Cảnh nào cũng đã có tên.'};
+    }
     if (step === 'giong') {
       if (!p.script) return {ok: false, error: 'Chưa có kịch bản.'};
       // Video không lời: không có bước giọng, không gọi ElevenLabs, không tốn credit (không phải lỗi).
@@ -514,6 +520,7 @@ export function createStudio(deps) {
           }
           const gctx = {...ctx, ai};
           if (step === 'doc') return {project: autoOrder(ctx, await runReads(gctx, p, {projDir: ctx.projDir, only: request === READ_MISSING ? READ_MISSING : ''}))};
+          if (step === 'ten') return {project: await runNames({...gctx, libraryOf: (q) => librarySegments(q, ctx.allSegments)}, p)};
           if (step === 'giong') return {project: await runVoiceStep(ctx, p, only, safePay)};
           return {project: await runPlanned(gctx, p, step, {request})};
         });
@@ -789,7 +796,7 @@ export function createStudio(deps) {
     skipRead: ({channelId, id}) => mutate(channelId, id, (p) => skipRead(p, {now: now()})),
 
     // Bước 4: thứ tự.
-    orderSet: ({channelId, id, order, seg}) => mutate(channelId, id, (p) => setMarks(p, {order, seg})),
+    orderSet: ({channelId, id, order, seg}) => mutate(channelId, id, (p, ctx) => setMarks(p, {order, seg: seg && renamePatch(ctx.library, seg)})),
     orderAuto: ({channelId, id}) => mutate(channelId, id, (p, ctx) => setMarks(p, {order: orderOf(ctx, p)})),
     orderConfirm: ({channelId, id}) => mutate(channelId, id, (p, ctx) => confirmOrder(p, ctx.library.map((s) => s.id), {now: now()})),
 

@@ -19,7 +19,7 @@ export const FLOW = Object.freeze([
   {id: 'xuat', label: 'Xuất và đăng', steps: [11, 12, 13]},
 ]);
 // Việc nền → những người cùng làm. Người đầu là người chịu trách nhiệm (ghi vào sổ việc).
-const TEAM = Object.freeze({refine: [2], doc: [2], local: [2], 'lay-loi': [1], hop: [1, 3, 4], 'kich-ban': [3, 4], sua: [3], giong: [6], render: [5], phim: [5], mau: [5]});
+const TEAM = Object.freeze({refine: [2], doc: [2], ten: [2], local: [2], 'lay-loi': [1], hop: [1, 3, 4], 'kich-ban': [3, 4], sua: [3], giong: [6], render: [5], phim: [5], mau: [5]});
 export const teamOf = (type, role = 0) => (role ? [role] : TEAM[type] || [2]);
 
 const n = (x) => Number(x || 0).toLocaleString('vi-VN');

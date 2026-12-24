@@ -234,12 +234,12 @@
         const st = prepState(p);
         const gaps = v.gapAccepted ? [] : v.coverage?.gaps || [];
         if (st.missing) return todo(`Còn ${st.missing} clip chưa lấy ảnh`, 'Máy tự làm, miễn phí.', {id: 'docPrep', label: 'Lấy ảnh từ clip'});
-        if (!p.read) return todo('Để Tuấn xem cảnh', 'Tuấn nhìn ảnh, chia cảnh, mô tả và xếp thứ tự giúp anh. App báo trước tốn bao nhiêu lượt AI rồi mới chạy.', {id: 'docRun', label: 'Xem cảnh bằng AI'}, {id: 'docSkip', label: 'Tôi tự xếp, không dùng AI'});
+        if (!p.read) return todo('Để Tuấn xem cảnh', 'Tuấn nhìn ảnh, chia cảnh, đặt tên từng cảnh và xếp thứ tự giúp anh. App báo trước tốn bao nhiêu lượt AI rồi mới chạy.', {id: 'docRun', label: 'Xem cảnh bằng AI'}, {id: 'docSkip', label: 'Tôi tự xếp, không dùng AI'});
         if (gaps.length) return todo(`Còn ${gaps.length} chỗ chưa xem được (${Math.round(v.coverage.gapSec)} giây trong ${fmt(v.coverage.total)})`, 'Bỏ các chỗ này cũng được, phần còn lại vẫn dựng bình thường. Muốn dùng thì cho đọc nốt.', {id: 'gapSkip', label: 'Không dùng phần này'}, {id: 'docMissing', label: 'Đọc nốt phần thiếu'});
         return done('Đã xem xong cảnh quay', 4, [{id: 'docRun', label: 'Xem lại bằng AI', cls: 'ghost'}]);
       }
       case 4:
-        if (p.step <= 4) return todo('Thứ tự đã xếp sẵn, anh xem lại', 'Đúng rồi thì bấm nút. Chưa đúng thì kéo cảnh tới chỗ khác, hoặc chọn nhiều cảnh rồi sửa một lần.', {id: 'ordOk', label: 'Dùng thứ tự này →'});
+        if (p.step <= 4) return todo('Tên và thứ tự cảnh đã có sẵn, anh xem lại', 'Tên cảnh do AI đặt, sai chỗ nào thì bấm vào tên để sửa. Kéo cảnh để đổi chỗ. Đúng hết rồi thì bấm nút.', {id: 'ordOk', label: 'Dùng thứ tự này →'});
         return done('Đã chốt thứ tự cảnh', 5, [{id: 'ordOk', label: 'Chốt lại thứ tự', cls: 'ghost'}]);
       case 5:
         if (v.coverage?.gaps?.length && !v.gapAccepted) return {...todo('Còn cảnh chưa xem', 'Quyết định các chỗ chưa xem ở bước Xem cảnh rồi mới họp được.'), who: 2, go: 3};
@@ -514,7 +514,7 @@
         (c) => `<div class="src ${c.missing ? 'bad' : ''}">
           <div class="src-img">${c.thumb ? `<img alt="" src="${esc(c.thumb)}" data-hover="${esc(c.video)}">` : `<div class="noimg small">${c.kind === 'file' ? 'đang lấy ảnh...' : ''}</div>`}</div>
           <div class="src-b"><b>${esc(c.name)}</b><span class="pill">${c.kind === 'kho' ? 'kho cũ' : 'mới quay'}</span>
-            <div class="muted small">${c.dur ? fmt(c.dur) : 'đang đo...'} · ${c.segs} đoạn${c.missing ? ' · <span class="bad-t">không thấy file</span>' : ''}</div>
+            <div class="muted small">${c.dur ? fmt(c.dur) : 'đang đo...'} · ${c.segs} đoạn${c.missing ? ' · <span class="bad-t">không thấy file</span>' : ''}</div>${((x) => (x ? `<div class="src-k">${x}</div>` : ''))(clipTags(p, p.nguon.clips.find((x) => x.key === c.key) || {}))}
             ${c.kind === 'file' ? `<input data-mota="${esc(c.key)}" value="${esc(c.mota)}" placeholder="Ghi ngắn clip này quay gì (không bắt buộc)">` : `<div class="small">${esc(c.mota)}</div>`}
           </div><button class="ghost small" data-rm="${esc(c.key)}" ${dis()}>Bỏ</button></div>`,
       )
@@ -522,6 +522,9 @@
     return `<div class="row"><button class="ghost" id="addFiles" ${dis()}>＋ Chọn từng clip</button><button class="ghost" id="addKho" ${dis()}>＋ Lấy từ kho (${n.khoTotal} clip)</button><span class="grow"></span><span class="muted small">Rê chuột vào ảnh để xem thử</span></div>
       <div class="srcs">${cards || '<p class="muted empty">Chưa có clip nào.</p>'}</div>`;
   }
+
+  // Tên các cảnh trong một clip, tên anh sửa thắng tên AI đặt.
+  const clipTags = (p, c) => tagsOf((c.doan || []).map((d) => ({tag: p.marks?.seg?.[`${c.key}#${String(d.n).padStart(2, '0')}`]?.tag || d.tag}))).map(([t]) => `<span class="k">${esc(t)}</span>`).join(' ');
 
   // ---- 3. Xem cảnh ----
   function docPanel(v) {
@@ -537,27 +540,38 @@
       : '';
     return `${p.read?.story ? `<div class="box sub"><b>Tuấn thấy trong cảnh quay</b><p>${esc(p.read.story)}</p></div>` : ''}${gapHtml}
       ${p.read ? `<div class="box sub budget ${v.budget.status}"><b>Đủ cảnh cho độ dài anh đặt?</b><p>${esc(v.budget.text)}</p>${v.budget.choices.length ? `<ul>${v.budget.choices.map((c) => `<li>${esc(c.label)}</li>`).join('')}</ul>` : ''}</div>` : ''}
-      <details class="box sub" ${p.read ? '' : 'open'}><summary>Từng clip (${raw.length})</summary><table class="khung"><tr><th>Clip</th><th>Độ dài</th><th>Ảnh</th><th>Số cảnh</th></tr>${raw
-        .map((c) => `<tr><td>${esc(c.name)}</td><td>${c.dur ? fmt(c.dur) : '-'}</td><td>${cell(c)}</td><td>${c.doan?.length || '-'}</td></tr>`)
+      <details class="box sub" open><summary>Từng clip (${raw.length})</summary><table class="khung"><tr><th>Clip</th><th>Độ dài</th><th>Ảnh</th><th>Trong clip có</th></tr>${raw
+        .map((c) => `<tr><td>${esc(c.name)}</td><td>${c.dur ? fmt(c.dur) : '-'}</td><td>${cell(c)}</td><td>${clipTags(p, c) || (c.doan?.length ? `${c.doan.length} cảnh` : '-')}</td></tr>`)
         .join('') || '<tr><td colspan="4" class="muted">Chỉ dùng clip từ kho, đã có mô tả sẵn.</td></tr>'}</table></details>`;
   }
 
   // ---- 4. Thứ tự: lưới ảnh, chọn nhiều cảnh rồi sửa một lần ----
-  // Lọc theo vai trò chỉ ẩn/hiện ô, không đổi thứ tự (kéo thả vẫn tính trên toàn bộ danh sách).
+  // Tên cảnh do AI đặt theo từng video (core/ten-canh.mjs), không có danh sách cố định. Lọc theo tên chỉ ẩn/hiện ô, không
+  // đổi thứ tự (kéo thả vẫn tính trên toàn bộ danh sách). ordFilter: '' tất cả, '#tên' một tên, '?' chưa có tên, 'res', 'skip'.
   let ordFilter = '';
+  // Tên theo thứ tự xuất hiện trong video, kèm số cảnh.
+  const tagsOf = (list) => [...list.reduce((m, s) => (s.tag ? m.set(s.tag, (m.get(s.tag) || 0) + 1) : m), new Map())];
+  const hue = (i) => `t-${i % 8}`;
   function orderPanel(v) {
-    const label = new Map(v.stages.map((s) => [s.id, s.label]));
-    const shown = (s) => !ordFilter || (ordFilter === 'res' ? s.result : ordFilter === 'none' ? !s.stage : ordFilter === 'skip' ? s.skip : s.stage === ordFilter);
+    const tags = tagsOf(v.library);
+    const color = new Map(tags.map(([t], i) => [t, hue(i)]));
+    if (ordFilter[0] === '#' && !color.has(ordFilter.slice(1))) ordFilter = '';
+    const shown = (s) => !ordFilter || (ordFilter === 'res' ? s.result : ordFilter === '?' ? !s.tag : ordFilter === 'skip' ? s.skip : '#' + s.tag === ordFilter);
     const count = (f) => v.library.filter(f).length;
-    const chip = (id, text, n) => (n ? `<button class="chip ${id ? 'k-' + id : ''} ${ordFilter === id ? 'on' : ''}" data-ofilter="${esc(id)}">${esc(text)} <b>${n}</b></button>` : '');
+    const chip = (id, text, n, cls = '') => (n ? `<button class="chip ${cls} ${ordFilter === id ? 'on' : ''}" data-ofilter="${esc(id)}">${esc(text)} <b>${n}</b></button>` : '');
+    const blank = count((s) => !s.tag && !s.unread);
     const tiles = v.library
       .map((s, i) => `<div class="ord ${s.skip ? 'skip' : ''} ${shown(s) ? '' : 'hidden'} ${cur.picked.has(s.id) ? 'on' : ''}" draggable="true" data-ord="${esc(s.id)}" title="${esc(`${s.mota}\n${s.clip}, giây ${Math.round(s.from)} đến ${Math.round(s.to)}`)}">
         <div class="ord-i"><img alt="" loading="lazy" draggable="false" src="${esc(s.thumb)}" data-hover="${esc(s.video)}#t=${s.from}"><i>${i + 1}</i><em>${s.dur.toFixed(1)}s</em>${s.skip ? '<strong>Đã bỏ</strong>' : ''}</div>
-        <div class="ord-t">${esc(s.mota)}</div><div class="ord-k"><span class="k k-${s.stage || 'none'}">${esc(label.get(s.stage) || 'Chưa rõ')}</span>${s.result ? '<span class="k k-res">Lộ kết quả</span>' : ''}</div></div>`)
+        <button class="ord-n ${color.get(s.tag) || ''}" data-oname="${esc(s.id)}" title="Bấm để sửa tên" ${dis()}>${esc(s.tag || 'Chưa có tên')}</button>
+        <div class="ord-t">${esc(s.mota)}</div>${s.result ? '<div class="ord-k"><span class="k k-res">Lộ kết quả</span></div>' : ''}</div>`)
       .join('');
-    return `<div class="row chips">${chip('', 'Tất cả', v.library.length)}${v.stages.map((s) => chip(s.id, s.label, count((x) => x.stage === s.id))).join('')}${chip('none', 'Chưa rõ', count((x) => !x.stage))}${chip('res', 'Lộ kết quả', count((x) => x.result))}${chip('skip', 'Đã bỏ', count((x) => x.skip))}<span class="grow"></span><button class="ghost small" id="ordAll">Chọn hết</button><button class="ghost small" id="ordAuto" ${dis()}>Để máy xếp lại</button></div>
+    const only = ordFilter[0] === '#' ? ordFilter.slice(1) : '';
+    return `${blank ? `<div class="row nameless"><span>${blank === v.library.length ? 'Các cảnh này chưa có tên.' : `Còn ${blank} cảnh chưa có tên.`} AI đặt tên theo mô tả đã có, anh xem lại chỗ nào sai thì sửa.</span><button class="ghost" id="nameRun" ${dis()}>Để AI đặt tên</button></div>` : ''}
+      <div class="row chips">${chip('', 'Tất cả', v.library.length)}${tags.map(([t, n]) => chip('#' + t, t, n, color.get(t))).join('')}${chip('?', 'Chưa có tên', count((x) => !x.tag))}${chip('res', 'Lộ kết quả', count((x) => x.result), 'k-res')}${chip('skip', 'Đã bỏ', count((x) => x.skip), 'k-skip')}<span class="grow"></span>${only ? `<button class="ghost small" id="ordRename" ${dis()}>Đổi tên “${esc(only)}”</button>` : ''}<button class="ghost small" id="ordAll">Chọn hết</button><button class="ghost small" id="ordAuto" ${dis()}>Để máy xếp lại</button></div>
       <div class="ords">${tiles || '<p class="muted">Chưa có cảnh nào.</p>'}</div>
-      <div class="bulk hidden" id="ordBulk"><b></b><span>Đổi thành</span>${v.stages.map((s) => `<button class="chip k-${s.id}" data-bstage="${esc(s.id)}" title="${esc(s.hint || '')}">${esc(s.label)}</button>`).join('')}<span class="sep"></span>
+      <div class="bulk hidden" id="ordBulk"><b></b><form id="nameForm"><input id="nameIn" maxlength="40" placeholder="Gõ tên cảnh"><button class="primary small" ${dis()}>Đặt tên</button></form>
+        ${tags.length ? `<div class="bulk-tags">${tags.map(([t]) => `<button class="chip ${color.get(t)}" data-btag="${esc(t)}" ${dis()}>${esc(t)}</button>`).join('')}</div>` : ''}
         <button class="ghost small" data-bdo="res" title="Cảnh để lộ thành phẩm. Kịch bản chỉ dùng ở cuối video.">Lộ kết quả</button><button class="ghost small" data-bdo="unres">Không lộ</button><button class="ghost small" data-bdo="skip">Bỏ cảnh</button><button class="ghost small" data-bdo="use">Dùng lại</button><button class="ghost small" data-bdo="top">Lên đầu</button><button class="ghost small" data-bdo="end">Xuống cuối</button><button class="ghost small" data-bdo="none">Bỏ chọn</button></div>`;
   }
 
@@ -965,7 +979,36 @@
       ordFilter = b.dataset.ofilter;
       render();
     }));
-    $$('[data-bstage]').forEach((b) => b.addEventListener('click', () => save({stage: b.dataset.bstage})));
+    // Đặt tên: bấm thẳng vào tên trên ô, hoặc chọn nhiều cảnh rồi gõ / bấm một tên đã có.
+    const naming = (ids) => {
+      picked.clear();
+      ids.forEach((id) => picked.add(id));
+      bar();
+      const names = new Set(ids.map((id) => v.library.find((s) => s.id === id)?.tag || ''));
+      $('#nameIn').value = names.size === 1 ? [...names][0] : '';
+      $('#nameIn').focus();
+      $('#nameIn').select();
+    };
+    const setName = async (tag) => {
+      const n = picked.size;
+      const r = await save({tag});
+      if (!r?.project) return;
+      picked.clear();
+      if (ordFilter[0] === '#' || ordFilter === '?') ordFilter = '';
+      render();
+      toast(tag ? `Đã đặt tên “${tag[0].toLocaleUpperCase('vi') + tag.slice(1)}” cho ${n} cảnh.` : `Đã trả ${n} cảnh về tên AI đặt.`, 'ok');
+    };
+    $('#nameRun')?.addEventListener('click', () => runAi('ten'));
+    $$('[data-oname]').forEach((b) => b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      naming([b.dataset.oname]);
+    }));
+    $('#ordRename')?.addEventListener('click', () => naming(v.library.filter((s) => '#' + s.tag === ordFilter).map((s) => s.id)));
+    $('#nameForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      setName($('#nameIn').value.trim());
+    });
+    $$('[data-btag]').forEach((b) => b.addEventListener('click', () => setName(b.dataset.btag)));
     $$('[data-bdo]').forEach((b) => b.addEventListener('click', () => {
       const op = b.dataset.bdo;
       if (op === 'none') {

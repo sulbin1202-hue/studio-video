@@ -75,3 +75,4 @@ Laptop: `ui/server.js` → IPC `server:*` (main.mjs) → `core/server-control.mj
 
 - **Bảng nhân viên** (`core/crew.mjs`, 2.2.0): `crewOf(project, việc nền)` → 8 dòng; `nextOf` → việc anh cần làm; `flowOf` → 6 chặng. `studio.get()` trả `crew`, `next`, `flow`; `studio.list()` trả `stage`, `next`, `cover`. Giao diện và phòng 3D chỉ đọc, không tự suy.
 - **Màn dự án** (`ui/project.js`): khung cố định (chặng, nhân viên, phòng 3D, việc tiếp theo, nội dung bước). Tiến độ việc nền chỉ thay phần khung; nội dung bước vẽ lại khi dữ liệu đổi và anh không gõ dở. Phòng 3D là iframe `marketing-3d/index.html#embed`, nhận `{crew, heavy}` qua `BinOffice.connect().receive()`, trả vai được bấm qua `officeSelection`.
+- **Tên cảnh** (`core/ten-canh.mjs`, 2.2.0): tên AI ở `nguon.clips[].doan[].tag` (clip kho: `marks.seg[id].tagAi`), tên anh sửa ở `marks.seg[id].tag`. `librarySegments` gộp lại thành `tag` + `tagMine`. Bước AI `ten` (kind `ten-canh`) đi qua cổng chi phí như mọi bước khác.
