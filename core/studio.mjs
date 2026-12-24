@@ -5,6 +5,7 @@ import {sampleMode, sampleView, buildSample, arrangeSample, editSample, undoSamp
 import {randomUUID} from 'node:crypto';
 import {phase,trackCall,stamp,workspace} from './workspace.mjs';
 import {masterHash} from './delivery.mjs';
+import {crewOf, flowOf, nextOf, teamOf} from './crew.mjs';
 // Lõi Bin Studio 1.0: MỌI việc của một dự án đi qua đây, theo đúng 12 bước anh Bin đặt.
 // Giao diện (Electron) chỉ là lớp mỏng gọi các hàm này; test gọi thẳng các hàm này với AI và ElevenLabs giả lập.
 //
@@ -80,6 +81,7 @@ export function createStudio(deps) {
   const busy = new Set();
   const jobs = new Map(); // việc nền đang chạy của từng dự án (để test và lúc tắt app chờ xong)
   const progress = new Map();
+  const running = new Map(); // việc nền đang chạy: loại việc và những người cùng làm (cho bảng nhân viên và phòng 3D)
   const segCache = new Map();
   const healed = new Set();
   // Lệnh ffmpeg đang render, gắn khóa dự án để Dừng chỉ hủy đúng dự án đó (QA10).
@@ -151,12 +153,13 @@ export function createStudio(deps) {
     let p = get(channelId, id);
     const ctx = p && ctxFor(channelId, p);
     if (!ctx) return {ok: false, error: 'Không thấy dự án.'};
-    const role=typeof type==='object'?type.role:({refine:2,doc:2,hop:1,'kich-ban':3,sua:3,giong:6,render:5,phim:5,mau:5})[type]||2;
+    const kind=typeof type==='object'?'employee':type,members=teamOf(kind,type.role),role=members[0];
     if(p.ownerId&&workspace(ctx.projDir,db=>db.prepare("SELECT 1 FROM attempts WHERE status='UNKNOWN_OUTCOME'").get()) && (typeof type==='object'||type in RUN_LABEL))
       return {ok:false,error:'Có giao dịch chưa rõ kết quả. Đối soát trong Studio trước khi gọi tiếp.'};
-    const activeJob=p.ownerId?{id:randomUUID(),type:typeof type==='object'?'employee':type,role}:null;
-    p=save({...p,activeJob,busy:label,error:''});
+    const activeJob=p.ownerId?{id:randomUUID(),type:kind,role}:null;
+    p=save({...p,activeJob,busy:label,error:'',errorRole:undefined});
     busy.add(key);
+    running.set(key,{type:kind,members});
     notify(channelId, id);
     const initial=fn===renderProject?JSON.stringify(p):null;
     const done = (async () => {
@@ -168,6 +171,7 @@ export function createStudio(deps) {
       } catch (e) {
         p = {...p, error: 'Lỗi: ' + e.message};
       }
+      if(p.error)p={...p,errorRole:role};
       try {
       const current=get(channelId,id);
       // STALE: giữ nguyên nội dung mới của dự án, chỉ ghi lỗi + bỏ cờ "đang làm" + đóng job (H1-05).
@@ -175,7 +179,7 @@ export function createStudio(deps) {
         ? (current ? save({...current,activeJob:current.activeJob||p.activeJob,busy:'',error:'STALE: không ghi đè dự án đã đổi.'}) : current)
         : save({...p, busy: ''});
       return out;
-      } finally {busy.delete(key);progress.delete(key);notify(channelId,id);}
+      } finally {busy.delete(key);running.delete(key);progress.delete(key);notify(channelId,id);}
     })();
     jobs.set(key, done);
     return {ok: true, done};
@@ -268,17 +272,24 @@ export function createStudio(deps) {
     const logo = logoOf(ctx);
     const tl = p.tl;
     const vcfg = voiceConfig(ctx.engineDir, ctx.channel);
+    const checks = tl && p.script ? ED.reviewChecks(tl, {segIndex: idx, voice: p.voice, script: p.script, logo, project: p}) : [];
+    const sample = sampleOf(ctx, p);
+    const live = progress.get(keyOf(p.channelId, p.id)) || null;
+    const crew = crewOf(p, {running: running.get(keyOf(p.channelId, p.id)) || null, progress: live, sample, checks, segCount: ctx.segments.length, logo});
     const showLib = (p.step >= 3 && p.step <= 8) || (sampleMode(p) && !!nguonOf(p).confirmedAt);
     return {
       project: p,
       steps: STEPS,
+      crew,
+      flow: flowOf(p, crew),
+      next: nextOf(crew),
       stages: STAGES,
       length: lengthOf(p),
       budget: durationBudget(p, ctx.segments),
       analysis: p.script ? analyze(p.script, {project: p}) : null,
       timeline: p.script ? buildTimeline(p.script, idx, {project: p}) : null,
       production: productionOf(p),
-      sample: sampleOf(ctx, p),
+      sample,
       productionInfo: {profiles: PROFILE_LABEL, sourcePolicies: SOURCE_POLICIES, transitions: TRANSITIONS, effects: EFFECTS, speeds: SPEEDS, capabilities: CAPABILITIES, notices: capabilityNotices(p)},
       duration: durationLedger(p, {segments: ctx.segments}),
       segs,
@@ -292,7 +303,7 @@ export function createStudio(deps) {
       voiceUrls: (p.voice?.beats || []).map((b) => (b?.file ? fileUrl(b.file) : '')),
       voiceReady: !!(vcfg.key && vcfg.voiceId),
       voiceModel: vcfg.model,
-      checks: tl && p.script ? ED.reviewChecks(tl, {segIndex: idx, voice: p.voice, script: p.script, logo, project: p}) : [],
+      checks,
       musics: musicList(ctx).map((f) => ({file: f, name: path.basename(f), url: fileUrl(f)})),
       musicUrl: tl?.music?.file ? fileUrl(tl.music.file) : '',
       renderUrl: p.render?.file ? fileUrl(p.render.file) : '',
@@ -302,7 +313,7 @@ export function createStudio(deps) {
       wordsPerSecond: ctx.channel.subtitles.wordsPerSecond,
       khoCount: ctx.segments.length,
       nguon: nguonView(ctx, p),
-      progress: progress.get(keyOf(p.channelId, p.id)) || null,
+      progress: live,
       spendTotal: spendSummary(p),
       approval: approvalState(p, {logo}),
       coverage: p.read?.coverage || null,
@@ -440,9 +451,9 @@ export function createStudio(deps) {
 
   function enrich(c,ctx,p,step){
     if(!p.ownerId||c.credit||step==='employee')return c;
-    const role=({refine:2,doc:2,hop:1,'kich-ban':3,sua:3})[step]||1;
+    const team=teamOf(step),role=team[0];
     const skills=skillsOf(p,role,ctx.cfg.dataDir);
-    return {...c,...(skills.length?{skills}:{}),prompt:contextFor(ctx.projDir,p,role,ctx.cfg.dataDir)+'\n'+c.prompt};
+    return {...c,...(skills.length?{skills}:{}),prompt:contextFor(ctx.projDir,p,role,ctx.cfg.dataDir,team)+'\n'+c.prompt};
   }
   function estimateOf(ctx, plan, p) {
     if (plan.credit) {
@@ -729,7 +740,7 @@ export function createStudio(deps) {
       return get(channelId, id);
     },
 
-    list: (channelId) => listProjects(cfg().dataDir, channelId).map((p) => freshen({...p, channelId})),
+    list: (channelId) => listProjects(cfg().dataDir, channelId).map((p) => freshen({...p, channelId})).map((p) => ({...p, cover: p.cover ? fileUrl(path.join(framesDir(projectPath(cfg().dataDir, p), p.cover), 'poster.jpg')) : ''})),
     get: ({channelId, id}) => {
       const p = freshen(get(channelId, id));
       const ctx = p && ctxFor(channelId, p);
@@ -738,8 +749,13 @@ export function createStudio(deps) {
       return ctx ? viewOf(ctx, p) : null;
     },
     // Bước 1. Không gọi AI.
-    create: ({channelId, idea, length, targetMin, wantSurvey, mauUrl}) => {
+    // production: kiểu video anh chọn ngay lúc tạo (Short theo nhạc, có lời, không lời), không phải vào Brief sửa lại.
+    create: ({channelId, idea, length, targetMin, wantSurvey, mauUrl, production = null}) => {
       const r = createProject(cfg().dataDir, channelId, {idea, length, targetMin, wantSurvey, mauUrl}, {now: now()});
+      if (r.ok && production) {
+        const L = lengthOf(r.project);
+        r.project = save(setLength(r.project, {min: L.min, max: L.max, production}, {now: now()}));
+      }
       if (r.ok) notify(channelId, r.project.id);
       return r;
     },
@@ -794,7 +810,7 @@ export function createStudio(deps) {
       save(r.project);
       return {ok: true};
     },
-    mauLoad: ({channelId, id}) => runStep(channelId, id, 'Đang lấy lời và nhịp cảnh của video mẫu (miễn phí)...', (ctx, p) => loadModel({...ctx, fetchModel: deps.fetchModel}, p)),
+    mauLoad: ({channelId, id}) => runStep(channelId, id, 'Đang lấy lời và nhịp cảnh của video mẫu (miễn phí)...', (ctx, p) => loadModel({...ctx, fetchModel: deps.fetchModel}, p), 'lay-loi'),
     mauPaste: ({channelId, id, text}) => mutate(channelId, id, (p) => pasteModel(p, text)),
 
     // Bước 7: cắt clip.
