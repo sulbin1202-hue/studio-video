@@ -1,3 +1,5 @@
+// #embed: nằm trong màn dự án. Bảng, thẻ và chân trang của phòng ẩn đi vì màn dự án đã có sẵn.
+const embed=location.hash==='#embed';document.body.classList.toggle('embed',embed);
 const $=s=>document.querySelector(s),views=[
  ['Toàn cảnh',[0,1,1.2],.055,.245,13.3],['Sảnh',[-6.8,1.63,-.75],.075,.075,3.68],
  ['Minh Anh',[-1.18,1.14,-.08],.2,.145,1.39,1],['Gia Hân',[1.18,1.14,-.08],0,.24,1.42,5],
@@ -8,7 +10,7 @@ const $=s=>document.querySelector(s),views=[
 let selected=0,pose=[...views[0][1],...views[0].slice(2)],target=pose.slice(),night=0,nowNight=0,drag,screen=[],dirty=true;
 function choose(i){
  selected=i;selectedRole=views[i][5]||0;if(selectedRole)window.officeSelection?.(selectedRole);target=[...views[i][1],...views[i].slice(2,5)];
- if(i===4)$('#sheet').hidden=false;
+ if(i===4)$('#sheet').hidden=embed;
  if(!$('#sheet').hidden)redrawBoard();
  document.querySelectorAll('nav button').forEach((el,k)=>el.classList.toggle('on',k===i));
  $('#card').innerHTML='<small>BIN STUDIO　/　0'+(i+1)+'</small><h2>'+views[i][0]+'</h2>'+(selectedRole?seats[selectedRole-1][1]+' · '+stateNames[office.rows[selectedRole-1].state]:['8 vị trí · Bình minh và hoàng hôn','Đá sáng · Gỗ óc chó','','','Điều phối','Hai đảo làm việc','Phòng chiến lược','Đào tạo và nghiên cứu','Duyệt sản phẩm','Mặt bằng'][i]);
@@ -51,7 +53,8 @@ function tick(t){
  if(!draw||window.suspendOffice||document.body.classList.contains('flat')||document.hidden||office.rendering||office.jobs?.some(j=>j.type==="render"&&['RUNNING','VALIDATING'].includes(j.status))){
   navTime=t;lastPose=t;if(tourMode)tour.prev=null;last=-100;frames=0;start=t;return;
  }
- const limit=levels[quality.selectedIndex][2];
+ // Đang dựng phim thì nhường máy: phòng vẫn chạy nhưng vẽ thưa.
+ const limit=office.heavy?Math.min(8,levels[quality.selectedIndex][2]):levels[quality.selectedIndex][2];
  if(t<due-1)return;
  due=Math.max(t-16,due)+1000/limit;
   if(bench){target[3]=.33*sin(t*.001);target[4]=.39+.18*cos(t*.001);night=Math.floor(t/6000)%2}
@@ -68,6 +71,7 @@ function tick(t){
  frames++;if(t-start>1000){$('#meter').textContent=canvas.width+' × '+canvas.height+' · '+Math.round(frames*1000/(t-start))+' FPS';frames=0;start=t}
 }
 // H7: speech/activity bubbles and DEMO / MÔ PHỎNG labels over the 3D view.
+const safe=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 function lifeOverlay(eye,dir,right,up,Z){
  const layer=$('#life');if(!layer)return;
  const project=p=>{const d=sub(p,eye),w=dot(d,dir);return w>.2?[(1+dot(d,right)*Z/(canvas.width/canvas.height)/w)*canvas.clientWidth/2,(1-dot(d,up)*Z/w)*canvas.clientHeight/2]:null};
@@ -77,6 +81,12 @@ function lifeOverlay(eye,dir,right,up,Z){
   const s=project([a.head[0],a.head[1]+.28,a.head[2]]);if(!s)continue;
   const sim=a.bubble==='💬'||a.bubble==='!';
   html+='<i style="left:'+s[0].toFixed(0)+'px;top:'+s[1].toFixed(0)+'px">'+(a.talking&&a.bubble==='💬'?'💬…':a.bubble)+(sim?'<small>MÔ PHỎNG</small>':'')+'</i>';
+ }
+ for(const a of walkers){
+  const c=office.rows[a.id]?.crew;if(!c||!a.head)continue;
+  const s=project([a.head[0],a.head[1]+(a.bubble?.5:.28),a.head[2]]);if(!s)continue;
+  const say=c.state==='lam'?(c.pct?c.pct+'% · ':'')+c.text:c.state==='cho-anh'?'chờ anh':c.state==='loi'?'bị lỗi':'';
+  html+='<u class="'+c.state+(selectedRole===c.role?' on':'')+'" style="left:'+s[0].toFixed(0)+'px;top:'+s[1].toFixed(0)+'px">'+safe(c.name)+(say?'<small>'+safe(say.length>46?say.slice(0,45)+'…':say)+'</small>':'')+'</u>';
  }
  const M=director.meeting;
  if(M){const s=project([-6.95,2.35,3.4]);if(s)html+='<b class="'+(M.demo?'':'real')+'" style="left:'+s[0].toFixed(0)+'px;top:'+s[1].toFixed(0)+'px">'+(M.demo?(M.phase==='ending'?'HỌP DEMO · KẾT THÚC':'HỌP DEMO · MÔ PHỎNG'):'PHỐI HỢP · việc thật từ dự án')+'</b>'}

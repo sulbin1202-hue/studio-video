@@ -116,3 +116,22 @@ function invariants(api){
  assert.equal(JSON.stringify(rows),before,'rows untouched');
  console.log('PASS director is read-only towards backend data');
 }
+{
+ // Bảng 8 nhân viên của dự án quyết định trạng thái trong phòng; ba người họp thật thì ngồi cùng phòng họp.
+ const crew=(patch={})=>Array.from({length:8},(_,i)=>({role:i+1,name:'N'+(i+1),state:'cho',text:'',...patch[i+1]}));
+ const meet={state:'lam',type:'hop',members:[1,3,4],text:'Đang họp'};
+ const rows=normalize({online:true,crew:crew({1:meet,2:{state:'cho-anh'},3:meet,4:meet,5:{state:'loi'},6:{state:'xong'},7:{state:'khong-can'}})}).rows;
+ assert.equal(rows.map(r=>r.state).join(),'COLLABORATING,WAITING_FOR_APPROVAL,COLLABORATING,COLLABORATING,FAILED,COMPLETED,IDLE,IDLE');
+ assert.equal(normalize({online:true,crew:crew({2:{state:'lam',type:'doc',members:[2]}})}).rows[1].state,'ANALYZING');
+ assert.equal(normalize({online:false,crew:crew({2:meet})}).rows[1].state,'OFFLINE');
+ const api=office();api.seedRandom(9);let check=invariants(api);
+ const live=api.normalize({online:true,crew:crew({1:meet,3:meet,4:meet})}).rows;
+ let t=run(api,()=>live,70,check);
+ assert.equal(api.director.meeting?.demo,false);
+ assert.equal([...api.director.meeting.members.keys()].sort().join(),'0,2,3');
+ const over=api.normalize({online:true,crew:crew({1:{state:'cho-anh'}})}).rows;
+ t=run(api,()=>over,75,check,t);
+ assert.equal(api.director.meeting,null);
+ assert.equal(api.walkers[0].anim,'wait','Minh Anh chờ anh tại bàn');
+ console.log('PASS project crew board drives the room, real meeting of three');
+}
