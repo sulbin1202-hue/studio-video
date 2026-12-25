@@ -62,6 +62,8 @@ const until = async (q, ms) => {
   if (bad) { await shot('loi'); throw Error('App báo: ' + bad); }
 };
 const shot = async (n) => shots && w.screenshot({path: path.join(shots, n + '.png'), fullPage: true});
+// Phòng 3D có ca thử riêng (nhan-vien.mjs); ca này chạy cả trên máy không có WebGL.
+await w.evaluate(() => localStorage.setItem('bin.room', 'off'));
 await w.waitForSelector(`[data-pid="${id}"]`, {timeout: 20000});
 await w.click(`[data-pid="${id}"]`);
 await w.waitForSelector('#smPick');

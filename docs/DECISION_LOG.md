@@ -1,6 +1,11 @@
 # DECISION_LOG
 
 ## Đã quyết (từ anh Bin)
+- 2026-12-25 (12:40): anh Bin chọn giao diện kiểu A: nền xanh đêm, mỗi nhân viên một màu. Làm cả trang chủ, màn dự án và màn dựng trên nhánh riêng, gửi ảnh app thật rồi mới quyết việc lên `main`.
+  - Quyết định kỹ thuật (Claude): bố cục học từ ảnh chụp anh gửi, không tải, không mở gói cài và không dùng hình, tên hay logo của phần mềm kia.
+  - Quyết định kỹ thuật (Claude): phòng 3D mở sẵn trong màn dự án, trợ lý chat đóng sẵn; app nhớ lựa chọn của anh.
+  - Quyết định kỹ thuật (Claude): hoàn tác ở màn dựng giữ 30 bước trong bộ nhớ và chỉ lùi khi bản hiện tại đúng là bản sau thao tác cuối, nên không đè lên phụ đề hay lời sửa sau đó. Tắt app thì mất lịch sử hoàn tác, video không đổi.
+  - Quyết định kỹ thuật (Claude): đóng gói sẵn font Be Vietnam Pro (giấy phép OFL, kèm trong `ui/font`), không thêm thư viện, không tải từ mạng.
 - 2026-12-24 (18:12): AI đọc cảnh quay rồi tự đặt tên từng cảnh (Mở hộp, Gắn RAM, Gắn SSD, Tháo seal...) theo đúng nội dung video; anh chỉ xem và sửa chỗ sai. Không dùng danh sách tên cố định.
   - Quyết định kỹ thuật (Claude): 7 vai trò cảnh (F07) không còn hiện ra màn hình, chỉ còn là dữ liệu trong để máy xếp thứ tự và giữ luật không lộ kết quả sớm. Đổi cảnh sang một tên đã có thì vai trò theo tên đó.
   - Quyết định kỹ thuật (Claude): tên anh sửa lưu riêng, thắng tên AI, đọc lại không ghi đè; AI viết lời được dặn tin tên này hơn mô tả cũ.

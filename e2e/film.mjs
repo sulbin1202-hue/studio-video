@@ -49,7 +49,7 @@ await app.evaluate(({dialog}, dir) => { dialog.showOpenDialog = async () => ({ca
 await w.setViewportSize({width: 1280, height: 900}).catch(() => {});
 const shot = async (n) => shots && w.screenshot({path: path.join(shots, n + '.png')});
 const openTab = async () => {
-  await w.click('.menu > summary');
+  await w.click('.pj-head .menu > summary');
   await w.click('#openStudio');
   await w.click('dialog [data-op=tab][data-id="7"]');
   await w.waitForSelector('dialog h3:has-text("Phim theo cảnh")');
@@ -71,6 +71,8 @@ const render = async (no) => {
   await openTab();
   return read().film.renders.at(-1);
 };
+// Phòng 3D có ca thử riêng (nhan-vien.mjs); ca này chạy cả trên máy không có WebGL.
+await w.evaluate(() => localStorage.setItem('bin.room', 'off'));
 await w.waitForSelector(`[data-pid="${id}"]`, {timeout: 20000});
 await w.click(`[data-pid="${id}"]`);
 await openTab();

@@ -100,11 +100,13 @@ const ch = await w.evaluate(async (engineDir) => {
   await window.bs.saveConfig({activeChannel: r.channel.id});
   return r.channel.id;
 }, engine);
+// Phòng 3D có ca thử riêng (nhan-vien.mjs); ca này chạy cả trên máy không có WebGL.
+await w.evaluate(() => localStorage.setItem('bin.room', 'off'));
 await w.evaluate(() => location.reload());
 await w.waitForTimeout(1500);
 
 // Bước 1: tạo dự án 10-15 phút bằng form.
-await w.click('#newProject');
+await w.click('[data-kind=loi]');
 await w.fill('#npIdea', 'Lắp PC gaming từ A tới Z');
 await w.fill('#npMin', '10');
 await w.fill('#npMax', '15');

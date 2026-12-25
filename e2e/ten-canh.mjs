@@ -59,6 +59,8 @@ const errors = [];
 w.on('pageerror', (e) => errors.push(e.message));
 w.on('dialog', (d) => (errors.push('hộp báo: ' + d.message()), d.accept()));
 await w.waitForLoadState('domcontentloaded');
+// Phòng 3D có ca thử riêng (nhan-vien.mjs); ca này chạy cả trên máy không có WebGL.
+await w.evaluate(() => localStorage.setItem('bin.room', 'off'));
 const shot = async (n) => shots && w.screenshot({path: path.join(shots, n + '.png')});
 const open = async (title) => {
   if (await w.isVisible('#projBack')) await w.click('#projBack');
