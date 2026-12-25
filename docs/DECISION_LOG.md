@@ -1,6 +1,16 @@
 # DECISION_LOG
 
 ## Đã quyết (từ anh Bin)
+- 2026-12-24 (18:12): AI đọc cảnh quay rồi tự đặt tên từng cảnh (Mở hộp, Gắn RAM, Gắn SSD, Tháo seal...) theo đúng nội dung video; anh chỉ xem và sửa chỗ sai. Không dùng danh sách tên cố định.
+  - Quyết định kỹ thuật (Claude): 7 vai trò cảnh (F07) không còn hiện ra màn hình, chỉ còn là dữ liệu trong để máy xếp thứ tự và giữ luật không lộ kết quả sớm. Đổi cảnh sang một tên đã có thì vai trò theo tên đó.
+  - Quyết định kỹ thuật (Claude): tên anh sửa lưu riêng, thắng tên AI, đọc lại không ghi đè; AI viết lời được dặn tin tên này hơn mô tả cũ.
+  - Quyết định kỹ thuật (Claude): tên nằm trong lượt đọc sẵn có, không thêm lượt. Dự án đã đọc từ trước có nút đặt tên từ mô tả (chỉ gửi chữ, 150 cảnh một lượt, có hộp ước tính).
+- 2026-12-24: Thiết kế lại giao diện cho dễ dùng, thao tác đơn giản, phòng 3D nối thật với nền app cho cả 8 nhân viên, làm đồng nhất.
+  - Quyết định kỹ thuật (Claude): giữ nguyên 13 bước trong dữ liệu, chỉ gom thành 6 chặng trên màn hình, nên dự án cũ mở được bình thường.
+  - Quyết định kỹ thuật (Claude): `core/crew.mjs` là nơi duy nhất tính "ai đang làm gì" từ dữ liệu dự án và việc nền đang chạy. Dải nhân viên, trang Dự án và phòng 3D chỉ đọc bảng đó. Bỏ "văn phòng bản nhẹ" (`ui/crew.js`) và phòng 3D thứ hai trong Công cụ nâng cao vì nói khác nhau.
+  - Quyết định kỹ thuật (Claude): việc nhiều người (họp, viết lời) gửi cho AI tiêu chuẩn và ghi chú của mọi vai tham gia trong cùng một lượt gọi. Không tăng số lượt gọi.
+  - Quyết định kỹ thuật (Claude): phần chưa đọc dưới 1 giây ở mép clip nhập vào đoạn bên cạnh. Từ 1 giây trở lên vẫn chặn như cũ, nhưng anh chọn bằng một nút: đọc nốt, hoặc không dùng (các đoạn đó bị đánh dấu bỏ, lý do ghi vào dự án).
+  - Quyết định kỹ thuật (Claude): bỏ hộp báo của Windows, thay bằng thông báo ở góc màn hình. Hộp xác nhận trước khi tốn AI hoặc credit giữ nguyên.
 - 2026-12-23 16:09: Merge toàn bộ 2.1.3 lên `main` để anh bấm Cập nhật và kiểm tra. Hai nhánh Renew chưa có lệnh xóa nên giữ nguyên. Trạng thái vẫn là Tested, anh nghiệm thu thì mới Accepted.
 - 2026-12-23 16:04: Short lắp PC bản đầu chưa đạt. Cảnh rung phải có chống rung và zoom nhẹ vào mục tiêu; lắp xong bước này mới cắt sang bước sau; phải xem và chỉnh từng đoạn ngay trong app.
   - Quyết định kỹ thuật (Claude): chống rung là phép dịch, xoay, phóng ghi trong timeline (đo bằng vidstab có sẵn trong ffmpeg), không tạo bản sao footage. Tự bật chỉ khi ít nhất 70% vùng hình yên hơn sau khi bù, để không nhầm bàn tay đang thao tác là máy rung.

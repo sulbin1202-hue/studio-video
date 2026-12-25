@@ -3,10 +3,16 @@
 import assert from 'node:assert/strict';
 
 const STAGE = (f) => (f < 0.05 ? 'mo-dau' : f < 0.15 ? 'mo-hop' : f < 0.4 ? 'thao' : f < 0.8 ? 'lap' : f < 0.95 ? 'test' : 'ket-qua');
+// Tên cảnh khác nhau theo đề bài, như AI thật đặt theo từng video.
+const TAGS = {pc: ['Mở hộp', 'Tháo seal', 'Gắn RAM', 'Gắn SSD', 'Đi dây nguồn', 'Bật máy'], bep: ['Sơ chế rau', 'Ướp thịt', 'Đảo chảo', 'Nêm nếm', 'Bày ra đĩa']};
+const tagAt = (prompt, f) => {
+  const list = /nấu|bếp|món/i.test(prompt.split('## Ý tưởng của anh')[1]?.split('\n## ')[0] || '') ? TAGS.bep : TAGS.pc;
+  return list[Math.min(list.length - 1, Math.floor(f * list.length))];
+};
 const WORDS = 'máy này lắp xong chạy mát hơn hẳn vì mình chọn tản nhiệt tốt và đi dây gọn gàng ngay từ đầu nên luồng gió đi rất thoáng'.split(' ');
 const sentence = (n, k) => Array.from({length: n}, (_, i) => WORDS[(i + k) % WORDS.length]).join(' ');
 
-export const kindOf = (prompt) => (/bước ĐỌC SOURCE/.test(prompt) ? 'doc-source' : /buổi HỌP/.test(prompt) ? 'hop' : /viết KỊCH BẢN/.test(prompt) ? 'kich-ban' : /SỬA kịch bản/.test(prompt) ? 'sua-kich-ban' : 'khac');
+export const kindOf = (prompt) => (/bước ĐỌC SOURCE/.test(prompt) ? 'doc-source' : /bước ĐẶT TÊN CẢNH/.test(prompt) ? 'ten-canh' : /buổi HỌP/.test(prompt) ? 'hop' : /viết KỊCH BẢN/.test(prompt) ? 'kich-ban' : /SỬA kịch bản/.test(prompt) ? 'sua-kich-ban' : 'khac');
 
 export function fakeClaude(calls = []) {
   return async (c) => {
@@ -19,11 +25,15 @@ export function fakeClaude(calls = []) {
         const doan = [];
         for (let t = Number(a); t < Number(b); t += 6) {
           const f = t / Number(dur);
-          doan.push({from: t, to: Math.min(Number(b), t + 6), mota: `thao tác ở giây ${t}`, stage: STAGE(f), q: doan.length % 25 === 24 ? 'C' : 'A', result: f >= 0.95});
+          doan.push({from: t, to: Math.min(Number(b), t + 6), tag: tagAt(c.prompt, f), mota: `thao tác ở giây ${t}`, stage: STAGE(f), q: doan.length % 25 === 24 ? 'C' : 'A', result: f >= 0.95});
         }
         clips.push({key, doan});
       }
       return {ok: true, structured: {story: 'Mở hộp, tháo, lắp, bật máy.', clips, kho: []}};
+    }
+    if (c.kind === 'ten-canh') {
+      const ids = [...c.prompt.split('## Các cảnh')[1].matchAll(/^(\S+#\d+) \| /gm)].map((x) => x[1]);
+      return {ok: true, structured: {ten: ids.map((id, i) => ({id, tag: tagAt(c.prompt, i / ids.length)}))}};
     }
     if (c.kind === 'hop') {
       // AI cố đề xuất 3 phút (đúng kiểu lỗi bản 0.5): app phải giữ độ dài anh đặt.

@@ -57,7 +57,7 @@ function redrawBoard(){
  block(panel,'small','DEMO / mô phỏng · hoạt cảnh không tạo công việc hoặc chi phí');
  block(panel,'button',motion?'Dừng cử động':'Bật cử động',()=>{motion=!motion;try{localStorage.setItem(motionKey,motion?'on':'off')}catch{};dirty=true;redrawBoard()});
 }
-function focusPerson(id){choose(views.findIndex(v=>v[5]===id));$('#sheet').hidden=false;redrawBoard()}
+function focusPerson(id){choose(views.findIndex(v=>v[5]===id));$('#sheet').hidden=embed;redrawBoard()}
 function request(op,task){
  const payload={op,projectId:office.projectId,role:selectedRole,rev:office.rev,taskId:task?.id,artifactId:task?.artifactId};
  if(['feedback','assign','training','revision'].includes(op)){

@@ -49,6 +49,7 @@ await app.evaluate(({dialog}, dir) => { dialog.showOpenDialog = async () => ({ca
 await w.setViewportSize({width: 1280, height: 900}).catch(() => {});
 const shot = async (n) => shots && w.screenshot({path: path.join(shots, n + '.png')});
 const openTab = async () => {
+  await w.click('.menu > summary');
   await w.click('#openStudio');
   await w.click('dialog [data-op=tab][data-id="7"]');
   await w.waitForSelector('dialog h3:has-text("Phim theo cảnh")');
@@ -56,12 +57,14 @@ const openTab = async () => {
 const render = async (no) => {
   const t = Date.now();
   await w.click('[data-op=film-render]');
+  // Hộp xác nhận nằm trong app: dựng trên máy này, rồi (lần đầu hoặc mã đã đổi) cho phép chạy mã phim.
+  for (let k = 0; k < 2; k++) if (await w.waitForSelector('#confirm:not(.hidden) .cf-ok', {timeout: 4000}).catch(() => null)) await w.click('#confirm .cf-ok');
   let said = '';
   for (;;) {
     const p = read();
     if ((p.film?.renders.length || 0) >= no && !p.busy) break;
     if (p.error) throw Error('App báo: ' + p.error);
-    const now = await w.textContent('.banner.busy').catch(() => '');
+    const now = await w.textContent('.act.busy').catch(() => '');
     if (now && now !== said) console.log('  ', Math.round((Date.now() - t) / 1000) + 's', (said = now).trim().replace(/\s+/g, ' ').slice(0, 120));
     await new Promise((r) => setTimeout(r, 1000));
   }

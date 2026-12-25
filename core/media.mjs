@@ -82,6 +82,17 @@ export function frameArgs(file, outDir) {
   ];
 }
 
+// Bộ lọc fps ở trên không ra khung nào cho clip ngắn hơn khoảng 2 giây (làm tròn về 0 ô), nên clip 1–2 giây từng bị báo
+// nhầm là "clip hỏng". Clip ngắn lấy đúng một khung ở giữa clip làm cả ảnh nhỏ lẫn ô đầu của tấm ghép.
+export function shortFrameArgs(file, outDir, dur) {
+  return [
+    '-hide_banner', '-loglevel', 'error', '-y', '-ss', (Math.max(0, Number(dur) || 0) / 2).toFixed(2), '-i', file,
+    '-filter_complex', `[0:v]trim=end_frame=1,split=2[a][b];[a]scale=320:-2[t];[b]scale=320:-2,tile=${SHEET_COLS}x${SHEET_ROWS}[s]`,
+    '-map', '[t]', '-q:v', '5', path.join(outDir, 't%04d.jpg'),
+    '-map', '[s]', '-q:v', '4', path.join(outDir, 's%03d.jpg'),
+  ];
+}
+
 export function listFrames(outDir) {
   try {
     const f = fs.readdirSync(outDir).sort();

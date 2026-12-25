@@ -72,3 +72,7 @@ Laptop: `ui/server.js` → IPC `server:*` (main.mjs) → `core/server-control.mj
 - **Mã dựng phim** chỉ chạy khi dấu nội dung của mọi tệp mã trùng với lần anh xác nhận.
 - **Bài học Short giới thiệu PC** (`core/short-pc.mjs`) vào đề bài nhân viên của dự án 9:16 theo nhạc, kèm nhãn mức chắc chắn.
 - **Phim hoạt hình** (`core/animation/`): kỹ năng là dữ liệu JSON có phiên bản. Khi nhân viên nhận việc của dự án phim, `loadedFor()` nạp kỹ năng theo vai và hồ sơ nhân vật vào nội dung gửi đi, rồi ghi mã, phiên bản và dấu nội dung vào sổ lượt gọi.
+
+- **Bảng nhân viên** (`core/crew.mjs`, 2.2.0): `crewOf(project, việc nền)` → 8 dòng; `nextOf` → việc anh cần làm; `flowOf` → 6 chặng. `studio.get()` trả `crew`, `next`, `flow`; `studio.list()` trả `stage`, `next`, `cover`. Giao diện và phòng 3D chỉ đọc, không tự suy.
+- **Màn dự án** (`ui/project.js`): khung cố định (chặng, nhân viên, phòng 3D, việc tiếp theo, nội dung bước). Tiến độ việc nền chỉ thay phần khung; nội dung bước vẽ lại khi dữ liệu đổi và anh không gõ dở. Phòng 3D là iframe `marketing-3d/index.html#embed`, nhận `{crew, heavy}` qua `BinOffice.connect().receive()`, trả vai được bấm qua `officeSelection`.
+- **Tên cảnh** (`core/ten-canh.mjs`, 2.2.0): tên AI ở `nguon.clips[].doan[].tag` (clip kho: `marks.seg[id].tagAi`), tên anh sửa ở `marks.seg[id].tag`. `librarySegments` gộp lại thành `tag` + `tagMine`. Bước AI `ten` (kind `ten-canh`) đi qua cổng chi phí như mọi bước khác.

@@ -12,12 +12,12 @@
 <div id="app">
   <nav id="side">
     <div class="brand">Bin <b>Studio</b></div>
-    <button class="nav on" data-view="home">Trang chủ</button>
+    <button class="nav on" data-view="home">Dự án</button>
+    <button class="nav" data-tool="office">Phòng làm việc 3D</button>
+    <button class="nav" data-tool="kho">Kho cảnh quay</button>
     <button class="nav" data-view="channels">Kênh</button>
-    <button class="nav" data-tool="kho">Kho tư liệu</button>
-    <button class="nav" data-tool="office">Văn phòng 3D</button>
-    <button class="nav" data-view="server" id="navServer">Máy chủ</button>
     <div class="grow"></div>
+    <button class="nav small" data-view="server" id="navServer">Máy chủ</button>
     <button class="nav small" data-view="checks">Kiểm tra máy</button>
     <button class="nav small" data-view="settings">Cài đặt</button>
     <div class="ver" id="ver"></div>
@@ -37,21 +37,27 @@
     </header>
 
     <section class="view on" id="view-home">
-      <div class="box red">
-        <div class="box-h"><h2>Dự án đang làm</h2><button class="primary" id="newProject">＋ Dự án mới</button></div>
-        <form id="newForm" class="newform hidden" autocomplete="off">
-          <label>Ý tưởng video (viết tự nhiên, càng rõ càng tốt)<textarea id="npIdea" rows="3" maxlength="2000" placeholder="Ví dụ: Vệ sinh laptop tại nhà, so sánh nhiệt độ trước và sau, có nên mang ra tiệm không"></textarea></label>
-          <label>Làm lại từ video mẫu (không bắt buộc): dán link YouTube, app lấy lời và nhịp cảnh làm khung, các phòng viết lời mới và ghép hình từ kho<input id="npMau" placeholder="https://youtube.com/shorts/..." maxlength="300"></label>
-          <div class="row">
-            <label class="inline">Độ dài video từ<input id="npMin" type="number" min="0.5" max="60" step="0.5"></label>
-            <label class="inline">đến<input id="npMax" type="number" min="0.5" max="60" step="0.5"> phút</label>
-            <label class="radio"><input type="checkbox" id="npSurvey"> Lúc họp, Phòng Khảo sát xem video cùng chủ đề (thêm 1 lượt AI, app vẫn hỏi trước)</label>
-          </div>
-          <p class="muted small">Tạo dự án chưa tốn gì. App và AI luôn giữ đúng độ dài anh đặt, không tự rút ngắn. Bước tiếp theo anh chọn footage cho video này.</p>
-          <div class="row"><button class="primary" type="submit" id="npGo">Tạo dự án</button><button class="ghost" type="button" id="npCancel">Đóng</button><span id="npMsg" class="muted small"></span></div>
-        </form>
-        <div id="projList" class="plist"></div>
-      </div>
+      <div class="box-h"><h2 class="m0">Dự án đang làm</h2><button class="primary big" id="newProject">＋ Làm video mới</button></div>
+      <form id="newForm" class="box hidden" autocomplete="off">
+        <h3>Anh muốn làm video kiểu nào?</h3>
+        <div class="kinds" id="npKinds">
+          <label class="kind"><input type="radio" name="npKind" value="loi" checked><b>Video có lời kể</b><span>AI viết kịch bản theo cảnh anh quay, có giọng đọc và phụ đề.</span></label>
+          <label class="kind"><input type="radio" name="npKind" value="short"><b>Short theo nhạc</b><span>Khung dọc, không lời. Máy tự cắt cảnh theo nhịp nhạc.</span></label>
+          <label class="kind"><input type="radio" name="npKind" value="ngang"><b>Video ngang không lời</b><span>Khung ngang 16:9, cắt theo nhạc hoặc xếp tay từng cảnh.</span></label>
+        </div>
+        <label>Video nói về gì?<textarea id="npIdea" rows="3" maxlength="2000" placeholder="Ví dụ: Lắp PC gaming cho khách, từ mở hộp tới lúc bật máy"></textarea></label>
+        <div class="row">
+          <label class="inline">Dài từ<input id="npMin" type="number" min="0.5" max="60" step="0.5"></label>
+          <label class="inline">đến<input id="npMax" type="number" min="0.5" max="60" step="0.5"><span id="npUnit">phút</span></label>
+          <span class="muted small">App và AI luôn giữ đúng độ dài này.</span>
+        </div>
+        <details id="npMore"><summary>Lựa chọn thêm</summary>
+          <label>Làm theo một video mẫu trên YouTube (dán link)<input id="npMau" placeholder="https://youtube.com/shorts/..." maxlength="300"></label>
+          <label class="radio"><input type="checkbox" id="npSurvey"> Lúc họp, xem thêm video cùng chủ đề (thêm 1 lượt AI, app vẫn hỏi trước)</label>
+        </details>
+        <div class="row"><button class="primary" type="submit" id="npGo">Tạo và chọn cảnh quay →</button><button class="ghost" type="button" id="npCancel">Đóng</button><span id="npMsg" class="small bad-t"></span></div>
+      </form>
+      <div id="projList" class="pcards"></div>
       <div class="grid2">
         <div class="box">
           <h3>Hạn mức AI (gói Claude)</h3>
@@ -68,8 +74,16 @@
     </section>
 
     <section class="view" id="view-project">
-      <div class="box-h"><div class="row m0"><button class="ghost" id="projBack">← Trang chủ</button><h2 id="projTitle" class="m0"></h2></div><button class="ghost" id="projArchive"></button></div>
-      <div id="projBody"></div>
+      <div class="pj-head"><button class="ghost" id="projBack">← Dự án</button><h2 id="projTitle" class="m0"></h2><button class="ghost small lenbar" id="briefChip"></button><span class="grow"></span>
+        <button class="ghost" id="roomToggle"></button>
+        <details class="menu"><summary class="ghost" title="Thêm">⋯</summary><div class="menu-in"><button class="ghost" id="openStudio">Công cụ nâng cao</button><button class="ghost" id="projLog">Nhật ký dự án</button><button class="ghost" id="projArchive"></button></div></details></div>
+      <div id="projBody">
+        <nav id="pjStages" class="stages"></nav>
+        <div id="pjCrew" class="crew"></div>
+        <div id="pjRoom" class="room hidden"><div class="room-3d" id="room3d"></div><aside id="roomCard" class="room-card"></aside></div>
+        <div id="pjAct" class="act"></div>
+        <div id="pjPane" class="pane"></div>
+      </div>
     </section>
 
     <section class="view" id="view-channels">
@@ -198,6 +212,7 @@
 </div></div>
 <script src="md.js"></script>
 <script src="app.js"></script>
+<div id="toasts" aria-live="polite"></div>
 <div id="confirm" class="modal hidden"><div class="modal-in cf">
   <h3 class="cf-title"></h3>
   <div class="cf-body"></div>
@@ -205,7 +220,6 @@
 </div></div>
 <script src="player.js"></script>
 <script src="editor.js"></script>
-<script src="crew.js"></script>
 <script src="film.js"></script>
 <script src="sample.js"></script>
 <script src="workspace.js"></script>

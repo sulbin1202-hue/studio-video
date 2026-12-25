@@ -143,6 +143,7 @@ export function librarySegments(p, allSegments) {
         srcDur: c.dur,
         ...(d.unread ? {unread: true} : {}),
         doc: !!c.vertical,
+        tag: d.tag || '',
         stage: normStage(d.stage),
         result: isResult(d.stage, d.result),
       });
@@ -151,6 +152,9 @@ export function librarySegments(p, allSegments) {
   const marks = p.marks?.seg || {};
   for (const s of out) {
     const m = marks[s.id];
+    // Tên anh sửa thắng tên AI đặt; đánh dấu để AI viết lời tin tên này hơn mô tả cũ.
+    s.tag = m?.tag || s.tag || m?.tagAi || '';
+    s.tagMine = !!m?.tag;
     if (m?.stage) s.stage = normStage(m.stage);
     if (m?.result !== undefined) s.result = !!m.result;
     if (s.stage === 'ket-qua') s.result = true;

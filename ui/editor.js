@@ -286,9 +286,10 @@
   }
 
   // Ước tính ở hộp xác nhận.
-  function confirmBox({title, html, ok = 'Chạy', cancel = 'Hủy'}) {
+  function confirmBox({title, html, ok = 'Chạy', cancel = 'Hủy'}, host = null) {
     return new Promise((resolve) => {
       const m = document.getElementById('confirm');
+      (host || document.body).append(m); // dialog đang mở che mọi thứ bên ngoài, nên hộp phải nằm trong nó
       m.querySelector('.cf-title').textContent = title;
       m.querySelector('.cf-body').innerHTML = html;
       const okB = m.querySelector('.cf-ok');
@@ -299,6 +300,7 @@
       const done = (v) => {
         m.classList.add('hidden');
         okB.onclick = noB.onclick = null;
+        document.body.append(m);
         resolve(v);
       };
       okB.onclick = () => done(true);

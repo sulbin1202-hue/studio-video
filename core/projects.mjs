@@ -7,6 +7,7 @@ import {slugify} from './channels.mjs';
 import {parseVideoId} from './mau.mjs';
 import {migrateProject} from './nguon.mjs';
 import {normalizeLength, settingsOf, lengthOf} from './settings.mjs';
+import {crewOf, flowOf, nextOf} from './crew.mjs';
 
 // Các bước anh thấy trên màn dự án (đúng luồng anh muốn).
 // Như một app dựng video, đúng thứ tự anh Bin đặt: chọn source → đọc source → đánh dấu thứ tự → kịch bản khung →
@@ -111,7 +112,11 @@ export function listProjects(dataDir, channelId) {
     .filter(Boolean)
     .map(migrateProject)
     .map(upgrade)
-    .map((p) => ({id: p.id, title: p.title, step: p.step, busy: p.busy, error: p.error, archived: p.archived, updatedAt: p.updatedAt, approvedAt: p.approvedAt, fromMau: !!p.mau, length: lengthOf(p).label, rendered: !!p.render, posted: Object.keys(p.posted || {}).length > 0}))
+    .map((p) => {
+      const crew = crewOf(p);
+      const now = flowOf(p, crew).find((f) => f.state === 'dang');
+      return {id: p.id, stage: now?.label || '', next: nextOf(crew), cover: p.nguon?.clips?.find((c) => c.poster)?.key || '', title: p.title, step: p.step, busy: p.busy, error: p.error, archived: p.archived, updatedAt: p.updatedAt, approvedAt: p.approvedAt, fromMau: !!p.mau, length: lengthOf(p).label, rendered: !!p.render, posted: Object.keys(p.posted || {}).length > 0};
+    })
     .sort((a, b) => b.updatedAt - a.updatedAt);
 }
 

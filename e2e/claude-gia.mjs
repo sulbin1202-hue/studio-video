@@ -12,6 +12,8 @@ let prompt = '';
 process.stdin.on('data', (d) => (prompt += d));
 process.stdin.on('end', async () => {
   if (process.env.BS_GIA_LOG) fs.appendFileSync(process.env.BS_GIA_LOG, JSON.stringify({t: Date.now(), head: prompt.slice(0, 120)}) + '\n');
+  // BS_GIA_CHO: giả lập thời gian Claude suy nghĩ (ms) để xem được trạng thái "đang làm".
+  await new Promise((r) => setTimeout(r, Number(process.env.BS_GIA_CHO) || 0));
   const r = await fakeClaude()({prompt});
   const out = (o) => process.stdout.write(JSON.stringify(o) + '\n');
   out({type: 'system', subtype: 'init', session_id: 'gia', model: 'gia', apiKeySource: 'none'});

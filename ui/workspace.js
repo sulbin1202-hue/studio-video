@@ -5,77 +5,24 @@
  const field=(key,label,value='',type='text')=>`<label>${label}<input id="ws-${key}" type="${type}" value="${esc(value)}"></label>`;
  const select=(key,items,value)=>`<select id="ws-${key}">${items.map(([id,name])=>`<option value="${esc(id)}" ${id===value?'selected':''}>${esc(name)}</option>`).join('')}</select>`;
  const check=(id,label,on)=>`<label><input type="checkbox" id="ws-${id}" ${on?'checked':''}> ${label}</label>`;
- const pages=['Văn phòng','Brief & nguồn','Bàn dựng','Phòng chiếu','Academy','Publishing Hub','Lịch sử','Hoạt hình'];
- window.BSWorkspace=async(v,P)=>{
- let p=v.project,scene,receiving=false;
- const c=p.channelId,id=p.id,names=window.BSCrew.names;
- let modern=true,sequence=0;
+ const pages=['Giao việc','Mục tiêu và nguồn','Bàn dựng','Phòng chiếu','Phòng học','Đăng YouTube','Lịch sử','Hoạt hình'];
+ const ask=(html,ok='Đồng ý')=>window.BSEditor.confirmBox({title:'Anh xác nhận nhé',html:`<p class="pre">${esc(html)}</p>`,ok},document.querySelector('dialog.bs2[open]'));
+ const toast=(t,k)=>window.BS.toast(t,k);
+ // Công cụ nâng cao của dự án. Phòng 3D nằm ở màn dự án (ui/project.js), không có bản thứ hai ở đây.
+ window.BSWorkspace=async(v,P,{role:first=1}={})=>{
+ let p=v.project,receiving=false;
+ const c=p.channelId,id=p.id,names=v.crew.map(x=>x.name);
  const drafts=new Map();
- function syncStudio(online=true){
-  if(!scene?.receive)return;
-  const projectId=JSON.stringify([c,id]);
-  scene.receive({projectId,sequence:++sequence,online:online&&!info.legacy,title:p.title,rev:p.rev,
-   objective:p.settings?.creative?.goal,audience:p.settings?.creative?.audience,
-   jobs:info.jobs||[],tasks:(info.tasks||[]).map(t=>({...t,output:p.employeeResults?.[t.id]?.proposal})),
-   events:info.events||[]});
- }
- function changeRecipient(n){
-  if(!Number.isInteger(n)||n<1||n>8||!dlg.open||tab!==0||locked)return;
-  remember();role=n;
-  if(el('recipient'))el('recipient').innerHTML=recipient();
-  if(el('talk'))el('talk').textContent=describe();
- }
  function remember(){if(el('text'))drafts.set(role,val('text'))}
- function openTour(){
-  const modal=document.createElement('dialog');
-  modal.className='bs2 bs-tour';
-  modal.innerHTML='<header><b>BIN STUDIO · MÔ PHỎNG NGOẠI TUYẾN</b><button type="button">Dừng demo ×</button></header><iframe title="Demo 8 nhân viên" src="marketing-3d/index.html#demo"></iframe>';
-  document.body.append(modal);
-  modal.querySelector('button').onclick=()=>modal.close();
-  const source=el('studio')?.contentWindow;
-  if(source)source.suspendOffice=true;
-  modal.onclose=()=>{modal.remove();if(source&&source===el('studio')?.contentWindow)source.suspendOffice=false};
-  modal.showModal();
- }
- function room(){
-  if(modern)return `<div class="ws-row">${b('tour','▶ Chạy demo')}${b('compact','Dùng bản nhẹ')} <span id="ws-talk">Đang mở phòng…</span></div><iframe title="Văn phòng Marketing" id="ws-studio"></iframe>`;
-  return `${b('tour','▶ Chạy demo')}${b('compact','Mở phòng Marketing')}<canvas id="ws-room" width="1080" height="500" aria-label="Văn phòng 3D. Chọn nhân viên bằng các nút bên dưới."></canvas>
-  <div class="crew-list">${names.map((n,i)=>`<button data-op="role" data-id="${i+1}" class="${i+1===role?'chosen':''}">${n}<small>${esc(info.roles[i])}</small></button>`).join('')}</div>
-  <div class="crew-actions">${b('hello','Vẫy tay')} ${b('motion','Dừng hoạt cảnh')} <span id="ws-talk" aria-live="polite"></span></div>
-  <small>Chuyển hồ sơ và trò chuyện là hoạt cảnh minh họa. Chỉ nút đưa vào hàng đợi mới tạo việc.</small>`;
- }
  function describe(){
   const job=info.jobs?.find(j=>j.role===role&&['PENDING','RUNNING','VALIDATING'].includes(j.status));
   const count=info.tasks?.filter(t=>t.role===role&&t.status==='PENDING'&&!t.id.startsWith('exam-')).length;
   return names[role-1]+' · '+info.roles[role-1]+' · '+(info.legacy?'Xem trước':job?job.type+' · '+job.status:count?count+' việc chờ duyệt':'Đang nghỉ');
  }
- function mount(){
-  const frame=el('studio');
-  if(frame){
-   frame.onload=async()=>{
-    try{
-     const child =frame.contentWindow;
-     if(!child.readyScene)throw Error('WebGL2');
-     await child.readyScene;
-     if(frame!==el('studio')||!dlg.open)return;
-     const port=child.BinOffice.connect(JSON.stringify([c,id]),null);
-     scene={stop:()=>port.close(),receive:port.receive};
-     child.officeSelection=changeRecipient;
-     syncStudio();el('talk').textContent=describe();
-     if(role!==1)child.focusPerson(role);
-    }catch{if(frame===el('studio'))el('talk').textContent='Không tải được WebGL2. Chọn Dùng bản nhẹ.'}
-   };
-   frame.src='marketing-3d/index.html';return;
-  }
-  if(!el('room'))return;
-  scene=window.BSCrew.mount(el('room'),info,role,n=>dlg.querySelector('.crew-list [data-id="'+n+'"]').click());
-  el('talk').textContent=describe();
-  if(scene.paused)dlg.querySelector('[data-op=motion]').textContent='Chạy hoạt cảnh';
- }
  const dlg=document.createElement('dialog');dlg.className='bs2';document.body.append(dlg);
  const el=k=>dlg.querySelector('#ws-'+k),val=k=>el(k)?.value||'',on=k=>!!el(k)?.checked;
- let role=1,tab=0,view3=true,info,exam,film,interval,locked=false;
- dlg.onclose=()=>{scene?.stop();clearInterval(interval);dlg.remove();if(P.isOpen(c,id))P.reload()};
+ let role=first,tab=0,info,exam,film,interval,locked=false;
+ dlg.onclose=()=>{document.querySelector('#confirm .cf-no').onclick?.();document.body.append(document.getElementById('confirm'),document.getElementById('toasts'));clearInterval(interval);dlg.remove();if(P.isOpen(c,id))P.reload()};
  dlg.showModal();
  const call=async(op,args={})=>{
   const r=await window.bs.workspace({op,channelId:c,id,rev:p.rev,...args});
@@ -93,11 +40,10 @@
   return info.roles.map((name,i)=>{
     const job=info.jobs.find(j=>j.role===i+1&&['PENDING','RUNNING','VALIDATING'].includes(j.status));
     const count=info.tasks.filter(t=>t.role===i+1&&!t.id.startsWith('exam-')&&t.status==='PENDING').length;
-    return `<button data-op="role" data-id="${i+1}" class="desk ${job?'working':''} ${role===i+1?'chosen':''}"><i></i><b>${names[i]} · ${esc(name)}</b><small>${job?esc(job.status)+' · '+Math.max(0,Math.floor((info.now-job.started)/1000))+'s':count?count+' việc chờ':'Đang trống'}</small></button>`;
+    return `<button data-op="role" data-id="${i+1}" class="desk ${job?'working':''} ${role===i+1?'chosen':''}"><i></i><b>${names[i]} · ${esc(name)}</b><small>${job?esc(job.status)+' · '+Math.max(0,Math.floor((info.now-job.started)/1000))+'s':count?count+' việc chờ':esc(v.crew[i].text)}</small></button>`;
   }).join('');
  }
- const office=()=>`<div class="ws-row"><b>Bảng việc · ${esc(p.title)}</b> ${b('toggle',view3?'Xem 2D':'Xem 3D')}</div>
- ${view3?room():'<div class="floor" id="ws-floor">'+desks()+'</div>'}
+const office=()=>`<div class="floor" id="ws-floor">${desks()}</div><span id="ws-talk" aria-live="polite">${esc(describe())}</span>
  <div id="ws-recipient">${recipient()}</div>`;
  const recipient=()=>`<h3>Giao việc · ${names[role-1]} · ${esc(info.roles[role-1])}</h3>
  ${field('text','Yêu cầu cụ thể',drafts.get(role))} ${b('assign','Đưa vào hàng đợi')}${b('broll','Lập đề bài B-roll')}
@@ -156,29 +102,24 @@
    if(!next?.project||next.project.rev!==fresh.rev)throw Error('Dự án đang thay đổi. Thử lại sau.');
    v=next;p=v.project;
  }
- scene?.stop();scene=null;info=fresh;
+ info=fresh;
  if(info.legacy){
    const x=info.legacy;
-   dlg.innerHTML=`<header><b>Văn phòng 3D · Xem trước</b>${b('close','Đóng')}</header><article>${room()}<h3>Tạo bản sao 2.0 để giao việc</h3>Đọc thử · ${x.sources} nguồn, ${x.heads} cảnh. Tệp thiếu · ${esc(x.missing.join(', ')||'không có')}. Bản sao mới dùng chung đường dẫn nguồn và giọng, giữ bản gốc. Cần duyệt lại và render mới. ${x.missing.length?'Cần nối lại nguồn trước.':b('clone','Tạo bản sao 2.0')}</article>`;mount();return;
+   dlg.innerHTML=`<header><b>Dự án cũ · chỉ đọc</b>${b('close','Đóng')}</header><article><h3>Tạo bản sao 2.0 để giao việc</h3>Đọc thử · ${x.sources} nguồn, ${x.heads} cảnh. Tệp thiếu · ${esc(x.missing.join(', ')||'không có')}. Bản sao mới dùng chung đường dẫn nguồn và giọng, giữ bản gốc. Cần duyệt lại và render mới. ${x.missing.length?'Cần nối lại nguồn trước.':b('clone','Tạo bản sao 2.0')}</article>`;return;
  }
  if(tab===4)exam=await call('exam',{role});
  if(tab===7)film=await call('film');
- dlg.innerHTML=`<header><b>BIN STUDIO / 02</b><small>${esc(p.title)}</small>${b('close','Trở về dự án')}</header>
+ dlg.innerHTML=`<header><b>Công cụ nâng cao</b><small>${esc(p.title)}</small>${b('close','Trở về dự án')}</header>
  <nav>${pages.map((x,i)=>`<button data-op="tab" data-id="${i}" class="${i===tab?'chosen':''}">${x}</button>`).join('')}</nav>
  <main>${[office,brief,mix,screen,academy,publishing,history,()=>window.BSFilm.view(film,{esc,b,field,select,date,roles:info.roles,p})][tab]()}</main>`;
- mount();
  }
- dlg.onchange=e=>{if(e.target.id==='ws-role'){role=+e.target.value;if(tab===4)draw().catch(error=>alert(error.message))}};
+ dlg.onchange=e=>{if(e.target.id==='ws-role'){role=+e.target.value;if(tab===4)draw().catch(error=>toast(error.message))}};
  dlg.onclick=async e=>{
  const button=e.target.closest('[data-op]');if(!button||locked)return;
  const {op,id:key}=button.dataset;
  if(op==='close')return dlg.close();
- if(op==='tour'){openTour();return}
  locked=true;button.disabled=true;
  try{
- if(op==='compact'){remember();modern=!modern;await draw();return}
- if(op==='hello'){el('talk').textContent=names[role-1]+': '+scene.greet();return}
- if(op==='motion'){button.textContent=scene.pause()?'Chạy hoạt cảnh':'Dừng hoạt cảnh';return}
  remember();
  if(op==='handoff'){
   const recipient=val('to-'+key);
@@ -195,7 +136,6 @@
   if(r==='close'){dlg.close();return}
   if(r?.rev){const next=await window.bs.project(c,id);v=next;p=v.project}
  }
- else if(op==='toggle')view3=!view3;
  else if(op==='role')role=+key;
  else if(op==='time'){el('second').value=el('player').currentTime.toFixed(2);return}
  else if(op==='play'){
@@ -210,11 +150,11 @@
    const step=op==='run'?'employee':'refine';
    const q=await window.bs.projectEstimate(c,id,step,key);
    if(!q.ok)throw Error(q.error);
-   if(!confirm(q.text+(op==='run'?' · Gửi nội dung việc, phản hồi và dữ liệu mô tả dự án cho Claude?':' · Gửi các tấm ảnh nguồn liên quan cho Claude?')))return;
+   if(!await ask(q.text+(op==='run'?' · Gửi nội dung việc, phản hồi và dữ liệu mô tả dự án cho Claude?':' · Gửi các tấm ảnh nguồn liên quan cho Claude?')))return;
    const started=await window.bs.projectRun(c,id,step,key,true,q.ticket);
    if(!started.ok)throw Error(started.error);
  }else if(op==='clone'){
-   if(!confirm('Tạo dự án 2.0 riêng từ bản đang mở?'))return;
+   if(!await ask('Tạo dự án 2.0 riêng từ bản đang mở?'))return;
    const r=await call('clone',{confirm:true});if(!r.legacy.target)throw Error('Thiếu nguồn');
    dlg.close();await P.open(c,r.legacy.target);return;
  }else{
@@ -236,21 +176,21 @@
      args={role,text:val('note'),second:+val('second'),keep:op==='keep',title:val('title'),description:val('description'),rights:on('rights')};
    }
    if(['charged','free'].includes(op)){action='reconcile';args={attempt:key,confirm:true,status:op==='charged'?'CHARGED':'NOT_CHARGED'}}
-   if(['restore','revision','charged','free','reject','approve','apply'].includes(op)&&!confirm('Xác nhận · '+button.textContent+'?'))return;
+   if(['restore','revision','charged','free','reject','approve','apply'].includes(op)&&!await ask('Xác nhận · '+button.textContent+'?'))return;
    if(['brief','priority','mix','cue','removeCue','effect','apply'].includes(action)){
     const preview=await call('impact',{change:action});
-    if(!confirm('Phạm vi cần kiểm lại · '+preview.affected.join(', ')+'. Lưu phiên bản mới?'))return;
+    if(!await ask('Phạm vi cần kiểm lại · '+preview.affected.join(', ')+'. Lưu phiên bản mới?'))return;
    }
    const result=await call(action,args);
    if(result.cancelled)return;
    if(action==='assign'&&op==='assign')drafts.delete(role);
    if(result.rev){dlg.close();return}
-   if(result.message)alert(result.message);
+   if(result.message)toast(result.message,'info');
  }
  await draw();
- }catch(err){alert(err.message)}finally{locked=false;button.disabled=false}
+ }catch(err){toast(err.message)}finally{locked=false;button.disabled=false}
  };
- try{await draw()}catch(err){dlg.close();alert(err.message);return}
+ try{await draw()}catch(err){dlg.close();toast(err.message);return}
  if(!dlg.open)return;
  interval=setInterval(async()=>{
  if(!dlg.open||locked||receiving||tab!==0||info.legacy)return;
@@ -263,11 +203,12 @@
     try{remember();await draw()}finally{locked=false}
     return;
   }
-  Object.assign(info,r);syncStudio();
-  if(el('floor'))el('floor').innerHTML=desks();
+  Object.assign(info,r);
+  if(el('floor')&&el('floor').dataset.was!==desks()){el('floor').innerHTML=desks();el('floor').dataset.was=desks()}
   if(el('talk')&&!el('talk').textContent.includes(': '))el('talk').textContent=describe();
- }catch{syncStudio(false);if(el('talk'))el('talk').textContent='Chưa đồng bộ được trạng thái dự án.'}
+ }catch{if(el('talk'))el('talk').textContent='Chưa đồng bộ được trạng thái dự án.'}
  finally{receiving=false}
  },2000);
  };
+ window.BSWorkspace.ask=ask;
 })();

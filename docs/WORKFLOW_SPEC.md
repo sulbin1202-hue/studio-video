@@ -8,4 +8,17 @@
 | 4 | Giọng + storyboard/animatic | Script | VoiceTake theo beat, storyboard, animatic | Sound Designer, Director | độ dài giọng thật vs khoảng; đọc đúng từ điển Nam bộ | Có (nghe thử) | đọc lại đúng beat |
 | 5 | Dựng + render | các trên | Timeline, RenderPart, Master | Editor | clip trong biên nguồn, không lặp cảnh, cache đúng | — | render lại đúng part |
 | 6 | QA, duyệt, xuất | Master | QAReport, bản xuất, PublishPackage | Quality Controller, Publishing Specialist | QA kỹ thuật + nội dung; Critical chặn | Có | sửa beat, render từng phần |
-Hiện tại 1.0 có 12 bước UI; giữ UI, gom vào 6 công đoạn này ở backend trước (không vẽ lại UI ở P0).
+Từ 2.2.0 giao diện gom 13 bước thành 6 chặng (`FLOW` trong `core/crew.mjs`): Đề bài (1), Cảnh quay (2, 3, 4), Kịch bản (5, 6), Video mẫu (7, 8), Chữ và giọng (9, 10), Xuất và đăng (11, 12, 13). Video không lời ẩn chặng Kịch bản và Chữ và giọng. Số bước trong dữ liệu không đổi.
+
+| Vai | Tên | Việc nền | Bước của vai |
+|---|---|---|---|
+| 1 Chiến lược | Minh Anh | họp, lấy lời video mẫu | 1, 5 |
+| 2 Footage | Tuấn | trích ảnh, xem cảnh | 2, 3 |
+| 3 Biên kịch | Thảo Vy | họp, viết lời, sửa lời | 6 |
+| 4 Đạo diễn | Khải | họp, viết lời (chọn hình) | 4 |
+| 5 Dựng phim | Gia Hân | video mẫu, xuất video, phim | 7, 8, 12 |
+| 6 Âm thanh | Bảo | lồng tiếng | 9, 10 |
+| 7 Kiểm định | Ngọc Mai | kiểm luật tự động | 11, 12 (video không lời) |
+| 8 Xuất bản | Long | soạn phần đăng | 13 |
+
+Trạng thái: đang làm, chờ anh, xong, bị lỗi, chưa tới lượt, không cần. Ô "việc tiếp theo" là phần "chờ anh" ở bước sớm nhất.

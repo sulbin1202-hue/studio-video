@@ -2,6 +2,15 @@
 
 | Test ID | Ngày | Version | Input | Kỳ vọng | Thực tế | Kết quả |
 |---|---|---|---|---|---|---|
+| T-UI22-TAG | 2026-12-24 | 2.2.0 | `test/ten-canh.test.mjs` 7 ca, `e2e/ten-canh.mjs`: hai video khác chủ đề ra tên khác nhau, sửa một cảnh, đổi tên cả nhóm, dự án cũ | mọi ca đạt | 7/7 và 11/11. AI giả: chứng minh logic, không chứng minh AI thật gọi đúng tên | PASS |
+| T-UI22-ALL2 | 2026-12-24 | 2.2.0 | chạy lại toàn bộ sau khi thêm tên cảnh: `node --test`, `nhan-vien`, `unify --no-final`, `xep-tay` | mọi ca đạt | 284/284, 14/14, 7/7, 13/13 | PASS |
+| T-UI22-ALL | 2026-12-24 | 2.2.0 | `node --test` toàn bộ (chia 2 phần chạy song song) | mọi ca đạt | 277/277 | PASS (cloud Linux) |
+| T-UI22-FLOW | 2026-12-24 | 2.2.0 | `e2e/ui-ca-luong.mjs`: video có lời từ tạo dự án tới xuất, app thật, AI và giọng giả | chạy hết, đúng 10 đến 15 phút | video 776 giây, 0 lỗi giao diện | PASS |
+| T-UI22-CREW | 2026-12-24 | 2.2.0 | `e2e/nhan-vien.mjs`: dự án kẹt kiểu 2.1.4, họp, phòng 3D, chọn nhiều cảnh, giao việc | hết kẹt bằng một nút; đúng ba người vào phòng họp | 14/14 | PASS |
+| T-UI22-SILENT | 2026-12-24 | 2.2.0 | `e2e/unify.mjs --no-final`, `e2e/xep-tay.mjs` | mọi ca đạt | 7/7 và 13/13 | PASS |
+| T-UI22-3D | 2026-12-24 | 2.2.0 | `ui/marketing-3d/test.cjs` | mọi ca đạt, thêm ca bảng nhân viên điều khiển phòng | đạt | PASS |
+| T-UI22-REST | 2026-12-24 | 2.2.0 | `e2e/film.mjs`, `server-control.mjs`, `office-idle.mjs`, `smoke-dev.mjs`, `unify.mjs` có bản xuất | mọi ca đạt | đạt; bản xuất của unify 16/17 mục (hero-shots, nguồn vạch màu giả, giống T-U1-E2E) | PASS |
+| T-UI22-LIFE | 2026-12-24 | 2.2.0 | `e2e/office-life.mjs` | 9/9 | lần đầu 8/9 (băng rôn họp), bản 2.1.4 cũng 8/9 trên cùng máy: ca thử chờ cứng 1,5 giây, máy không GPU vẽ chậm hơn. Đổi sang chờ băng rôn hiện: 9/9 | PASS |
 | T-U1G-ALL | 2026-12-23 | 2.1.4 | `node --test` toàn bộ; `e2e/xep-tay.mjs` | mọi ca đạt | 266/266; 13/13. Hai test mới đỏ trước khi sửa (test thời lượng đỏ vì lỗi viết test, không tính là bằng chứng) | PASS (cloud Linux) |
 | T-U1E-WIN | 2026-12-23 | 2.1.3 `3173a67` | toàn bộ test trên laptop Windows | mọi ca đạt | 264/265; trượt 1 do tệp cũ còn kiểu xuống dòng Windows, lấy lại tệp rồi chạy riêng thì 12/12 | PASS có ghi chú |
 | T-U1E-SHORT | 2026-12-23 | 2.1.3 `3173a67` | Short lắp PC bản 2 từ footage thật, xếp và dựng trong app trên laptop Windows | 59 giây, đủ bước, bớt rung | 42 cảnh, 59 giây, không tiếng, máy kiểm 7/7. Bảy cảnh chống rung giảm rung (vd 11,3 còn 3,5 px); ấn VGA và khóa nắp CPU còn rung thấy được | PASS kỹ thuật; chờ anh Bin xem |

@@ -55,7 +55,7 @@ contextBridge.exposeInMainWorld('bs', {
   voiceEstimate: (channelId, id, only) => ipcRenderer.invoke('voice:estimate', {channelId, id, only}),
   voiceRun: (channelId, id, only, confirmed, ticket) => ipcRenderer.invoke('voice:run', {channelId, id, only, confirmed, ticket}),
   reviewApprove: (channelId, id, exceptions = {}) => ipcRenderer.invoke('review:approve', {channelId, id, exceptions}),
-  gapAccept: (channelId, id, reason) => ipcRenderer.invoke('gap:accept', {channelId, id, reason}),
+  gapAccept: (channelId, id, reason, skip = false) => ipcRenderer.invoke('gap:accept', {channelId, id, reason, skip}),
   renderRun: (channelId, id, confirmed, where) => ipcRenderer.invoke('render:run', {channelId, id, confirmed, where}),
   sample: (op, channelId, id, args = {}) => ipcRenderer.invoke('sample:' + op, {...args, channelId, id}),
   sampleMusic: () => ipcRenderer.invoke('sample:music'),
