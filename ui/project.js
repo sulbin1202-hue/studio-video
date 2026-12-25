@@ -26,13 +26,14 @@
       }
       return true;
     },
-    async open(channelId, id, {room: showRoom = false} = {}) {
+    async open(channelId, id, {room: showRoom = false, role = 0} = {}) {
       closeRoom();
-      cur = {channelId, id, view: null, sel: 0, role: 0, t: 0, pps: 40, selClip: '', sig: '', picked: new Set()};
+      cur = {channelId, id, view: null, sel: 0, role: 0, t: 0, pps: 0, selClip: '', sig: '', picked: new Set()};
       document.getElementById('app').classList.add('nochat'); // chỗ rộng cho bàn dựng; bấm “Trợ lý AI” để mở lại
       window.BS.show('project');
-      setRoom(showRoom || localStorage.getItem('bin.room') === 'on', false);
+      setRoom(showRoom || localStorage.getItem('bin.room') !== 'off', false);
       await P.reload();
+      if (role) pickRole(role);
     },
     async reload() {
       if (!cur) return;
@@ -42,6 +43,7 @@
       cur.view = view;
       render();
     },
+    hoverPreview: (el, url) => hoverPreview(el, url),
     isOpen: (channelId, id) => cur && cur.channelId === channelId && cur.id === id,
     close() {
       player?.destroy();
@@ -104,7 +106,9 @@
   const OWNER = {1: 1, 2: 2, 3: 2, 4: 4, 5: 1, 6: 3, 7: 5, 8: 5, 9: 6, 10: 6, 11: 7, 12: 5, 13: 8};
   const stepName = (v, n) => (v.sample ? {8: 'Video mẫu', 12: 'Bản xuất'}[n] : '') || STEP[n];
   const STATE = {lam: 'Đang làm', 'cho-anh': 'Chờ anh', xong: 'Xong', loi: 'Bị lỗi', cho: 'Chưa tới lượt', 'khong-can': 'Không cần'};
-  const face = (c) => `<span class="face r${c.role} ${c.state || ''}">${esc(c.name.split(' ').at(-1)[0])}</span>`;
+  const face = (c) => window.BS.faceOf(c.role, c.state || '');
+  // Bước có video và timeline: dùng cả màn hình để dựng (kho cảnh, khung xem, chi tiết, timeline), tạm cất phòng 3D và cột nhân viên.
+  const editing = (v) => cur.sel === 8 && !!(v.sample ? v.sample.built : v.project.tl);
 
   // Bước nào anh mở được: đã tới, và các bước sau kịch bản cần kịch bản đã duyệt.
   function reachable(p, n) {
@@ -151,6 +155,7 @@
     $('#projTitle').title = p.idea || p.title;
     $('#projArchive').textContent = p.archived ? 'Đưa lại vào Đang làm' : 'Cất dự án';
     $('#briefChip').textContent = `${v.length.label} · ${v.sample ? (v.production.aspect === '9:16' ? 'dọc, theo nhạc' : 'ngang, theo nhạc') : v.production.voice ? 'có lời kể' : 'không lời'}`;
+    $('#view-project').classList.toggle('edit', editing(v));
     player?.destroy();
     player = null;
     tview = null;
@@ -167,23 +172,23 @@
     const v = cur.view;
     const p = v.project;
     const here = v.flow.find((f) => f.steps.includes(cur.sel));
+    window.BS.machine(v.project.busy);
     $('#pjStages').innerHTML = v.flow
       .map((f) => {
         const first = f.steps.filter((n) => reachable(p, n));
-        const on = f === here;
-        const subs = on && f.steps.length > 1 ? `<span class="subs-r">${f.steps.map((n) => `<button class="rail-i ${n === cur.sel ? 'on' : ''}" data-sel="${n}" ${reachable(p, n) ? '' : 'disabled'}>${esc(stepName(v, n))}</button>`).join('')}</span>` : '';
         const target = f.state === 'dang' ? first.at(-1) : first[0];
-        return `<div class="stage ${f.state} ${on ? 'on' : ''}"><button class="stage-b" data-stage-go="${target || f.steps[0]}" data-steps="${f.steps.join(' ')}" ${first.length ? '' : 'disabled'}><i>${f.state === 'xong' ? '✓' : f.no}</i>${esc(f.label)}</button>${subs}</div>`;
+        return `<div class="stage r${f.role} ${f.state} ${f === here ? 'on' : ''}"><button class="stage-b" data-stage-go="${target || f.steps[0]}" data-steps="${f.steps.join(' ')}" title="${esc(f.label)}" ${first.length ? '' : 'disabled'}><i>${f.state === 'xong' ? '✓' : f.no}</i><span>${esc(f.label)}</span></button></div>`;
       })
       .join('');
+    $('#pjSubs').innerHTML = here?.steps.length > 1 ? here.steps.map((n) => `<button class="rail-i ${n === cur.sel ? 'on' : ''}" data-sel="${n}" ${reachable(p, n) ? '' : 'disabled'}>${esc(stepName(v, n))}</button>`).join('') : '';
     $('#pjCrew').innerHTML = v.crew
-      .map((c) => `<button class="mate ${c.state} ${cur.role === c.role ? 'on' : ''}" data-role="${c.role}" title="${esc(`${c.name} · ${c.title}: ${c.text}`)}">${face(c)}<span class="mt"><b>${esc(c.name)}</b><small>${esc(c.title)}</small><em>${c.state === 'lam' ? '<span class="spin"></span>' : ''}${esc(c.state === 'lam' && c.pct ? `${STATE.lam} ${c.pct}%` : STATE[c.state])}</em></span></button>`)
+      .map((c) => `<button class="mate r${c.role} ${c.state} ${cur.role === c.role ? 'on' : ''}" data-role="${c.role}" title="${esc(`${c.name}, ${c.title}. ${STATE[c.state]}: ${c.text}`)}">${face(c)}<span class="mt"><b>${esc(c.name)}</b><small>${esc(c.title)}</small></span><em>${c.state === 'lam' ? '<span class="spin"></span>' : ''}${esc(c.state === 'lam' && c.pct ? `${c.pct}%` : c.state === 'xong' ? '✓' : ['cho', 'khong-can'].includes(c.state) ? '' : STATE[c.state])}</em></button>`)
       .join('');
     drawAction(v);
     drawRoomCard(v);
     feedRoom(v);
     E().applyCss($('#pjAct'));
-    $$('#pjStages [data-sel]').forEach((b) => b.addEventListener('click', () => go(Number(b.dataset.sel))));
+    $$('#pjSubs [data-sel]').forEach((b) => b.addEventListener('click', () => go(Number(b.dataset.sel))));
     $$('#pjStages [data-stage-go]').forEach((b) => b.addEventListener('click', () => go(Number(b.dataset.stageGo))));
     $$('#pjCrew [data-role]').forEach((b) => b.addEventListener('click', () => pickRole(Number(b.dataset.role))));
   }
@@ -197,7 +202,7 @@
     const g = guideOf(v, cur.sel);
     const who = v.crew[(g.who || OWNER[cur.sel]) - 1];
     const btn = (b, i) => `<button class="${b.cls || (i ? 'ghost' : 'primary big')}" id="${b.id}" ${busy() || b.off ? 'disabled' : ''}>${esc(b.label)}</button>`;
-    const next = g.go && reachable(p, g.go) ? `<button class="primary big" data-go="${g.go}">Tiếp: ${esc(stepName(v, g.go))} →</button>` : '';
+    const next = g.go && reachable(p, g.go) ? `<button class="primary big" data-go="${g.go}">Tiếp: ${esc(stepName(v, g.go))}</button>` : '';
     const stop = p.busy && ['render', 'mau'].includes(who.type) ? '<button class="ghost" id="actStop">Dừng</button>' : '';
     const el = $('#pjAct');
     el.className = `act ${p.busy ? 'wait busy' : g.kind}`;
@@ -228,7 +233,7 @@
         const c = v.nguon.clips.length;
         if (!c) return todo('Thêm cảnh quay cho video này', 'Chọn cả thư mục vừa quay là nhanh nhất. App chỉ dùng đúng những clip anh thêm ở đây.', {id: 'addFolder', label: '＋ Chọn thư mục'}, {id: 'addFiles', label: 'Chọn từng clip'});
         if (v.nguon.confirmedAt || p.step > 2) return done(`Đã nhận ${c} clip`, 3, [{id: 'addFolder', label: '＋ Thêm cảnh', cls: 'ghost'}, {id: 'nguonOk', label: 'Chốt lại', cls: 'ghost'}]);
-        return todo(`Đã có ${c} clip`, 'Bỏ clip không dùng rồi bấm chốt. Máy sẽ tự đo và lấy ảnh, miễn phí.', {id: 'nguonOk', label: 'Dùng các cảnh này →'}, {id: 'addFolder', label: '＋ Thêm'});
+        return todo(`Đã có ${c} clip`, 'Bỏ clip không dùng rồi bấm chốt. Máy sẽ tự đo và lấy ảnh, miễn phí.', {id: 'nguonOk', label: 'Dùng các cảnh này'}, {id: 'addFolder', label: '＋ Thêm'});
       }
       case 3: {
         const st = prepState(p);
@@ -239,7 +244,7 @@
         return done('Đã xem xong cảnh quay', 4, [{id: 'docRun', label: 'Xem lại bằng AI', cls: 'ghost'}]);
       }
       case 4:
-        if (p.step <= 4) return todo('Tên và thứ tự cảnh đã có sẵn, anh xem lại', 'Tên cảnh do AI đặt, sai chỗ nào thì bấm vào tên để sửa. Kéo cảnh để đổi chỗ. Đúng hết rồi thì bấm nút.', {id: 'ordOk', label: 'Dùng thứ tự này →'});
+        if (p.step <= 4) return todo('Tên và thứ tự cảnh đã có sẵn, anh xem lại', 'Tên cảnh do AI đặt, sai chỗ nào thì bấm vào tên để sửa. Kéo cảnh để đổi chỗ. Đúng hết rồi thì bấm nút.', {id: 'ordOk', label: 'Dùng thứ tự này'});
         return done('Đã chốt thứ tự cảnh', 5, [{id: 'ordOk', label: 'Chốt lại thứ tự', cls: 'ghost'}]);
       case 5:
         if (v.coverage?.gaps?.length && !v.gapAccepted) return {...todo('Còn cảnh chưa xem', 'Quyết định các chỗ chưa xem ở bước Xem cảnh rồi mới họp được.'), who: 2, go: 3};
@@ -250,18 +255,18 @@
         if (!(p.chosen >= 0)) return {...todo('Chưa chọn hướng kể', 'Quay lại chọn một hướng trước.'), go: 5};
         if (!p.script) return todo('Viết lời theo hướng này', 'Muốn đổi tên, câu mở đầu hay dàn ý thì sửa ngay bên dưới, không tốn AI.', {id: 'scriptRun', label: 'Viết lời'});
         const again = {id: 'scriptRun', label: 'Viết lại từ đầu'};
-        if (v.approval?.script !== 'valid') return todo(p.approvedAt ? 'Kịch bản đã đổi, anh duyệt lại' : 'Đọc và duyệt kịch bản', 'Sửa chữ thẳng trong bài, hoặc nhờ AI sửa ở cuối trang.', {id: 'approveBtn', label: 'Duyệt kịch bản →'}, again);
+        if (v.approval?.script !== 'valid') return todo(p.approvedAt ? 'Kịch bản đã đổi, anh duyệt lại' : 'Đọc và duyệt kịch bản', 'Sửa chữ thẳng trong bài, hoặc nhờ AI sửa ở cuối trang.', {id: 'approveBtn', label: 'Duyệt kịch bản'}, again);
         return done('Kịch bản đã duyệt', 7, [{...again, cls: 'ghost'}]);
       }
       case 7:
-        if (!p.tl) return todo('Ghép cảnh theo kịch bản', 'App đã chọn sẵn điểm cắt. Không cần sửa gì thì bấm ghép luôn.', {id: 'cutOk', label: 'Ghép video →'});
+        if (!p.tl) return todo('Ghép cảnh theo kịch bản', 'App đã chọn sẵn điểm cắt. Không cần sửa gì thì bấm ghép luôn.', {id: 'cutOk', label: 'Ghép video'});
         return done('Đã ghép video', 8, [{id: 'cutOk', label: 'Ghép lại theo điểm cắt', cls: 'ghost'}]);
       case 8:
         if (!p.tl) return {...todo('Chưa có bản ghép', 'Quay lại bước Cắt cảnh để ghép.'), go: 7};
-        if (p.step <= 8) return todo('Xem thử bản ghép', 'Kéo cảnh để đổi chỗ, kéo mép để cắt. Ưng rồi thì chốt.', {id: 'tlOk', label: 'Chốt bản ghép →'});
-        return done('Đã chốt bản ghép', 9, [{id: 'tlOk', label: 'Chốt lại', cls: 'ghost'}]);
+        if (p.step <= 8) return todo('Xem thử bản ghép', 'Kéo cảnh để đổi chỗ, kéo mép để cắt. Ưng rồi thì chốt.', {id: 'tlOk', label: 'Chốt bản ghép'}, {id: 'tUndo', label: 'Hoàn tác', off: !v.canUndoTl});
+        return done('Đã chốt bản ghép', 9, [{id: 'tlOk', label: 'Chốt lại', cls: 'ghost'}, {id: 'tUndo', label: 'Hoàn tác', cls: 'ghost', off: !v.canUndoTl}]);
       case 9:
-        if (!p.subAt) return todo('Xem phụ đề', 'Chữ nào sai thì sửa ngay ở bảng dưới.', {id: 'subOk', label: 'Chốt phụ đề →'});
+        if (!p.subAt) return todo('Xem phụ đề', 'Chữ nào sai thì sửa ngay ở bảng dưới.', {id: 'subOk', label: 'Chốt phụ đề'});
         return done('Đã chốt phụ đề', v.production?.voice ? 10 : 11, [{id: 'subOk', label: 'Chốt lại', cls: 'ghost'}]);
       case 10: {
         if (!v.production.voice) return done('Video này không cần lồng tiếng', 11);
@@ -273,7 +278,7 @@
       }
       case 11: {
         const bad = v.checks.filter((c) => !c.ok).length;
-        if (v.approval?.review !== 'valid') return todo(p.reviewAt ? 'Dự án đã sửa sau khi duyệt, anh duyệt lại' : bad ? `Có ${bad} mục cần anh xem` : 'Mọi mục kiểm tra đều ổn', 'Xem hết video bên dưới, ưng thì duyệt để xuất.', {id: 'revOk', label: 'Duyệt, cho xuất video →'});
+        if (v.approval?.review !== 'valid') return todo(p.reviewAt ? 'Dự án đã sửa sau khi duyệt, anh duyệt lại' : bad ? `Có ${bad} mục cần anh xem` : 'Mọi mục kiểm tra đều ổn', 'Xem hết video bên dưới, ưng thì duyệt để xuất.', {id: 'revOk', label: 'Duyệt, cho xuất video'});
         return done('Anh đã duyệt tổng', 12);
       }
       case 12:
@@ -293,7 +298,6 @@
   function setRoom(on, save = true) {
     if (save) localStorage.setItem('bin.room', on ? 'on' : 'off');
     $('#pjRoom').classList.toggle('hidden', !on);
-    $('#pjCrew').classList.toggle('slim', on);
     $('#roomToggle').textContent = on ? 'Ẩn phòng 3D' : 'Mở phòng 3D';
     if (!room && on) openRoom();
     if (cur?.view?.crew) live();
@@ -315,9 +319,13 @@
         if (cur?.view?.crew) feedRoom(cur.view);
         if (cur?.role) child.focusPerson(cur.role);
       } catch {
-        if (room === mine) $('#room3d').innerHTML = '<p class="muted">Máy này chưa mở được cảnh 3D (cần card đồ họa hỗ trợ WebGL2). Dải nhân viên phía trên vẫn hiện đủ việc của tám người.</p>';
+        if (room !== mine) return;
+        // Không để lại ô trống to: ghi một dòng, cột nhân viên bên cạnh vẫn hiện đủ việc của tám người.
+        $('#pjRoom').classList.add('none');
+        $('#room3d').innerHTML = '<p class="muted small">Máy này chưa mở được cảnh 3D (cần card đồ họa hỗ trợ WebGL2). Cột nhân viên vẫn hiện đủ việc của tám người.</p>';
       }
     };
+    $('#pjRoom').classList.remove('none');
     $('#room3d').replaceChildren(frame);
   }
   function closeRoom() {
@@ -326,7 +334,7 @@
     $('#room3d').replaceChildren();
   }
   // Phòng bị che (ẩn đi, hoặc đang mở công cụ nâng cao) thì ngừng vẽ cho nhẹ máy.
-  const restRoom = () => room?.child && (room.child.suspendOffice = $('#pjRoom').classList.contains('hidden') || !!document.querySelector('dialog[open]'));
+  const restRoom = () => room?.child && (room.child.suspendOffice = $('#pjRoom').classList.contains('hidden') || $('#view-project').classList.contains('edit') || !!document.querySelector('dialog[open]'));
   function openTools(opts) {
     if (!cur?.view) return;
     window.BSWorkspace(cur.view, P, opts);
@@ -337,12 +345,13 @@
     room?.port?.receive({projectId: JSON.stringify(C()), sequence: ++room.seq, online: true, title: v.project.title, crew: v.crew, heavy: v.crew.some((c) => c.state === 'lam' && ['render', 'mau', 'phim', 'local'].includes(c.type))});
   }
   function drawRoomCard(v) {
-    if ($('#pjRoom').classList.contains('hidden')) return;
-    const c = v.crew[(cur.role || v.crew.find((x) => x.state === 'lam')?.role || v.next?.role || 1) - 1];
+    $('#roomCard').classList.toggle('hidden', !cur.role);
+    if (!cur.role) return;
+    const c = v.crew[cur.role - 1];
     const open = c.state !== 'khong-can' && reachable(v.project, c.step);
     const mates = c.members?.length > 1 ? `<p class="small">Đang làm cùng ${c.members.filter((r) => r !== c.role).map((r) => esc(v.crew[r - 1].name)).join(', ')}</p>` : '';
     $('#roomCard').innerHTML = `<div class="rc-h">${face(c)}<div><b>${esc(c.name)}</b><small>${esc(c.title)}</small></div></div><p class="rc-s ${c.state}">${esc(STATE[c.state])}</p><p>${esc(c.text)}</p>${mates}
-      ${open && c.step !== cur.sel ? `<button class="primary" data-rc="open">Mở “${esc(stepName(v, c.step))}”</button>` : ''}<button class="ghost" data-rc="assign">Giao việc riêng cho ${esc(c.name)}</button><button class="ghost small" data-rc="all">Xem cả phòng</button>`;
+      ${open && c.step !== cur.sel ? `<button class="primary" data-rc="open">Mở “${esc(stepName(v, c.step))}”</button>` : ''}<button class="ghost" data-rc="assign">Giao việc riêng</button><button class="ghost" data-rc="all">Đóng</button>`;
     $('[data-rc=open]')?.addEventListener('click', () => go(c.step));
     $('[data-rc=assign]').addEventListener('click', () => openTools({role: c.role}));
     $('[data-rc=all]').addEventListener('click', () => {
@@ -568,7 +577,7 @@
       .join('');
     const only = ordFilter[0] === '#' ? ordFilter.slice(1) : '';
     return `${blank ? `<div class="row nameless"><span>${blank === v.library.length ? 'Các cảnh này chưa có tên.' : `Còn ${blank} cảnh chưa có tên.`} AI đặt tên theo mô tả đã có, anh xem lại chỗ nào sai thì sửa.</span><button class="ghost" id="nameRun" ${dis()}>Để AI đặt tên</button></div>` : ''}
-      <div class="row chips">${chip('', 'Tất cả', v.library.length)}${tags.map(([t, n]) => chip('#' + t, t, n, color.get(t))).join('')}${chip('?', 'Chưa có tên', count((x) => !x.tag))}${chip('res', 'Lộ kết quả', count((x) => x.result), 'k-res')}${chip('skip', 'Đã bỏ', count((x) => x.skip), 'k-skip')}<span class="grow"></span>${only ? `<button class="ghost small" id="ordRename" ${dis()}>Đổi tên “${esc(only)}”</button>` : ''}<button class="ghost small" id="ordAll">Chọn hết</button><button class="ghost small" id="ordAuto" ${dis()}>Để máy xếp lại</button></div>
+      <div class="row chips">${chip('', 'Tất cả', v.library.length)}${tags.map(([t, n]) => chip('#' + t, t, n, color.get(t))).join('')}${chip('?', 'Chưa có tên', count((x) => !x.tag))}${chip('res', 'Lộ kết quả', count((x) => x.result), 'k-res')}${chip('skip', 'Đã bỏ', count((x) => x.skip), 'k-skip')}<span class="chip-t">${only ? `<button class="ghost small" id="ordRename" ${dis()}>Đổi tên “${esc(only)}”</button>` : ''}<button class="ghost small" id="ordAll">Chọn hết</button><button class="ghost small" id="ordAuto" ${dis()}>Để máy xếp lại</button></span></div>
       <div class="ords">${tiles || '<p class="muted">Chưa có cảnh nào.</p>'}</div>
       <div class="bulk hidden" id="ordBulk"><b></b><form id="nameForm"><input id="nameIn" maxlength="40" placeholder="Gõ tên cảnh"><button class="primary small" ${dis()}>Đặt tên</button></form>
         ${tags.length ? `<div class="bulk-tags">${tags.map(([t]) => `<button class="chip ${color.get(t)}" data-btag="${esc(t)}" ${dis()}>${esc(t)}</button>`).join('')}</div>` : ''}
@@ -669,23 +678,38 @@
     if (!p.tl) return '<p class="muted">Chưa có timeline. Chốt cắt đoạn ở bước 7.</p>';
     const tot = v.totals;
     const mism = Math.abs(tot.video - tot.audio) > 0.6;
-    return `${v.stale.tl ? '<p class="warns-line">Kịch bản đã đổi sau khi ghép. Bấm “Ghép lại từ kịch bản” nếu muốn cập nhật.</p>' : ''}
-      <div id="pv"></div>
-      <div class="tl-tools row">
-        <button class="ghost small" data-z="0.7">－</button><button class="ghost small" data-z="1.4">＋</button>
-        <button class="ghost small" id="tSplit">✂ Tách tại đầu đọc</button>
-        <button class="ghost small" id="tDel" ${cur.selClip ? '' : 'disabled'}>Xóa clip</button>
-        <select id="tSpeed" ${cur.selClip ? '' : 'disabled'}><option value="">Tốc độ</option>${(v.productionInfo?.speeds || [0.5, 1, 2, 4]).map((x) => `<option value="${x}">x${x}</option>`).join('')}</select>
-        ${v.production && v.production.profile !== 'NARRATION_DRIVEN' ? `<select id="tTrans" ${cur.selClip ? '' : 'disabled'}><option value="">Chuyển cảnh vào clip</option>${Object.entries(v.productionInfo?.transitions || {}).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select>` : ''}
-        <button class="ghost small" id="tIns">＋ Chèn đoạn</button>
-        <button class="ghost small" id="tFit">Khớp hình theo lời</button>
+    if (!v.placed.some((c) => c.uid === cur.selClip)) cur.selClip = v.placed[Math.max(0, E().at(v.placed, cur.t))]?.uid || '';
+    const sel = v.placed.find((c) => c.uid === cur.selClip);
+    return `<div class="ed3">${window.BSBin.html(v.library, {used: new Set(v.placed.map((c) => c.seg)), sel: sel?.seg, add: 'Chèn vào chỗ đang xem'})}
+      <section class="ed-mid"><div id="pv"></div></section>
+      <aside class="ed-side ins" id="ins">${insHtml(v)}</aside>
+      <section class="ed-tl"><div class="tl-tools row">
+        <button class="ghost small" id="tFit" title="Co giãn hình cho đúng độ dài từng câu">Khớp hình theo lời</button>
         <button class="ghost small" id="tRebuild">Ghép lại từ kịch bản</button>
+        <span class="small ${mism || v.stale.tl ? 'warn' : 'muted'}">${v.stale.tl ? 'Kịch bản đã đổi sau khi ghép, bấm “Ghép lại từ kịch bản” nếu muốn cập nhật.' : mism ? `Hình ${fmt(tot.video)}, lời ${fmt(tot.audio)}: đang lệch nhau, bấm “Khớp hình theo lời”.` : `Dài ${fmt(tot.video)}, hình khớp lời.`}</span>
         <span class="grow"></span>
-        <select id="tMusic"><option value="">(không nhạc)</option>${v.musics.map((m) => `<option value="${esc(m.file)}" ${m.file === p.tl.music.file ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select>
-        <input id="tVol" type="range" min="0" max="1" step="0.05" value="${p.tl.music.vol}" title="Âm lượng nhạc">
-      </div>
-      <div id="tl"></div>
-      <p class="muted small">Hình ${fmt(tot.video)} · lời ${fmt(tot.audio)} ${mism ? '<span class="warn">· lệch nhau, bấm “Khớp hình theo lời”</span>' : ''} · Kéo clip để đổi chỗ, kéo mép trái/phải để cắt, bấm thước để tua. Viền đỏ = đoạn kết quả.</p>`;
+        <label class="inline">Nhạc<select id="tMusic"><option value="">không nhạc</option>${v.musics.map((m) => `<option value="${esc(m.file)}" ${m.file === p.tl.music.file ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>
+        <input id="tVol" type="range" min="0" max="1" step="0.05" value="${p.tl.music.vol}" title="Âm lượng nhạc" aria-label="Âm lượng nhạc">
+        <span class="zoom"><button class="ghost small" data-z="0.7" title="Thu nhỏ timeline">－</button><button class="ghost small" data-z="0">Vừa màn</button><button class="ghost small" data-z="1.4" title="Phóng to timeline">＋</button></span>
+      </div><div id="tl"></div></section></div>`;
+  }
+  // Chi tiết của cảnh đang chọn trên timeline. Mọi nút ở đây chỉ tác động lên cảnh này.
+  function insHtml(v) {
+    const c = v.placed.find((x) => x.uid === cur.selClip);
+    if (!c) return '<h3>Cảnh đang chọn</h3><p class="muted">Bấm một cảnh trên timeline.</p>';
+    const seg = v.segs[c.seg];
+    const say = v.project.tl.beats[c.beat]?.say;
+    const pro = v.production && v.production.profile !== 'NARRATION_DRIVEN';
+    const c5 = v.crew[4];
+    return `<h3>Cảnh đang chọn</h3>
+      <div class="ins-h">${seg?.thumb ? `<img alt="" src="${esc(seg.thumb)}">` : ''}<div><b>${esc(seg ? window.BSBin.nameOf(seg) : c.seg)}</b><span class="muted small">${esc(seg?.tag ? seg.mota : '')}</span></div></div>
+      <label class="ins-r">Dài (giây)<input type="number" id="iLen" min="0.2" step="0.1" value="${c.len.toFixed(1)}" ${dis()}></label>
+      <label class="ins-r">Bắt đầu từ giây<input type="number" id="iIn" min="0" step="0.1" value="${c.in.toFixed(1)}" ${dis()}></label>
+      <div class="ins-l">Tốc độ</div><div class="segs">${(v.productionInfo?.speeds || [0.5, 1, 2, 4]).map((x) => `<button data-speed="${x}" class="${Math.abs((c.speed || 1) - x) < 0.01 ? 'on' : ''}" ${dis()}>x${String(x).replace('.', ',')}</button>`).join('')}</div>
+      ${pro ? `<label class="ins-l">Chuyển cảnh vào<select id="tTrans" ${dis()}>${Object.entries(v.productionInfo?.transitions || {}).map(([k, l]) => `<option value="${k}" ${(c.tr?.type || 'cut') === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>` : ''}
+      ${say ? `<div class="ins-l">Lời đang đọc</div><p class="ins-q">${esc(say)}</p>` : ''}
+      <div class="ins-b"><button class="ghost" id="tSplit" ${dis()}>Tách tại đây</button><button class="ghost" id="tIns" ${dis()}>Chèn cảnh hợp lời</button><button class="ghost" id="tDel" ${dis()}>Xóa cảnh</button></div>
+      <div class="ins-w">${face(c5)}<p><b>${esc(c5.name)}</b>${esc(c5.text)}</p></div>`;
   }
 
   // ---- 9. Sub ----
@@ -1147,38 +1171,77 @@
     if (!v.project.tl) return;
     mountPreview(v, {voice: !!v.project.voice});
     const op = (name, args) => call(window.bs.tlOp(...C(), name, args));
+    const select = (uid, seek) => {
+      cur.selClip = uid;
+      tview.mark(uid);
+      $('#ins').innerHTML = insHtml(v);
+      wireIns();
+      const c = v.placed.find((x) => x.uid === uid);
+      $$('[data-bin]').forEach((el) => el.classList.toggle('on', el.dataset.bin === c?.seg));
+      if (seek && c) player?.seekTo(c.start + 0.01);
+    };
+    const wireIns = () => {
+      const c = v.placed.find((x) => x.uid === cur.selClip);
+      if (!c) return;
+      const uid = c.uid;
+      $('#iLen').addEventListener('change', (e) => Number(e.target.value) > 0 && op('trim', {uid, out: c.in + Number(e.target.value) * (c.speed || 1)}));
+      $('#iIn').addEventListener('change', (e) => op('trim', {uid, in: Number(e.target.value), out: Number(e.target.value) + (c.out - c.in)}));
+      $$('[data-speed]').forEach((b) => b.addEventListener('click', () => op('speed', {uid, speed: Number(b.dataset.speed)})));
+      $('#tTrans')?.addEventListener('change', (e) => op('transition', {uid, transition: {type: e.target.value, dur: 0.4}}));
+      $('#tSplit').addEventListener('click', () => op('split', {t: cur.t}));
+      $('#tDel').addEventListener('click', () => op('delete', {uid}));
+      $('#tIns').addEventListener('click', () => openInsert(v));
+    };
     tview = new (E().TimelineView)($('#tl'), v, {
       pps: cur.pps,
       time: cur.t,
       selected: cur.selClip,
+      colors: window.BSBin.colors(v.library),
       onZoom: (x) => (cur.pps = x),
       seek: (t) => player?.seekTo(t),
-      select: (uid) => {
-        cur.selClip = uid;
-        $('#tDel').disabled = false;
-        $('#tSpeed').disabled = false;
-        if ($('#tTrans')) $('#tTrans').disabled = false;
-        const c = v.placed.find((x) => x.uid === uid);
-        if (c) $('#tSpeed').value = String(c.speed);
-        if (c && $('#tTrans')) $('#tTrans').value = c.tr?.type || 'cut';
-      },
+      select: (uid) => select(uid),
       move: (uid, to) => op('move', {uid, to}),
       trim: (uid, x) => op('trim', {uid, ...x}),
     });
+    wireIns();
+    window.BSBin.wire(pane(), {
+      pick: (id) => {
+        const c = v.placed.find((x) => x.seg === id && x.start > cur.t) || v.placed.find((x) => x.seg === id);
+        if (c) select(c.uid, true);
+        else toast('Cảnh này chưa có trong video. Bấm dấu ＋ để chèn vào chỗ đang xem.', 'info');
+      },
+      add: (seg) => {
+        if (busy()) return;
+        const beat = Math.max(0, E().at(v.project.tl.beats, cur.t));
+        const at = v.placed.findIndex((c) => c.start + c.len > cur.t);
+        op('insert', {seg, beat, at: at < 0 ? v.placed.length : at + 1});
+      },
+    });
     $$('[data-z]').forEach((b) => b.addEventListener('click', () => tview.zoom(Number(b.dataset.z))));
-    $('#tSplit').addEventListener('click', () => op('split', {t: cur.t}));
-    $('#tDel').addEventListener('click', () => cur.selClip && op('delete', {uid: cur.selClip}));
-    $('#tSpeed').addEventListener('change', (e) => cur.selClip && op('speed', {uid: cur.selClip, speed: Number(e.target.value)}));
-    $('#tTrans')?.addEventListener('change', (e) => cur.selClip && e.target.value && op('transition', {uid: cur.selClip, transition: {type: e.target.value, dur: 0.4}}));
+    act('tUndo', () => call(window.bs.tlUndo(...C())));
     $('#tFit').addEventListener('click', () => op('fit', {}));
     $('#tRebuild').addEventListener('click', async () => {
       if (await E().confirmBox({title: 'Ghép lại từ kịch bản?', html: '<p>Timeline hiện tại (các chỗ anh đã kéo, cắt) sẽ được thay bằng bản ghép mới từ kịch bản và điểm cắt.</p>', ok: 'Ghép lại'})) call(window.bs.tlRebuild(...C()));
     });
     $('#tMusic').addEventListener('change', (e) => op('music', {file: e.target.value}));
     $('#tVol').addEventListener('change', (e) => op('music', {vol: Number(e.target.value)}));
-    $('#tIns').addEventListener('click', () => openInsert(v));
     act('tlOk', () => call(window.bs.tlConfirm(...C())).then(advance));
   }
+
+  // Phím tắt ở màn dựng: phím cách để phát, Ctrl+Z để hoàn tác. Không nhận khi đang gõ chữ hoặc có hộp đang mở.
+  document.addEventListener('keydown', (e) => {
+    if (!cur?.view?.project || !$('#view-project').matches('.on.edit') || busy()) return;
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || document.querySelector('dialog[open],.modal:not(.hidden)')) return;
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      if (cur.view.sample ? cur.view.sample.canUndo : cur.view.canUndoTl) cur.view.sample ? $('#smUndo')?.click() : ACT.tUndo?.();
+    } else if (e.key === ' ' && !/^(BUTTON|SUMMARY|VIDEO)$/.test(e.target.tagName)) {
+      e.preventDefault();
+      const film = $('#smPlayer');
+      if (film) film.paused ? film.play() : film.pause();
+      else if (player) player.playing ? player.pause() : player.play();
+    }
+  });
 
   // Chèn đoạn từ thư viện dự án vào câu đang ở đầu đọc.
   async function openInsert(v) {

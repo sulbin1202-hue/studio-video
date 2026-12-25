@@ -38,6 +38,7 @@
       this.total = Math.max(v.totals?.video || 0, v.totals?.audio || 0);
       el.innerHTML = `
         <div class="ed-stage">
+          <img class="ed-blur" alt="">
           <video class="ed-video" muted playsinline preload="auto"></video>
           <div class="ed-missing hidden">CHƯA CÓ HÌNH</div>
           ${v.logo ? `<img class="ed-logo" alt="" src="${esc(v.logo)}">` : ''}
@@ -47,8 +48,7 @@
         <div class="ed-ctrl">
           <button class="primary ed-play">▶</button>
           <span class="ed-time">0:00 / ${fmt(this.total)}</span>
-          <label><input type="checkbox" class="ed-m" checked> Nhạc</label>
-          <label><input type="checkbox" class="ed-g" ${voice ? 'checked' : ''}> Giọng</label>
+          <span class="ed-sw"><label><input type="checkbox" class="ed-m" checked> Nhạc</label><label><input type="checkbox" class="ed-g" ${voice ? 'checked' : ''}> Giọng</label></span>
         </div>
         <audio class="ed-voice" preload="auto"></audio>
         <audio class="ed-music" loop preload="auto"></audio>`;
@@ -115,6 +115,7 @@
         const want = c.in + (t - c.start) * (c.speed || 1);
         if (this.cur !== i || this.video.src !== seg.video) {
           this.cur = i;
+          if (seg.thumb) this.q('.ed-blur').src = seg.thumb; // bản xuất lấp hai bên clip dọc bằng nền mờ, bản xem cũng vậy
           if (this.video.src !== seg.video) this.video.src = seg.video;
           hard = true;
         }
@@ -171,32 +172,39 @@
   }
 
   // ---------- Timeline nhiều track ----------
-  // ops: {select(uid), move(uid, toIndex), trim(uid, {in,out}), seek(t)}
+  // ops: {select(uid), move(uid, toIndex), trim(uid, {in,out}), seek(t), colors: tên cảnh → màu, locked: chỉ xem và chọn}
+  // pps = 0: vừa khít bề ngang. Track không có gì thì không vẽ.
   class TimelineView {
     constructor(el, v, ops) {
       this.el = el;
       this.v = v;
       this.ops = ops;
-      this.pps = ops.pps || 40; // điểm ảnh mỗi giây
+      this.pps = ops.pps || this.fit(); // điểm ảnh mỗi giây
       this.sel = ops.selected || '';
       this.render();
     }
     get total() {
       return Math.max(this.v.totals?.video || 0, this.v.totals?.audio || 0, 1);
     }
+    // Cả video vừa một màn. Video dài thì giữ mức đọc được tên cảnh và cho cuộn ngang.
+    fit() {
+      const room = this.el.clientWidth - 84;
+      const cut = Math.max(1, this.total / Math.max(1, this.v.placed.length));
+      return Math.min(200, Math.max(room / this.total, Math.min(40, 26 / cut)));
+    }
     render() {
       const v = this.v;
       const tl = v.project.tl;
-      const W = Math.ceil(this.total * this.pps) + 200;
+      const W = Math.ceil(this.total * this.pps);
       const ruler = [];
-      const stepS = this.pps >= 60 ? 1 : this.pps >= 25 ? 2 : this.pps >= 12 ? 5 : 10;
-      for (let s = 0; s <= this.total + stepS; s += stepS) ruler.push(`<span data-css="left:${s * this.pps}px">${fmt(s)}</span>`);
+      const stepS = [1, 2, 5, 10, 30, 60].find((x) => x * this.pps >= 50) || 120;
+      for (let s = 0; s * this.pps <= W - 30; s += stepS) ruler.push(`<span data-css="left:${s * this.pps}px">${fmt(s)}</span>`);
       const clips = v.placed
         .map((c, i) => {
           const seg = v.segs[c.seg];
           const res = seg?.result ? ' res' : '';
-          return `<div class="tl-clip${c.uid === this.sel ? ' on' : ''}${res}" data-uid="${esc(c.uid)}" data-i="${i}" data-css="left:${c.start * this.pps}px;width:${Math.max(6, c.len * this.pps)}px;${seg?.thumb ? `background-image:url('${esc(seg.thumb)}')` : ''}" title="${esc(seg ? seg.mota : c.seg)}">
-            <i class="tl-h l"></i><b>${c.speed !== 1 ? 'x' + +(+c.speed).toFixed(2) + ' ' : ''}${esc(seg ? seg.mota : c.seg)}</b><i class="tl-h r"></i></div>`;
+          return `<div class="tl-clip${c.uid === this.sel ? ' on' : ''}${res} ${this.ops.colors?.get(seg?.tag) || ''}${this.ops.locked ? ' locked' : ''}" data-uid="${esc(c.uid)}" data-i="${i}" data-css="left:${c.start * this.pps}px;width:${Math.max(6, c.len * this.pps)}px;${seg?.thumb ? `background-image:url('${esc(seg.thumb)}')` : ''}" title="${esc(seg ? seg.mota : c.seg)}">
+            <i class="tl-h l"></i><b>${c.speed && c.speed !== 1 ? 'x' + +(+c.speed).toFixed(2) + ' ' : ''}${esc(seg ? seg.tag || seg.mota : c.name || c.seg)}</b><i class="tl-h r"></i></div>`;
         })
         .join('');
       // Track Giọng chỉ vẽ câu có lời; beat không lời (video showcase/montage) không có giọng nên không hiện khối trống.
@@ -204,15 +212,22 @@
         .filter((b) => b.timing !== 'visual' && String(b.say || '').trim())
         .map((b) => `<div class="tl-beat${v.voiceUrls[b.i] ? ' has' : ''}" data-beat="${b.i}" data-css="left:${b.start * this.pps}px;width:${Math.max(4, b.dur * this.pps)}px" title="${esc(b.say)}">${esc(b.say)}</div>`)
         .join('');
-      const subs = (tl.subs || []).map((s) => `<div class="tl-sub" data-css="left:${s.s * this.pps}px;width:${Math.max(2, (s.e - s.s) * this.pps)}px">${esc(s.t)}</div>`).join('');
+      // Thu nhỏ thì gộp vài chữ vào một ô cho đọc được; phóng to lại thấy từng chữ đúng giây của nó.
+      const words = [];
+      for (const s of tl.subs || []) {
+        const w = words.at(-1);
+        if (w && w.beat === s.beat && (w.e - w.s) * this.pps < 46 && s.s - w.e < 0.5) Object.assign(w, {e: s.e, t: w.t + ' ' + s.t});
+        else words.push({...s});
+      }
+      const subs = words.map((s) => `<div class="tl-sub" data-css="left:${s.s * this.pps}px;width:${Math.max(2, (s.e - s.s) * this.pps)}px">${esc(s.t)}</div>`).join('');
       const music = tl.music?.file ? `<div class="tl-mus" data-css="left:0;width:${this.total * this.pps}px">♪ ${esc(tl.music.file.split(/[\\/]/).pop())}</div>` : '';
-      this.el.innerHTML = `<div class="tl-wrap"><div class="tl-labels"><div></div><div>Hình</div><div>Giọng</div><div>Sub</div><div>Nhạc</div></div>
+      this.el.innerHTML = `<div class="tl-wrap"><div class="tl-labels"><div></div><div class="v">Hình</div>${beats ? '<div class="a">Lời</div>' : ''}${subs ? '<div class="s">Chữ</div>' : ''}${music ? '<div class="m">Nhạc</div>' : ''}</div>
         <div class="tl-scroll"><div class="tl-inner" data-css="width:${W}px">
           <div class="tl-ruler">${ruler.join('')}</div>
           <div class="tl-track v">${clips}</div>
-          <div class="tl-track a">${beats}</div>
-          <div class="tl-track s">${subs}</div>
-          <div class="tl-track m">${music}</div>
+          ${beats ? `<div class="tl-track a">${beats}</div>` : ''}
+          ${subs ? `<div class="tl-track s">${subs}</div>` : ''}
+          ${music ? `<div class="tl-track m">${music}</div>` : ''}
           <div class="tl-head"></div>
         </div></div></div>`;
       applyCss(this.el);
@@ -220,14 +235,19 @@
       this.head = this.el.querySelector('.tl-head');
       this.wire();
       this.setTime(this.ops.time || 0);
+      this.el.querySelector('.tl-clip.on')?.scrollIntoView({block: 'nearest', inline: 'nearest'});
+    }
+    mark(uid) {
+      this.sel = uid;
+      this.el.querySelectorAll('.tl-clip').forEach((el) => el.classList.toggle('on', el.dataset.uid === uid));
     }
     setTime(t) {
-      this.t = t;
+      this.ops.time = this.t = t;
       if (this.head) this.head.style.left = t * this.pps + 'px';
     }
     zoom(f) {
-      this.pps = Math.max(4, Math.min(200, this.pps * f));
-      this.ops.onZoom?.(this.pps);
+      this.pps = f ? Math.max(1, Math.min(200, this.pps * f)) : this.fit();
+      this.ops.onZoom?.(f ? this.pps : 0);
       this.render();
     }
     wire() {
@@ -249,7 +269,7 @@
           const move = (ev) => {
             const dx = ev.clientX - x0;
             if (Math.abs(dx) > 4) moved = true;
-            if (!moved) return;
+            if (!moved || this.ops.locked) return;
             if (edge === 'r') el.style.width = Math.max(6, w0 + dx) + 'px';
             else if (edge === 'l') {
               el.style.left = left0 + Math.min(dx, w0 - 6) + 'px';
@@ -263,8 +283,8 @@
             el.removeEventListener('pointermove', move);
             el.removeEventListener('pointerup', up);
             const dx = ev.clientX - x0;
-            if (!moved) {
-              this.sel = uid;
+            if (!moved || this.ops.locked) {
+              this.mark(uid);
               this.ops.select(uid);
               this.ops.seek(timeAt(ev));
               return;

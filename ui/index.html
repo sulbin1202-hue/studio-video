@@ -10,41 +10,40 @@
 </head>
 <body>
 <div id="app">
-  <nav id="side">
-    <div class="brand">Bin <b>Studio</b></div>
-    <button class="nav on" data-view="home">Dự án</button>
-    <button class="nav" data-tool="office">Phòng làm việc 3D</button>
-    <button class="nav" data-tool="kho">Kho cảnh quay</button>
-    <button class="nav" data-view="channels">Kênh</button>
-    <div class="grow"></div>
-    <button class="nav small" data-view="server" id="navServer">Máy chủ</button>
-    <button class="nav small" data-view="checks">Kiểm tra máy</button>
-    <button class="nav small" data-view="settings">Cài đặt</button>
-    <div class="ver" id="ver"></div>
-  </nav>
+  <header id="top">
+    <div class="brand"><i></i>Bin <b>Studio</b></div>
+    <nav id="side">
+      <button class="nav on" data-view="home"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg><span>Dự án</span></button>
+      <button class="nav" data-tool="office"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg><span>Phòng 3D</span></button>
+      <button class="nav" data-tool="kho"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM8 5v14M16 5v14M4 12h16"/></svg><span>Kho cảnh quay</span></button>
+      <button class="nav" data-view="channels"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v11H4zM9 21h6"/></svg><span>Kênh</span></button>
+    </nav>
+    <span class="grow"></span>
+    <button class="primary hidden" id="updBadge">Có bản mới, bấm để cập nhật</button>
+    <label class="pick">Kênh <select id="chanSel"></select></label>
+    <span class="light" id="lightAi" title="Trợ lý AI">AI</span>
+    <span class="light ok" id="lightMay" title="Máy dựng">Máy rảnh</span>
+    <button class="ghost with-ic" id="toggleChat"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Trợ lý</button>
+    <details class="menu" id="gear"><summary title="Cài đặt và máy" aria-label="Cài đặt và máy"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1M15 5v4M9 10v4M17 15v4"/></svg></summary><div class="menu-in">
+      <button class="nav" data-view="settings">Cài đặt</button>
+      <button class="nav" data-view="checks">Kiểm tra máy</button>
+      <button class="nav" data-view="server" id="navServer">Máy chủ</button>
+      <div class="ver" id="ver"></div>
+    </div></details>
+  </header>
 
   <main>
-    <header id="top">
-      <label class="pick">Kênh
-        <select id="chanSel"></select>
-      </label>
-      <div class="lights">
-        <span class="light" id="lightAi" title="Trợ lý AI">AI</span>
-        <span class="light ok" id="lightMay" title="Máy dựng">Máy rảnh</span>
-      </div>
-      <button class="primary hidden" id="updBadge">⬆ Có bản mới: Cập nhật</button>
-      <button class="ghost" id="toggleChat">Trợ lý AI</button>
-    </header>
-
     <section class="view on" id="view-home">
-      <div class="box-h"><h2 class="m0">Dự án đang làm</h2><button class="primary big" id="newProject">＋ Làm video mới</button></div>
-      <form id="newForm" class="box hidden" autocomplete="off">
-        <h3>Anh muốn làm video kiểu nào?</h3>
+      <div class="hero" id="hero"><img src="img/doi-hamster.jpg" alt="Tám nhân viên của Bin Studio"><div id="heroTags"></div>
+        <div class="hero-s"><p><b id="heroTitle"></b><span id="heroText"></span></p><button class="primary big" id="heroGo"></button></div></div>
+      <h2>Làm video mới</h2>
+      <form id="newForm" autocomplete="off">
         <div class="kinds" id="npKinds">
-          <label class="kind"><input type="radio" name="npKind" value="loi" checked><b>Video có lời kể</b><span>AI viết kịch bản theo cảnh anh quay, có giọng đọc và phụ đề.</span></label>
-          <label class="kind"><input type="radio" name="npKind" value="short"><b>Short theo nhạc</b><span>Khung dọc, không lời. Máy tự cắt cảnh theo nhịp nhạc.</span></label>
-          <label class="kind"><input type="radio" name="npKind" value="ngang"><b>Video ngang không lời</b><span>Khung ngang 16:9, cắt theo nhạc hoặc xếp tay từng cảnh.</span></label>
+          <label class="kind" data-kind="loi"><input type="radio" name="npKind" value="loi"><span class="kp"></span><span class="ki"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4"/></svg></span><span class="kt"><b>Video có lời kể</b><span>AI viết kịch bản theo cảnh anh quay, có giọng đọc và phụ đề.</span></span></label>
+          <label class="kind" data-kind="short"><input type="radio" name="npKind" value="short"><span class="kp"></span><span class="ki"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg></span><span class="kt"><b>Short theo nhạc</b><span>Khung dọc, không lời. Máy tự cắt cảnh theo nhịp nhạc.</span></span></label>
+          <label class="kind" data-kind="ngang"><input type="radio" name="npKind" value="ngang"><span class="kp"></span><span class="ki"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v10H3zM10 10l4 2-4 2z"/></svg></span><span class="kt"><b>Video ngang không lời</b><span>Khung ngang 16:9, cắt theo nhạc hoặc xếp tay từng cảnh.</span></span></label>
         </div>
+        <div id="nfBody" class="box hidden">
         <label>Video nói về gì?<textarea id="npIdea" rows="3" maxlength="2000" placeholder="Ví dụ: Lắp PC gaming cho khách, từ mở hộp tới lúc bật máy"></textarea></label>
         <div class="row">
           <label class="inline">Dài từ<input id="npMin" type="number" min="0.5" max="60" step="0.5"></label>
@@ -55,34 +54,39 @@
           <label>Làm theo một video mẫu trên YouTube (dán link)<input id="npMau" placeholder="https://youtube.com/shorts/..." maxlength="300"></label>
           <label class="radio"><input type="checkbox" id="npSurvey"> Lúc họp, xem thêm video cùng chủ đề (thêm 1 lượt AI, app vẫn hỏi trước)</label>
         </details>
-        <div class="row"><button class="primary" type="submit" id="npGo">Tạo và chọn cảnh quay →</button><button class="ghost" type="button" id="npCancel">Đóng</button><span id="npMsg" class="small bad-t"></span></div>
+        <div class="row"><button class="primary big" type="submit" id="npGo">Tạo và chọn cảnh quay</button><button class="ghost" type="button" id="npCancel">Đóng</button><span id="npMsg" class="small bad-t"></span></div>
+        </div>
       </form>
+      <div class="tabs" id="projTabs"><button class="on" data-list="projList">Đang làm</button><button data-list="projDone">Đã đăng, đã cất</button></div>
       <div id="projList" class="pcards"></div>
-      <div class="grid2">
-        <div class="box">
+      <div id="projDone" class="pcards hidden"></div>
+      <details class="box"><summary>Hạn mức AI và kênh đang chọn</summary><div class="grid2">
+        <div>
           <h3>Hạn mức AI (gói Claude)</h3>
           <div class="meter" id="meter"></div>
           <p class="muted small">App chỉ đếm số lượt gọi. Số % chính xác xem ở trang của Claude.</p>
           <button class="ghost" data-action="open-usage">Xem hạn mức chính xác</button>
         </div>
-        <div class="box">
+        <div>
           <h3>Kênh đang chọn</h3>
           <div id="chanCard" class="muted">Chưa có kênh.</div>
         </div>
-      </div>
-      <details class="box"><summary>Đã làm / Đã đăng</summary><div id="projDone" class="plist"></div></details>
+      </div></details>
     </section>
 
     <section class="view" id="view-project">
-      <div class="pj-head"><button class="ghost" id="projBack">← Dự án</button><h2 id="projTitle" class="m0"></h2><button class="ghost small lenbar" id="briefChip"></button><span class="grow"></span>
+      <div class="pj-head"><button class="ghost sq" id="projBack" title="Về danh sách dự án" aria-label="Về danh sách dự án"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6l-6 6 6 6"/></svg></button><h2 id="projTitle" class="m0"></h2><button class="ghost small lenbar" id="briefChip"></button><span class="grow"></span>
         <button class="ghost" id="roomToggle"></button>
-        <details class="menu"><summary class="ghost" title="Thêm">⋯</summary><div class="menu-in"><button class="ghost" id="openStudio">Công cụ nâng cao</button><button class="ghost" id="projLog">Nhật ký dự án</button><button class="ghost" id="projArchive"></button></div></details></div>
+        <details class="menu"><summary title="Thêm" aria-label="Thêm">⋯</summary><div class="menu-in"><button class="ghost" id="openStudio">Công cụ nâng cao</button><button class="ghost" id="projLog">Nhật ký dự án</button><button class="ghost" id="projArchive"></button></div></details></div>
       <div id="projBody">
         <nav id="pjStages" class="stages"></nav>
-        <div id="pjCrew" class="crew"></div>
-        <div id="pjRoom" class="room hidden"><div class="room-3d" id="room3d"></div><aside id="roomCard" class="room-card"></aside></div>
-        <div id="pjAct" class="act"></div>
-        <div id="pjPane" class="pane"></div>
+        <aside id="pjSide"><div id="pjCrew" class="crew"></div><div id="roomCard" class="room-card hidden"></div></aside>
+        <div id="pjMid">
+          <div id="pjRoom" class="room hidden"><div class="room-3d" id="room3d"></div></div>
+          <div id="pjAct" class="act"></div>
+          <div id="pjSubs" class="subs-r"></div>
+          <div id="pjPane" class="pane"></div>
+        </div>
       </div>
     </section>
 
@@ -216,10 +220,11 @@
 <div id="confirm" class="modal hidden"><div class="modal-in cf">
   <h3 class="cf-title"></h3>
   <div class="cf-body"></div>
-  <div class="next"><button class="ghost cf-no">Hủy</button><button class="primary cf-ok">Chạy</button></div>
+  <div class="next"><button class="ghost cf-no">Hủy</button><button class="primary big cf-ok">Chạy</button></div>
 </div></div>
 <script src="player.js"></script>
 <script src="editor.js"></script>
+<script src="bin.js"></script>
 <script src="film.js"></script>
 <script src="sample.js"></script>
 <script src="workspace.js"></script>
