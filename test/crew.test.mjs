@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createStudio} from '../core/studio.mjs';
-import {crewOf, flowOf, nextOf, teamOf} from '../core/crew.mjs';
+import {crewOf, flowOf, nextOf, officeOf, teamOf} from '../core/crew.mjs';
 import {createProject, getProject, saveProject} from '../core/projects.mjs';
 import {saveChannel, blankChannel} from '../core/channels.mjs';
 import {addFiles} from '../core/nguon.mjs';
@@ -114,6 +114,83 @@ test('đường có lời đi tới duyệt tổng: đúng người đứng ra �
     const v = env.studio.get({channelId: env.ch.id, id: x.id ?? x});
     assert.equal(v.crew.length, 8);
     assert.ok(v.next && v.flow.some((f) => f.state === 'dang'));
+  } finally {
+    fs.rmSync(env.root, {recursive: true, force: true});
+  }
+});
+
+test('trang chủ: mỗi người một việc thật, không ai bị gán việc khi rảnh', () => {
+  const mk = (id, at, over = {}) => {
+    const p = {...createProject(root, 'kenh', {idea: id}).project, id, title: id, updatedAt: at};
+    const crew = crewOf(p, over.work);
+    return {id, title: id, updatedAt: at, crew, next: nextOf(crew), ...over};
+  };
+  const cu = mk('cu', 1);
+  const moi = mk('moi', 2);
+  let o = officeOf([cu, moi]);
+  assert.deepEqual(o.crew.map((c) => c.state), ['ranh', 'cho-anh', 'ranh', 'ranh', 'ranh', 'ranh', 'ranh', 'ranh']);
+  assert.equal(o.crew[1].projectId, 'moi');
+  assert.equal(o.next.projectId, 'moi');
+  // Việc đang chạy thật thắng việc chờ anh, dù ở dự án cũ hơn. Dự án đang chạy không gọi anh bấm.
+  o = officeOf([mk('cu', 1, {work: {running: {type: 'doc', members: [2]}, progress: {label: 'Đang xem cảnh', pct: 40}}}), moi]);
+  assert.deepEqual([o.crew[1].state, o.crew[1].pct, o.crew[1].projectId, o.working, o.waiting], ['lam', 40, 'cu', 1, 0]);
+  assert.equal(o.next.projectId, 'moi');
+  // Dự án đã cất hoặc đã đăng thì không ai còn việc.
+  o = officeOf([{...cu, archived: true}, {...moi, posted: true}]);
+  assert.ok(o.crew.every((c) => c.state === 'ranh') && !o.next && !o.projects);
+});
+
+test('trang chủ thấy việc nền đang chạy và màu chặng theo người chịu trách nhiệm', () => {
+  const env = setup();
+  try {
+    const {id} = makeProject(env);
+    const {projects, office} = env.studio.home(env.ch.id);
+    assert.equal(projects[0].id, id);
+    assert.equal(projects[0].kind, 'loi');
+    assert.deepEqual(projects[0].flow.map((f) => f.role), [1, 2, 3, 5, 6, 8]);
+    assert.equal(office.next.projectId, id);
+    assert.equal(office.crew.length, 8);
+  } finally {
+    fs.rmSync(env.root, {recursive: true, force: true});
+  }
+});
+
+test('hoàn tác màn dựng: về đúng bản trước, không đè lên thay đổi đến từ việc khác', () => {
+  const env = setup();
+  try {
+    const {C, id} = makeProject(env);
+    const A = {...C, id};
+    const tl = () => JSON.stringify(getProject(env.data, C.channelId, id).tl);
+    const {studio} = env;
+    const s0 = tl();
+    const uid = studio.get(A).placed[0].uid;
+    assert.equal(studio.tlOp({...A, op: 'split', args: {t: 3}}).canUndoTl, true);
+    const s1 = tl();
+    studio.tlOp({...A, op: 'delete', args: {uid}});
+    assert.notEqual(tl(), s1);
+    let v = studio.tlUndo(A);
+    assert.equal(tl(), s1);
+    assert.equal(v.canUndoTl, true);
+    v = studio.tlUndo(A);
+    assert.equal(tl(), s0);
+    assert.equal(v.canUndoTl, false);
+    assert.match(studio.tlUndo(A).error, /Không còn/);
+    // Dựng lại từ kịch bản cũng lùi được.
+    studio.tlOp({...A, op: 'speed', args: {uid, speed: 2}});
+    const s2 = tl();
+    studio.tlRebuild(A);
+    studio.tlUndo(A);
+    assert.equal(tl(), s2);
+    // Phụ đề sửa sau thao tác cuối: hoàn tác bị khóa, không làm mất chữ vừa sửa.
+    studio.subEdit({...A, k: 0, t: 'CHỮ ANH SỬA'});
+    const s3 = tl();
+    assert.equal(studio.get(A).canUndoTl, false);
+    assert.match(studio.tlUndo(A).error, /Không còn/);
+    assert.equal(tl(), s3);
+    // Thao tác mới sau đó chỉ lùi được tới bản có chữ anh sửa.
+    studio.tlOp({...A, op: 'music', args: {vol: 0.1}});
+    assert.equal(studio.tlUndo(A).canUndoTl, false);
+    assert.equal(tl(), s3);
   } finally {
     fs.rmSync(env.root, {recursive: true, force: true});
   }
