@@ -2,6 +2,10 @@
 
 | Test ID | Ngày | Version | Input | Kỳ vọng | Thực tế | Kết quả |
 |---|---|---|---|---|---|---|
+| T-UI23-ALL | 2026-12-25 | 2.3.0 | `node --test` toàn bộ | mọi ca đạt | 287/287 | PASS (cloud Linux) |
+| T-UI23-EDIT | 2026-12-25 | 2.3.0 | `e2e/man-dung.mjs` (mới): trang chủ, tìm cảnh, chèn, đổi tốc độ, hoàn tác bằng nút và Ctrl+Z | mọi ca đạt | 13/13 | PASS |
+| T-UI23-FLOW | 2026-12-25 | 2.3.0 | `e2e/ui-ca-luong.mjs`: video có lời từ tạo dự án tới xuất, AI và giọng giả | đúng 10 đến 15 phút | video 776 giây, 0 lỗi giao diện. Hai lần đầu dừng vì giới hạn thời gian của lệnh chạy (280 và 540 giây), không phải lỗi app | PASS |
+| T-UI23-REST | 2026-12-25 | 2.3.0 | `nhan-vien`, `xep-tay`, `unify --no-final`, `film`, `ten-canh`, `office-life`, `office-idle`, `server-control`, `smoke-dev`, `ui/marketing-3d/test.cjs` | mọi ca đạt | 14/14, 13/13, 7/7, 7/7, 11/11, 9/9, còn lại đạt. Chưa chạy lại `unify` có bản xuất. Sau đó chỉ đổi độ rộng cột nhân viên trong CSS | PASS |
 | T-UI22-TAG | 2026-12-24 | 2.2.0 | `test/ten-canh.test.mjs` 7 ca, `e2e/ten-canh.mjs`: hai video khác chủ đề ra tên khác nhau, sửa một cảnh, đổi tên cả nhóm, dự án cũ | mọi ca đạt | 7/7 và 11/11. AI giả: chứng minh logic, không chứng minh AI thật gọi đúng tên | PASS |
 | T-UI22-ALL2 | 2026-12-24 | 2.2.0 | chạy lại toàn bộ sau khi thêm tên cảnh: `node --test`, `nhan-vien`, `unify --no-final`, `xep-tay` | mọi ca đạt | 284/284, 14/14, 7/7, 13/13 | PASS |
 | T-UI22-ALL | 2026-12-24 | 2.2.0 | `node --test` toàn bộ (chia 2 phần chạy song song) | mọi ca đạt | 277/277 | PASS (cloud Linux) |
