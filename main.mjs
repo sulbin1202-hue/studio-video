@@ -256,6 +256,7 @@ const estimateStep = (a, step) => studio.estimate({...a, step});
 const runStepTicket = (a, step) => studio.run({...a, step});
 
 ipcMain.handle('project:list', (_e, channelId) => studio.list(channelId));
+ipcMain.handle('project:home', (_e, channelId) => studio.home(channelId));
 on('studio:operate', async a=>{
  try{
   const input={...a,chosen:null};
@@ -307,6 +308,7 @@ on('cut:set', (a) => studio.cutSet(a));
 on('cut:confirm', (a) => studio.cutConfirm(a));
 on('tl:op', (a) => studio.tlOp(a));
 on('tl:rebuild', (a) => studio.tlRebuild(a));
+on('tl:undo', (a) => studio.tlUndo(a));
 on('tl:confirm', (a) => studio.tlConfirm(a));
 on('sub:edit', (a) => studio.subEdit(a));
 on('sub:regen', (a) => studio.subRegen(a));

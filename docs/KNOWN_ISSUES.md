@@ -2,6 +2,9 @@
 
 | ID | Mức | Vấn đề | Phase sửa |
 |---|---|---|---|
+| UI23-a | Minor | Hoàn tác ở màn dựng video có lời chỉ nhớ trong lúc mở app, tối đa 30 bước | theo góp ý |
+| UI23-b | Observation | Phòng 3D mở sẵn trong màn dự án; chưa đo trên card đồ họa thật. Máy yếu thì bấm Ẩn phòng 3D, app nhớ | theo máy thật |
+| UI23-c | Minor | Thu nhỏ dòng thời gian thì phụ đề gộp nhiều chữ vào một ô cho đọc được; phóng to mới thấy từng chữ | theo thiết kế |
 | UI22-e | Observation | Chưa đo AI thật đặt tên đúng bao nhiêu phần trăm trên footage của anh. AI xem ảnh ghép nhiều ô nhỏ nên linh kiện nhỏ có thể gọi sai | thử trên dự án thật |
 | UI22-f | Minor | Source dài đọc nhiều phần: hai phần có thể gọi cùng một việc bằng hai tên khác nghĩa chữ (Gắn RAM, Lắp RAM). App chỉ tự gộp khác hoa thường, dấu câu; còn lại gộp bằng nút Đổi tên | theo góp ý |
 | UI22-g | Minor | Dự án đang đọc dở bằng bản cũ sẽ đọc lại từ đầu vì đề bài gửi AI đã đổi. Hộp ước tính báo trước | chấp nhận |

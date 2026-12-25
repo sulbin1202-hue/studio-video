@@ -7,7 +7,8 @@ const $=s=>document.querySelector(s),views=[
  ['Họp',[-6.95,1.32,3.18],-.08,.19,3.98],['Thư viện',[7,1.4,4.19],.12,.13,3.2],
  ['Review',[6.94,.95,1.25],-.13,.22,2.05],['Trục đo',[0,0,.4],.28,.75,15.5],
  ...seats.flatMap(([name,,x,z],i)=>i===0||i===4?[]:[[name,[x,1.14,z-.08],0,.22,1.52,i+1]])];
-if(embed)views[0]=['Toàn cảnh',[-1.6,.75,1.1],.0,.5,9.6];
+// Khung nằm ngang, đáy có ô “việc tiếp theo” đè lên: nhìn gần hơn và đưa mọi người lên nửa trên.
+if(embed)views[0]=['Toàn cảnh',[-1.3,.35,1.2],.0,.44,7.6];
 let selected=0,pose=[...views[0][1],...views[0].slice(2)],target=pose.slice(),night=0,nowNight=0,drag,screen=[],dirty=true;
 function choose(i){
  selected=i;selectedRole=views[i][5]||0;if(selectedRole)window.officeSelection?.(selectedRole);target=[...views[i][1],...views[i].slice(2,5)];

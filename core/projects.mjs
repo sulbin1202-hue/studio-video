@@ -8,6 +8,7 @@ import {parseVideoId} from './mau.mjs';
 import {migrateProject} from './nguon.mjs';
 import {normalizeLength, settingsOf, lengthOf} from './settings.mjs';
 import {crewOf, flowOf, nextOf} from './crew.mjs';
+import {productionOf, sampleMode} from './production.mjs';
 
 // Các bước anh thấy trên màn dự án (đúng luồng anh muốn).
 // Như một app dựng video, đúng thứ tự anh Bin đặt: chọn source → đọc source → đánh dấu thứ tự → kịch bản khung →
@@ -103,7 +104,8 @@ export function addLog(p, dept, text, now = Date.now()) {
   return {...p, log: [...(p.log || []), {t: now, dept, text: String(text).slice(0, 500)}]};
 }
 
-export function listProjects(dataDir, channelId) {
+// workOf(p): việc nền đang chạy của dự án {running, progress} (chỉ core/studio.mjs biết), để trang chủ thấy đúng ai đang làm.
+export function listProjects(dataDir, channelId, workOf = () => ({})) {
   const root = path.join(dataDir, 'kenh', channelId, 'du-an');
   if (!fs.existsSync(root)) return [];
   return fs
@@ -113,9 +115,10 @@ export function listProjects(dataDir, channelId) {
     .map(migrateProject)
     .map(upgrade)
     .map((p) => {
-      const crew = crewOf(p);
-      const now = flowOf(p, crew).find((f) => f.state === 'dang');
-      return {id: p.id, stage: now?.label || '', next: nextOf(crew), cover: p.nguon?.clips?.find((c) => c.poster)?.key || '', title: p.title, step: p.step, busy: p.busy, error: p.error, archived: p.archived, updatedAt: p.updatedAt, approvedAt: p.approvedAt, fromMau: !!p.mau, length: lengthOf(p).label, rendered: !!p.render, posted: Object.keys(p.posted || {}).length > 0};
+      const crew = crewOf(p, workOf(p));
+      const flow = flowOf(p, crew);
+      const now = flow.find((f) => f.state === 'dang');
+      return {id: p.id, stage: now?.label || '', next: nextOf(crew), crew, flow: flow.map((f) => ({role: f.role, label: f.label, state: f.state})), kind: sampleMode(p) ? (productionOf(p).aspect === '9:16' ? 'short' : 'ngang') : 'loi', cover: p.nguon?.clips?.find((c) => c.poster)?.key || '', title: p.title, step: p.step, busy: p.busy, error: p.error, archived: p.archived, updatedAt: p.updatedAt, approvedAt: p.approvedAt, fromMau: !!p.mau, length: lengthOf(p).label, rendered: !!p.render, posted: Object.keys(p.posted || {}).length > 0};
     })
     .sort((a, b) => b.updatedAt - a.updatedAt);
 }

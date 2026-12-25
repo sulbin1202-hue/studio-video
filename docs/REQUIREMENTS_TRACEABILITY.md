@@ -127,3 +127,6 @@ Trạng thái: Not Started / Planned / In Progress / Implemented / Tested / Acce
 | UI22-03 | 8 nhân viên 3D nối thật với nền app, đồng nhất mọi màn | core/crew.mjs, academy.mjs, ui/marketing-3d | Lệnh 24/12 | crew.test, e2e/nhan-vien | Tested (cloud Linux) |
 | UI22-04 | Clip 1 đến 2 giây trích được ảnh; khoảng chưa đọc xử lý bằng một nút; dự án kẹt tự hết | media.mjs, doc.mjs | Lệnh 24/12 | source-gap.test, e2e/nhan-vien | Tested (cloud Linux, clip tự tạo) |
 | UI22-05 | AI tự đặt tên từng cảnh theo nội dung video, anh chỉ sửa chỗ sai | core/ten-canh.mjs, doc.mjs, nguon.mjs, studio.mjs, ui/project.js | Lệnh 24/12 18:12 | ten-canh.test, e2e/ten-canh | Tested (cloud Linux, AI giả) |
+| UI23-01 | Giao diện kiểu A: trang chủ, màn dự án, màn dựng ba khung | ui/index.html, app.js, project.js, sample.js, bin.js, editor.js, style.css | Lệnh 25/12 | e2e/man-dung, ui-ca-luong, xep-tay, unify, nhan-vien | Tested (cloud Linux) |
+| UI23-02 | Trang chủ thấy việc thật của tám nhân viên trên mọi dự án của kênh | core/crew.mjs (`officeOf`), projects.mjs, studio.mjs (`home`) | Lệnh 25/12 | crew.test, e2e/man-dung | Tested (cloud Linux) |
+| UI23-03 | Tìm cảnh theo tên, chèn cảnh, hoàn tác ở màn dựng | ui/bin.js, studio.mjs (`tlUndo`) | Lệnh 25/12 | crew.test, e2e/man-dung | Tested (cloud Linux) |

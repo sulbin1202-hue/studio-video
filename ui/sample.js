@@ -10,7 +10,8 @@
   let where = 'local';
   let open = ''; // shot đang mở bảng sửa
   let focus = null; // điểm focus anh vừa bấm trên hình, chưa lưu
-  let toForm = false; // vừa bấm Sửa: cuộn tới chỗ sửa
+  let pps = 0; // độ phóng timeline, 0 là vừa màn
+  let strip = null;
   let stopAt = 0; // đang phát riêng một shot thì dừng ở giây này
 
   function reachable(v, n) {
@@ -26,7 +27,7 @@
     if (n === 8) {
       if (!s.built) return todo('Dựng video mẫu', 'Có nhạc thì máy tự cắt theo nhịp. Cần đúng trình tự công việc thì chọn xếp theo thứ tự cảnh. Cả hai đều không tốn AI hay credit.', {id: 'smBuild', label: 'Dựng theo nhạc'}, {id: 'smArrange', label: 'Xếp theo thứ tự cảnh, không nhạc'});
       if (s.issues.length) return todo('Video mẫu cần dựng lại', s.issues.map((i) => i.label + (i.detail ? ` (${i.detail})` : '')).join('; ') + '.', s.arranged ? {id: 'smArrange', label: 'Xếp lại từ đầu'} : {id: 'smBuild', label: 'Dựng lại theo nhạc'});
-      if (!s.approved) return todo('Xem video mẫu', 'Cảnh nào chưa ưng thì bấm “Sửa”, máy chỉ dựng lại cảnh đó. Ưng rồi thì duyệt.', {id: 'smOk', label: 'Duyệt video mẫu →'});
+      if (!s.approved) return todo('Xem video mẫu', 'Cảnh nào chưa ưng thì bấm vào cảnh đó trên timeline để sửa, máy chỉ dựng lại đúng cảnh ấy.', {id: 'smOk', label: 'Duyệt video mẫu'});
       return done('Video mẫu đã duyệt', 12);
     }
     if (n === 12) {
@@ -51,7 +52,7 @@
     const near = AMOUNT.reduce((b, x) => (Math.abs(x[0] - (c.cam?.amount ?? 0.06)) < Math.abs(b[0] - (c.cam?.amount ?? 0.06)) ? x : b))[0];
     const segs = v.library.filter((s) => !s.skip && s.q !== 'C').map((s) => [s.id, `${s.mota} (${s.from.toFixed(1)}–${s.to.toFixed(1)} s)`]);
     const split = c.mode === 'split';
-    return `<div class="sm-form" id="smForm" data-id="${esc(c.id)}"><h3>Sửa shot ${c.n} · ${fmt(c.from)}, dài ${c.sec.toFixed(2)} s</h3>
+    return `<div class="sm-form" id="smForm" data-id="${esc(c.id)}"><h3>Cảnh ${c.n}: ${esc(c.name || c.label)}</h3><p class="muted small">Ở ${fmt(c.from)}, dài ${c.sec.toFixed(2)} giây${c.edited ? ', đã sửa' : ''}</p>
       ${split ? '<p>Shot ghép 3 ô chỉ bật tắt được hiệu ứng.</p>' : `
       <label>Cảnh<select data-f="seg">${opts(segs, c.seg)}</select></label>
       <label>Bắt đầu ở giây nguồn<input data-f="in" type="number" step="0.1" min="${c.range?.[0] ?? 0}" value="${c.in.toFixed(2)}"></label>
@@ -63,12 +64,51 @@
       <label>Mức zoom<select data-f="amount">${opts(AMOUNT, near)}</select></label>
       <label class="inline"><input data-f="steady" type="checkbox" ${c.cam?.steady ? 'checked' : ''} ${c.noSteady ? 'disabled' : ''}> Chống rung</label>
       <p class="muted small">Điểm focus: <b id="smFocus">${Math.round(f[0] * 100)}% ngang, ${Math.round(f[1] * 100)}% dọc</b>. Bấm thẳng lên hình video để chọn chỗ cần nhìn, zoom sẽ hướng vào đó.${c.noSteady ? ' ' + esc(c.noSteady) : ''}</p>`}
-      <div class="row">${split ? '' : `<button class="primary" id="smApply" ${dis}>Áp dụng cho shot ${c.n}</button>`}
-        <button class="ghost" id="smLoop">Xem riêng shot này</button>
+      <div class="row">${split ? '' : `<button class="primary" id="smApply" ${dis}>Áp dụng cho cảnh ${c.n}</button>`}
+        <button class="ghost" id="smLoop">Xem riêng cảnh này</button>
         ${free ? `<button class="ghost" data-sm-move="-1" ${c.n === 1 ? 'disabled' : dis}>Lên trước</button><button class="ghost" data-sm-move="1" ${c.n === v.sample.shots.length ? 'disabled' : dis}>Xuống sau</button>
-        <button class="ghost" id="smAdd" ${dis}>Thêm cảnh đang chọn vào sau</button><button class="ghost" id="smDrop" ${dis}>Bỏ shot</button>` : ''}
+        <button class="ghost" id="smAdd" ${dis}>Thêm cảnh vào sau</button><button class="ghost" id="smDrop" ${dis}>Bỏ cảnh</button>` : ''}
+        ${split ? '' : `<button class="ghost" data-sm-op="swap" data-id="${esc(c.id)}" ${dis}>Đổi cảnh khác</button>`}
         ${c.fx.length || c.fxOff ? `<button class="ghost" data-sm-op="fx" data-on="${c.fxOff ? 1 : ''}" data-id="${esc(c.id)}" ${dis}>${c.fxOff ? 'Bật hiệu ứng' : 'Tắt hiệu ứng'}</button>` : ''}
         <button class="ghost" id="smClose">Đóng</button></div></div>`;
+  }
+
+  // Tên ngắn của từng cảnh trên timeline: tên AI đặt hoặc anh sửa, không có thì dùng mô tả.
+  function named(v) {
+    const lib = new Map(v.library.map((x) => [x.id, x]));
+    for (const c of v.sample.shots) c.name = lib.get(c.seg)?.tag || '';
+  }
+  // Timeline của video mẫu dùng chung khung vẽ với video có lời (ui/editor.js). Bản xếp tay kéo được để đổi chỗ và cắt
+  // độ dài; bản cắt theo nhạc giữ nguyên nhịp nên chỉ bấm chọn.
+  function drawStrip(v, {$, all, go, seek, pick}) {
+    const s = v.sample;
+    const free = s.arranged && !v.project.busy;
+    strip = new window.BSEditor.TimelineView($('#tl'), {
+      segs: Object.fromEntries(v.library.map((x) => [x.id, x])),
+      placed: s.shots.map((c) => ({uid: c.id, seg: c.seg, start: c.from, len: c.sec, in: c.in, out: c.in + c.sec * (c.speed || 1), speed: c.ramp ? 1 : c.speed || 1, name: c.label})),
+      totals: {video: v.project.sample.sec, audio: 0},
+      voiceUrls: [],
+      project: {tl: {music: v.project.sample.music ? {file: v.project.sample.music.name} : null}},
+    }, {
+      pps, selected: open, locked: !free, colors: window.BSBin.colors(v.library), time: $('#smPlayer').currentTime || 0,
+      onZoom: (x) => (pps = x),
+      seek,
+      select: pick,
+      move: (uid, to) => {
+        const by = to - s.shots.findIndex((c) => c.id === uid);
+        if (by) go('edit', {op: {type: 'move', clip: uid, by}});
+        else reloadStrip();
+      },
+      trim: (uid, x) => {
+        const c = s.shots.find((y) => y.id === uid);
+        const k = c.speed || 1;
+        const start = x.in ?? c.in;
+        const sec = Math.max(0.4, ((x.out ?? c.in + c.sec * k) - start) / k);
+        go('edit', {op: {type: 'shot', clip: uid, patch: {...(x.in === undefined ? {} : {in: start}), sec}}});
+      },
+    });
+    const reloadStrip = () => strip.render();
+    all('[data-z]').forEach((b) => b.addEventListener('click', () => strip.zoom(Number(b.dataset.z))));
   }
 
   function panel(v, n, dis) {
@@ -76,17 +116,25 @@
     const p = v.project;
     if (n === 8) {
       const m = p.sample?.music;
-      return `<div class="row"><select id="smMusic"><option value="">${m ? 'Giữ nhạc: ' + esc(m.name) : 'Tự chọn trong thư viện nhạc'}</option>${v.musics.map((x) => `<option value="${esc(x.file)}">${esc(x.name)}</option>`).join('')}</select>
-        <button class="ghost" id="smPick" ${dis}>Chọn file nhạc khác</button>${choose(v)}
-        ${s.built && !s.issues.length ? `<button class="ghost" id="smBuild" ${dis}>${m ? 'Dựng lại theo nhạc' : 'Dựng theo nhạc'}</button><button class="ghost" id="smArrange" ${dis}>${s.arranged ? 'Xếp lại từ đầu' : 'Xếp theo thứ tự cảnh, không nhạc'}</button>` : ''}${m ? `<button class="ghost" id="smOther" ${dis}>Phương án khác</button>` : ''}</div>
-      ${s.built ? `<div class="sm-work ${p.sample.h > p.sample.w ? 'tall' : ''}"><div class="sm-stage"><video class="final" id="smPlayer" controls src="${esc(s.previewUrl)}"></video><i id="smDot" hidden></i></div>${s.shots.some((c) => c.id === open) ? editor(v, s.shots.find((c) => c.id === open), dis) : ''}</div>
-      <p class="muted small">${fmt(p.sample.sec)} · ${s.shots.length} shot · ${m ? `nhạc ${esc(m.name)} ${m.bpm} BPM` : 'xếp tay, không nhạc'} · bản xem thử ${p.sample.w / 2}×${p.sample.h / 2}, bản xuất ${p.sample.w}×${p.sample.h}${p.sample.edits ? ` · đã sửa ${p.sample.edits} lần, lần cuối dựng lại ${p.sample.preview.rendered}/${p.sample.preview.total} đoạn` : ''}</p>
-      <div class="row">${s.canUndo ? `<button class="ghost" id="smUndo" ${dis}>Quay lại bản trước</button>` : ''}${s.shots.some((c) => c.handheld && !c.cam?.steady) ? `<button class="ghost" id="smSteady" ${dis}>Chống rung mọi shot rung tay</button>` : ''}</div>
-      <table class="khung sm-shots"><tr><th>#</th><th>Mốc</th><th>Cảnh</th><th>Cách dựng</th><th></th></tr>${s.shots.map((c) => `<tr>
-        <td>${c.n}${open === c.id ? ' ◂' : ''}</td><td><button class="ghost small" data-sm-seek="${c.from}">▶ ${fmt(c.from)}</button><br><span class="muted small">${c.sec.toFixed(2)} s${c.section === 'manual' ? '' : ' · ' + esc(SECTION[c.section] || c.section)}</span></td>
-        <td>${esc(c.label)}${c.edited ? ' <span class="pill">đã sửa</span>' : ''}</td><td class="small">${[c.hero ? 'giữ một bộ phận' : '', c.ramp ? 'speed ramp' : '', c.mode === 'split' ? 'ghép 3 ô' : '', ...c.fx.map((f) => FX[f] || f), c.cam && c.cam.zoom !== 'none' ? (c.cam.zoom === 'in' ? 'zoom vào' : 'zoom ra') : '', !c.ramp && c.speed && c.speed !== 1 ? c.speed + 'x' : ''].filter(Boolean).map(esc).concat(shakeText(c, v) || []).join(', ') || 'cắt thẳng'}</td>
-        <td><button class="${open === c.id ? 'primary' : 'ghost'} small" data-sm-edit="${esc(c.id)}">Sửa</button>${c.mode === 'split' ? '' : `<button class="ghost small" data-sm-op="swap" data-id="${esc(c.id)}" ${dis}>Đổi cảnh</button>`}</td></tr>`).join('')}</table>
-      ${p.sample.rejected?.length ? `<details class="box"><summary>${p.sample.rejected.length} đoạn không dùng được</summary><ul>${p.sample.rejected.map((r) => `<li>${esc(r.name || r.id)}: ${esc(r.reason)}</li>`).join('')}</ul></details>` : ''}` : ''}`;
+      const tools = `<select id="smMusic" aria-label="Nhạc"><option value="">${m ? 'Giữ nhạc: ' + esc(m.name) : 'Tự chọn trong thư viện nhạc'}</option>${v.musics.map((x) => `<option value="${esc(x.file)}">${esc(x.name)}</option>`).join('')}</select>
+        <button class="ghost small" id="smPick" ${dis}>Chọn file nhạc khác</button>${choose(v)}
+        ${s.built && !s.issues.length ? `<button class="ghost small" id="smBuild" ${dis}>${m ? 'Dựng lại theo nhạc' : 'Dựng theo nhạc'}</button><button class="ghost small" id="smArrange" ${dis}>${s.arranged ? 'Xếp lại từ đầu' : 'Xếp theo thứ tự cảnh, không nhạc'}</button>` : ''}${m ? `<button class="ghost small" id="smOther" ${dis}>Phương án khác</button>` : ''}`;
+      if (!s.built) return `<div class="row">${tools}</div>`;
+      named(v);
+      const c = s.shots.find((x) => x.id === open);
+      const form = c ? editor(v, c, dis) : `<h3>Sửa từng cảnh</h3><p class="muted">Bấm một cảnh trên timeline, chỗ này sẽ hiện mọi thứ sửa được: đổi cảnh, thời lượng, tốc độ, khung hình, zoom, chống rung.</p>`;
+      return `<div class="ed3 sm-work ${p.sample.h > p.sample.w ? 'tall' : ''}">${window.BSBin.html(v.library, {used: new Set(s.shots.map((x) => x.seg)), sel: c?.seg, add: s.arranged ? (c ? `Thêm vào sau cảnh ${c.n}` : 'Thêm vào cuối video') : ''})}
+      <section class="ed-mid"><div class="sm-stage"><video class="final" id="smPlayer" controls src="${esc(s.previewUrl)}"></video><i id="smDot" hidden></i></div>
+      <p class="muted small">${fmt(p.sample.sec)} · ${s.shots.length} cảnh · ${m ? `nhạc ${esc(m.name)} ${m.bpm} BPM` : 'xếp tay, không nhạc'} · bản xem thử ${p.sample.w / 2}×${p.sample.h / 2}, bản xuất ${p.sample.w}×${p.sample.h}${p.sample.edits ? ` · đã sửa ${p.sample.edits} lần, lần cuối dựng lại ${p.sample.preview.rendered}/${p.sample.preview.total} đoạn` : ''}</p></section>
+      <aside class="ed-side ins">${form}</aside>
+      <section class="ed-tl"><div class="tl-tools row">${s.canUndo ? `<button class="ghost small" id="smUndo" ${dis} title="Ctrl+Z">Quay lại bản trước</button>` : ''}${s.shots.some((x) => x.handheld && !x.cam?.steady) ? `<button class="ghost small" id="smSteady" ${dis}>Chống rung mọi cảnh rung tay</button>` : ''}${tools}<span class="grow"></span>
+        <span class="zoom"><button class="ghost small" data-z="0.7" title="Thu nhỏ timeline">－</button><button class="ghost small" data-z="0">Vừa màn</button><button class="ghost small" data-z="1.4" title="Phóng to timeline">＋</button></span></div>
+        <div id="tl"></div></section>
+      <details class="ed-list"><summary>Xem dạng bảng: cách dựng từng cảnh</summary><table class="khung sm-shots"><tr><th>#</th><th>Mốc</th><th>Cảnh</th><th>Cách dựng</th><th></th></tr>${s.shots.map((x) => `<tr>
+        <td>${x.n}${open === x.id ? ' ◂' : ''}</td><td><button class="ghost small" data-sm-seek="${x.from}">▶ ${fmt(x.from)}</button><br><span class="muted small">${x.sec.toFixed(2)} s${x.section === 'manual' ? '' : ' · ' + esc(SECTION[x.section] || x.section)}</span></td>
+        <td>${esc(x.label)}${x.edited ? ' <span class="pill">đã sửa</span>' : ''}</td><td class="small">${[x.hero ? 'giữ một bộ phận' : '', x.ramp ? 'speed ramp' : '', x.mode === 'split' ? 'ghép 3 ô' : '', ...x.fx.map((f) => FX[f] || f), x.cam && x.cam.zoom !== 'none' ? (x.cam.zoom === 'in' ? 'zoom vào' : 'zoom ra') : '', !x.ramp && x.speed && x.speed !== 1 ? x.speed + 'x' : ''].filter(Boolean).map(esc).concat(shakeText(x, v) || []).join(', ') || 'cắt thẳng'}</td>
+        <td><button class="${open === x.id ? 'primary' : 'ghost'} small" data-sm-edit="${esc(x.id)}">Sửa</button>${x.mode === 'split' ? '' : `<button class="ghost small" data-sm-op="swap" data-id="${esc(x.id)}" ${dis}>Đổi cảnh</button>`}</td></tr>`).join('')}</table>
+      ${p.sample.rejected?.length ? `<details class="box"><summary>${p.sample.rejected.length} đoạn không dùng được</summary><ul>${p.sample.rejected.map((x) => `<li>${esc(x.name || x.id)}: ${esc(x.reason)}</li>`).join('')}</ul></details>` : ''}</details></div>`;
     }
     if (n === 12) {
       const f = p.sample?.final?.ct === p.sample?.hash ? p.sample.final : null;
@@ -135,6 +183,27 @@
     });
     $('#smAccept')?.addEventListener('click', () => call(window.bs.sample('accept', ...C(), {reasons: Object.fromEntries(all('[data-sm-why]').map((i) => [i.dataset.smWhy, i.value]))})));
     const pl = $('#smPlayer');
+    const pick = (id) => {
+      if (open === id) return;
+      open = id;
+      focus = null;
+      reload();
+    };
+    if (pl) {
+      drawStrip(v, {$, all, go, pick, seek: (t) => {
+        stopAt = 0;
+        pl.currentTime = t;
+      }});
+      pl.addEventListener('timeupdate', () => strip.setTime(pl.currentTime));
+      window.BSBin.wire(document.querySelector('#pjPane'), {
+        pick: (id) => {
+          const c = v.sample.shots.find((x) => x.seg === id);
+          if (c) pick(c.id);
+          else toast(v.sample.arranged ? 'Cảnh này chưa có trong video. Bấm dấu ＋ để thêm.' : 'Cảnh này chưa có trong video. Muốn dùng thì bấm một cảnh trên timeline rồi đổi sang cảnh này ở ô bên phải.', 'info');
+        },
+        add: (seg) => !v.project.busy && go('edit', {op: {type: 'add', clip: v.sample.shots.some((c) => c.id === open) ? open : v.sample.shots.at(-1).id, seg}}),
+      });
+    }
     all('[data-sm-seek]').forEach((b) => b.addEventListener('click', () => {
       stopAt = 0;
       pl.currentTime = Number(b.dataset.smSeek);
@@ -148,7 +217,6 @@
     all('[data-sm-edit]').forEach((b) => b.addEventListener('click', () => {
       open = open === b.dataset.smEdit ? '' : b.dataset.smEdit;
       focus = null;
-      toForm = true;
       reload();
     }));
     $('#smSteady')?.addEventListener('click', () => go('edit', {op: {type: 'steady-all'}}));
@@ -158,8 +226,6 @@
     const c = v.sample.shots.find((x) => x.id === open);
     if (!c || !$('#smForm')) return;
     const dot = $('#smDot');
-    if (toForm) $('.sm-work').scrollIntoView({block: 'start'});
-    toForm = false;
     // Vùng hình thật trong khung phát (video có thể nhỏ hơn thẻ).
     const area = () => {
       const r = pl.getBoundingClientRect();

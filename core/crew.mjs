@@ -10,13 +10,14 @@ import {productionOf, sampleMode} from './production.mjs';
 import {lengthOf, fmtTime} from './settings.mjs';
 
 export const NAMES = Object.freeze(['Minh Anh', 'Tuấn', 'Thảo Vy', 'Khải', 'Gia Hân', 'Bảo', 'Ngọc Mai', 'Long']);
+// role: người chịu trách nhiệm chính, giao diện tô chặng theo màu của người đó.
 export const FLOW = Object.freeze([
-  {id: 'de-bai', label: 'Đề bài', steps: [1]},
-  {id: 'canh-quay', label: 'Cảnh quay', steps: [2, 3, 4]},
-  {id: 'kich-ban', label: 'Kịch bản', steps: [5, 6]},
-  {id: 'video-mau', label: 'Video mẫu', steps: [7, 8]},
-  {id: 'chu-giong', label: 'Chữ và giọng', steps: [9, 10]},
-  {id: 'xuat', label: 'Xuất và đăng', steps: [11, 12, 13]},
+  {id: 'de-bai', role: 1, label: 'Đề bài', steps: [1]},
+  {id: 'canh-quay', role: 2, label: 'Cảnh quay', steps: [2, 3, 4]},
+  {id: 'kich-ban', role: 3, label: 'Kịch bản', steps: [5, 6]},
+  {id: 'video-mau', role: 5, label: 'Video mẫu', steps: [7, 8]},
+  {id: 'chu-giong', role: 6, label: 'Chữ và giọng', steps: [9, 10]},
+  {id: 'xuat', role: 8, label: 'Xuất và đăng', steps: [11, 12, 13]},
 ]);
 // Việc nền → những người cùng làm. Người đầu là người chịu trách nhiệm (ghi vào sổ việc).
 const TEAM = Object.freeze({refine: [2], doc: [2], ten: [2], local: [2], 'lay-loi': [1], hop: [1, 3, 4], 'kich-ban': [3, 4], sua: [3], giong: [6], render: [5], phim: [5], mau: [5]});
@@ -144,4 +145,20 @@ export function flowOf(p, crew) {
   const list = FLOW.map((f) => ({...f, steps: use ? f.steps.filter((s) => use.includes(s)) : [...f.steps]})).filter((f) => f.steps.length);
   const now = next ? list.findIndex((f) => f.steps.includes(next.step)) : list.length;
   return list.map((f, i) => ({...f, no: i + 1, state: i < now ? 'xong' : i === now ? 'dang' : 'cho'}));
+}
+
+// Cả phòng nhìn từ trang chủ: mỗi người hiện MỘT việc thật, lấy từ các dự án đang làm.
+// Đang chạy thật > vừa bị lỗi > đang chờ anh (chỉ việc kế tiếp của dự án) > rảnh. Cùng mức thì lấy dự án mới sửa hơn.
+export function officeOf(projects) {
+  const live = projects.filter((p) => !p.archived && !p.posted).sort((a, b) => b.updatedAt - a.updatedAt);
+  const of = (c, p) => ({role: c.role, name: c.name, title: c.title, state: c.state, text: c.text, step: c.step, pct: c.pct || 0, projectId: p.id, project: p.title});
+  const crew = NAMES.map((name, i) => {
+    const role = i + 1;
+    const mine = live.map((p) => [p.crew[i], p]);
+    const hit = mine.find(([c]) => c.state === 'lam') || mine.find(([c]) => c.state === 'loi') || mine.find(([c, p]) => c.state === 'cho-anh' && p.next?.role === role);
+    return hit ? of(...hit) : {role, name, title: roles[i], state: 'ranh', text: '', step: 0, pct: 0, projectId: '', project: ''};
+  });
+  // Việc anh nên bấm trước: dự án mới sửa nhất đang chờ anh và không có việc nền nào chạy.
+  const wait = live.find((p) => p.next && !p.crew.some((c) => c.state === 'lam'));
+  return {crew, next: wait ? of(wait.next, wait) : null, working: crew.filter((c) => c.state === 'lam').length, waiting: crew.filter((c) => c.state === 'cho-anh' || c.state === 'loi').length, projects: live.length};
 }

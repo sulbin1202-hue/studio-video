@@ -69,7 +69,7 @@ ok(state().nguon.clips.every((c) => c.sheets > 0), 'clip 1 đến 2 giây từng
 const frame = w.frames().find((f) => /marketing-3d/.test(f.url()));
 await frame.waitForFunction(() => window.office === undefined && typeof office === 'object' && office.rows[1].crew, null, {timeout: 60000});
 const room = () => frame.evaluate(() => ({states: office.rows.map((r) => r.state), said: document.querySelector('#life').innerText, meet: director.meeting && !director.meeting.demo ? [...director.meeting.members.keys()].map((i) => i + 1).sort().join() : ''}));
-const strip = () => w.$$eval('#pjCrew .mate', (a) => a.map((x) => x.className.replace(/mate|on|\s/g, '')));
+const strip = () => w.$$eval('#pjCrew .mate', (a) => a.map((x) => x.className.replace(/\b(mate|on|r\d)\b|\s/g, '')));
 let r = await room();
 ok(r.states[1] === 'WAITING_FOR_APPROVAL' && r.states[0] === 'IDLE', 'phòng 3D: Tuấn chờ anh, Minh Anh chưa tới lượt');
 await w.waitForTimeout(1500);

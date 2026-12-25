@@ -1,5 +1,5 @@
 // Giao diện Bin Studio. Chỉ gọi phần máy qua window.bs (xem preload.cjs).
-const $ = (s) => document.querySelector(s);
+const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
 const MODELS = [
@@ -62,7 +62,7 @@ function renderQuota() {
 // ---------- Điều hướng ----------
 function show(view) {
   if (view !== 'project') window.BSProject?.close();
-  $$('.nav').forEach((b) => b.classList.toggle('on', b.dataset.view === view));
+  $$('.nav').forEach((b) => b.classList.toggle('on', b.dataset.view === (view === 'project' ? 'home' : view)));
   $$('.view').forEach((v) => v.classList.toggle('on', v.id === 'view-' + view));
   if (view === 'checks') runChecks();
   if (view === 'home') refreshProjects();
@@ -114,7 +114,9 @@ function openOffice(demo) {
   modal.onclose = () => modal.remove();
   modal.showModal();
 }
-$('#toggleChat').addEventListener('click', () => $('#app').classList.toggle('nochat'));
+// Khung trợ lý đóng sẵn cho rộng chỗ, bấm “Trợ lý” là mở; app nhớ lựa chọn ở trang chủ.
+$('#app').classList.toggle('nochat', localStorage.getItem('bin.chat') !== 'on');
+$('#toggleChat').addEventListener('click', () => localStorage.setItem('bin.chat', $('#app').classList.toggle('nochat') ? 'off' : 'on'));
 $$('[data-action]').forEach((b) => b.addEventListener('click', () => window.bs.action(b.dataset.action)));
 $('#chanSel').addEventListener('change', async (e) => {
   S = await window.bs.saveConfig({activeChannel: e.target.value});
@@ -129,20 +131,64 @@ async function refreshProjects() {
   if (!ch) {
     $('#projList').innerHTML = '<p class="muted">Tạo kênh trước rồi mới tạo dự án.</p>';
     $('#projDone').innerHTML = '';
+    drawHero(null);
     return;
   }
-  const list = await window.bs.projects(ch.id);
+  const {projects: list, office} = await window.bs.home(ch.id);
   const card = (p) => {
-    const line = p.busy ? `<span class="spin"></span>${esc(p.busy)}` : p.posted ? 'Đã đăng' : p.next ? `<b>${esc(p.next.name)}:</b> ${esc(p.next.text)}` : 'Đã xong';
-    return `<button class="pcard" data-pid="${esc(p.id)}"><span class="pc-img">${p.cover ? `<img alt="" src="${esc(p.cover)}">` : ''}<em>${esc(p.posted ? 'Đã đăng' : p.stage)}</em></span>
-      <span class="pc-b"><strong>${esc(p.title)}</strong><span class="pc-next ${p.busy ? 'warn' : p.error ? 'bad-t' : ''}">${line}</span><span class="muted small">${p.length ? esc(p.length) + ' · ' : ''}${new Date(p.updatedAt).toLocaleString('vi-VN', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'})}</span></span></button>`;
+    const line = p.busy ? `<span class="spin"></span>${esc(p.busy)}` : p.posted ? 'Đã đăng' : p.next ? `<b>${esc(p.next.name)}</b>${esc(p.next.text)}` : 'Đã xong';
+    const who = p.busy ? p.crew.find((c) => c.state === 'lam')?.role : p.next?.role;
+    return `<button class="pcard" data-pid="${esc(p.id)}"><span class="pc-img">${p.cover ? `<img alt="" src="${esc(p.cover)}">` : ''}</span>
+      <span class="pc-b"><strong>${esc(p.title)}</strong><span class="muted small">${p.length ? esc(p.length) + ', ' : ''}sửa ${new Date(p.updatedAt).toLocaleString('vi-VN', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'})}</span>
+      <span class="seg">${p.flow.map((f) => `<i class="r${f.role} ${f.state}"></i>`).join('')}</span><span class="muted small">${esc(p.posted ? 'Đã đăng' : p.stage ? 'Đang ở chặng ' + p.stage.toLocaleLowerCase('vi') : 'Đã xong')}</span>
+      <span class="pc-next ${p.busy ? 'warn' : p.error ? 'bad-t' : ''}">${who ? faceOf(who) : ''}<span>${line}</span></span></span></button>`;
   };
   const now = list.filter((p) => !p.archived && !p.posted);
   const done = list.filter((p) => p.archived || p.posted);
-  $('#projList').innerHTML = now.map(card).join('') || '<p class="muted">Chưa có dự án. Bấm “＋ Làm video mới” để bắt đầu.</p>';
+  $('#projList').innerHTML = now.map(card).join('') || '<p class="muted">Chưa có dự án. Chọn một kiểu video ở trên để bắt đầu.</p>';
   $('#projDone').innerHTML = done.map(card).join('') || '<p class="muted">Chưa có.</p>';
   $$('[data-pid]').forEach((el) => el.addEventListener('click', () => window.BSProject.open(ch.id, el.dataset.pid)));
+  drawHero(office, ch.id);
+  machine(list.find((p) => p.busy)?.busy);
+  // Nền của mỗi thẻ là cảnh trong chính video gần nhất cùng kiểu của anh.
+  $$('#npKinds [data-kind]').forEach((k) => {
+    const cover = list.find((p) => p.kind === k.dataset.kind && p.cover)?.cover;
+    $('.kp', k).innerHTML = cover ? `<img alt="" src="${esc(cover)}">` : '';
+  });
 }
+// Đèn máy dựng: nói đúng việc nền đang chạy, trước đây lúc nào cũng ghi “Máy rảnh”.
+function machine(busyText) {
+  const l = $('#lightMay');
+  l.className = 'light ' + (busyText ? 'busy' : 'ok');
+  l.textContent = busyText ? 'Máy đang làm' : 'Máy rảnh';
+  l.title = busyText || 'Không có việc nào đang chạy';
+}
+const faceOf = (role, state = '') => `<span class="face r${role} ${state}"><img alt="" src="img/nv-${role}.png"></span>`;
+// Cả phòng nhìn một lần: nhãn trên đầu mỗi người lấy từ việc thật của các dự án (officeOf ở core/crew.mjs).
+function drawHero(o, channelId) {
+  const say = {lam: (c) => (c.pct ? `Đang làm ${c.pct}%` : 'Đang làm'), 'cho-anh': () => 'Chờ anh', loi: () => 'Bị lỗi'};
+  $('#heroTags').innerHTML = (o?.crew || [])
+    .map((c) => `<button class="tg p${c.role} r${c.role} ${c.state}" data-hero="${c.role}" ${c.projectId ? '' : 'disabled'} title="${esc(c.projectId ? `${c.name}: ${c.text} (${c.project})` : `${c.name} đang rảnh`)}"><b>${esc(c.name)}</b>${say[c.state] ? `<span>${say[c.state](c)}</span>` : ''}</button>`)
+    .join('');
+  const parts = o ? [o.working && `${o.working} người đang làm`, o.waiting && `${o.waiting} người chờ anh`].filter(Boolean).join(', ') : '';
+  const n = o?.next;
+  $('#heroTitle').textContent = parts || 'Cả đội đang rảnh';
+  $('#heroText').textContent = !o ? 'Tạo kênh trước, rồi giao video đầu tiên cho cả đội.' : n ? `${n.name}: ${n.text}. Dự án “${n.project}”` : o.working ? 'Máy đang chạy, chưa cần anh bấm gì.' : 'Chọn một kiểu video bên dưới để giao việc.';
+  const go = $('#heroGo');
+  go.classList.toggle('hidden', !!o && !n);
+  go.textContent = o ? 'Làm tiếp' : 'Tạo kênh';
+  go.onclick = () => (n ? window.BSProject.open(channelId, n.projectId, {role: n.role}) : (show('channels'), openChannel('')));
+  $$('[data-hero]').forEach((b) => {
+    const c = o.crew[Number(b.dataset.hero) - 1];
+    b.onclick = () => window.BSProject.open(channelId, c.projectId, {role: c.role});
+  });
+}
+$$('#projTabs button').forEach((b) => b.addEventListener('click', () => {
+  $$('#projTabs button').forEach((x) => {
+    x.classList.toggle('on', x === b);
+    $('#' + x.dataset.list).classList.toggle('hidden', x !== b);
+  });
+}));
 // Ba kiểu video hay làm. unit: số giây của một đơn vị anh gõ (short gõ theo giây cho dễ).
 const KINDS = {
   loi: {unit: 60, name: 'phút', production: null},
@@ -159,14 +205,18 @@ function setKind() {
   $('#npUnit').textContent = k.name;
   $('#npMore').classList.toggle('hidden', !!k.production);
 }
-$$('[name=npKind]').forEach((r) => r.addEventListener('change', setKind));
-$('#newProject').addEventListener('click', () => {
-  $('#newForm').classList.toggle('hidden');
+// Bấm một kiểu là mở ngay phần điền, không có bước trung gian.
+$$('[name=npKind]').forEach((r) => r.addEventListener('change', () => {
+  $('#nfBody').classList.remove('hidden');
   setKind();
   $('#npMsg').textContent = '';
   $('#npIdea').focus();
-});
-$('#npCancel').addEventListener('click', () => $('#newForm').classList.add('hidden'));
+}));
+function closeNew() {
+  $('#nfBody').classList.add('hidden');
+  $$('[name=npKind]').forEach((r) => (r.checked = false));
+}
+$('#npCancel').addEventListener('click', closeNew);
 $('#newForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const ch = activeChannel();
@@ -186,10 +236,10 @@ $('#newForm').addEventListener('submit', async (e) => {
   }
   $('#npIdea').value = '';
   $('#npMau').value = '';
-  $('#newForm').classList.add('hidden');
+  closeNew();
   window.BSProject.open(ch.id, r.project.id);
 });
-window.BS = {show, refreshProjects, toast};
+window.BS = {show, refreshProjects, toast, faceOf, machine};
 
 // ---------- Kênh ----------
 function renderChannels() {

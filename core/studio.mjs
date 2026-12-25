@@ -5,7 +5,7 @@ import {sampleMode, sampleView, buildSample, arrangeSample, editSample, undoSamp
 import {randomUUID} from 'node:crypto';
 import {phase,trackCall,stamp,workspace} from './workspace.mjs';
 import {masterHash} from './delivery.mjs';
-import {crewOf, flowOf, nextOf, teamOf} from './crew.mjs';
+import {crewOf, flowOf, nextOf, teamOf, officeOf} from './crew.mjs';
 // Lõi Bin Studio 1.0: MỌI việc của một dự án đi qua đây, theo đúng 12 bước anh Bin đặt.
 // Giao diện (Electron) chỉ là lớp mỏng gọi các hàm này; test gọi thẳng các hàm này với AI và ElevenLabs giả lập.
 //
@@ -198,6 +198,29 @@ export function createStudio(deps) {
     return viewOf(ctxFor(channelId, next), next);
   }
 
+  // Hoàn tác cho màn dựng: nhớ các bản timeline của phiên này (không ghi vào dự án). Mỗi bước kèm dấu của bản sau thao tác,
+  // nên khi timeline bị đổi bởi việc khác (lồng tiếng, sửa phụ đề, mở lại app) thì không đè nhầm lên bản mới.
+  const tlBack = new Map();
+  const tlLast = (key, p) => {
+    const last = tlBack.get(key)?.at(-1);
+    return last && p.tl && last.after === JSON.stringify(p.tl) ? last : null;
+  };
+  function mutateTl(channelId, id, fn) {
+    let step = null;
+    const v = mutate(channelId, id, (p, ctx) => {
+      const before = JSON.stringify(p.tl);
+      const next = fn(p, ctx);
+      if (!next?.tl || !before) return next;
+      const after = JSON.stringify(next.tl);
+      const key = keyOf(channelId, id);
+      if (after !== before) step = {key, old: tlLast(key, p) ? tlBack.get(key) : [], before, after};
+      return next;
+    });
+    if (!v || !step) return v;
+    tlBack.set(step.key, [...step.old, {before: step.before, after: step.after}].slice(-30));
+    return {...v, canUndoTl: true};
+  }
+
   // ---- Xem ----
   const segFile = (ctx, s) => (s.abs ? s.file : videoPath(ctx.engineDir, s));
   function fileThumb(ctx, s) {
@@ -278,7 +301,7 @@ export function createStudio(deps) {
     const sample = sampleOf(ctx, p);
     const live = progress.get(keyOf(p.channelId, p.id)) || null;
     const crew = crewOf(p, {running: running.get(keyOf(p.channelId, p.id)) || null, progress: live, sample, checks, segCount: ctx.segments.length, logo});
-    const showLib = (p.step >= 3 && p.step <= 8) || (sampleMode(p) && !!nguonOf(p).confirmedAt);
+    const showLib = (p.step >= 3 && (p.step <= 8 || !!tl)) || (sampleMode(p) && !!nguonOf(p).confirmedAt);
     return {
       project: p,
       steps: STEPS,
@@ -291,6 +314,7 @@ export function createStudio(deps) {
       analysis: p.script ? analyze(p.script, {project: p}) : null,
       timeline: p.script ? buildTimeline(p.script, idx, {project: p}) : null,
       production: productionOf(p),
+      canUndoTl: !!tlLast(keyOf(p.channelId, p.id), p),
       sample,
       productionInfo: {profiles: PROFILE_LABEL, sourcePolicies: SOURCE_POLICIES, transitions: TRANSITIONS, effects: EFFECTS, speeds: SPEEDS, capabilities: CAPABILITIES, notices: capabilityNotices(p)},
       duration: durationLedger(p, {segments: ctx.segments}),
@@ -322,6 +346,11 @@ export function createStudio(deps) {
       gapAccepted: !!p.read?.gapAck && !sourceGapIssues(p).length,
     };
   }
+
+  const list = (channelId) =>
+    listProjects(cfg().dataDir, channelId, (p) => ({running: running.get(keyOf(channelId, p.id)) || null, progress: progress.get(keyOf(channelId, p.id)) || null}))
+      .map((p) => freshen({...p, channelId}))
+      .map((p) => ({...p, cover: p.cover ? fileUrl(path.join(framesDir(projectPath(cfg().dataDir, p), p.cover), 'poster.jpg')) : ''}));
 
   // ---- Video mẫu theo nhạc (Canonical Timeline) ----
   const reading = new Set();
@@ -747,7 +776,12 @@ export function createStudio(deps) {
       return get(channelId, id);
     },
 
-    list: (channelId) => listProjects(cfg().dataDir, channelId).map((p) => freshen({...p, channelId})).map((p) => ({...p, cover: p.cover ? fileUrl(path.join(framesDir(projectPath(cfg().dataDir, p), p.cover), 'poster.jpg')) : ''})),
+    list,
+    // Trang chủ: danh sách dự án kèm bảng 8 nhân viên, cùng nguồn với màn dự án và phòng 3D.
+    home: (channelId) => {
+      const projects = list(channelId);
+      return {projects, office: officeOf(projects)};
+    },
     get: ({channelId, id}) => {
       const p = freshen(get(channelId, id));
       const ctx = p && ctxFor(channelId, p);
@@ -831,7 +865,7 @@ export function createStudio(deps) {
 
     // Bước 8: timeline.
     tlOp: ({channelId, id, op, args = {}}) =>
-      mutate(channelId, id, (p, ctx) => {
+      mutateTl(channelId, id, (p, ctx) => {
         if (!p.tl) return null;
         let tl = withBounds(ctx, p.tl);
         if (op === 'move') tl = ED.moveClip(tl, args.uid, args.to);
@@ -850,7 +884,18 @@ export function createStudio(deps) {
         // Beat không lời: thời lượng đi theo clip thật sau mỗi thao tác (thuyết minh: giữ nguyên như cũ).
         return {...p, tl: ED.relayout(tl)};
       }),
-    tlRebuild: ({channelId, id}) => mutate(channelId, id, (p, ctx) => (p.script ? {...p, tl: timelineOf(ctx, p)} : null)),
+    tlRebuild: ({channelId, id}) => mutateTl(channelId, id, (p, ctx) => (p.script ? {...p, tl: timelineOf(ctx, p)} : null)),
+    tlUndo: ({channelId, id}) => {
+      const key = keyOf(channelId, id);
+      const v = mutate(channelId, id, (p) => {
+        const last = tlLast(key, p);
+        return last ? {...p, tl: JSON.parse(last.before)} : null;
+      });
+      if (!v) return {error: 'Không còn thao tác nào để hoàn tác.'};
+      const rest = tlBack.get(key).slice(0, -1);
+      tlBack.set(key, rest);
+      return {...v, canUndoTl: rest.length > 0};
+    },
     tlConfirm: ({channelId, id}) => mutate(channelId, id, (p) => (p.tl ? {...addLogP(p, 'Chốt timeline.'), step: Math.max(p.step, 9)} : null)),
 
     // Bước 9: sub.
