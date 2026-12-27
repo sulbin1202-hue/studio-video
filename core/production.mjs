@@ -114,7 +114,8 @@ export function productionOf(p) {
 export function sampleMode(p) {
   const prod = productionOf(p);
   if (prod.profile !== 'MUSIC_DRIVEN' || !prod.beatSync || prod.voice || prod.subtitle) return false;
-  return !!p.sample || !(p.script || p.tl);
+  // direct: anh đã bấm đổi hẳn sang không lời; kịch bản cũ vẫn nằm trong dự án, đổi lại kiểu có lời là thấy.
+  return !!p.sample || p.settings?.production?.direct === true || !(p.script || p.tl);
 }
 export const lengthOfP = (p) => lengthOf(p);
 
