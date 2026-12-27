@@ -2,6 +2,9 @@
 
 | Test ID | Ngày | Version | Input | Kỳ vọng | Thực tế | Kết quả |
 |---|---|---|---|---|---|---|
+| T-UI231-ALL | 2026-12-27 | 2.3.1 | `node --test` toàn bộ | mọi ca đạt | 291/291 | PASS (cloud Linux) |
+| T-UI231-ASK | 2026-12-27 | 2.3.1 | `test/yeu-cau.test.mjs` 4 ca, `e2e/giao-viec.mjs` (mới): giao Minh Anh không sub, không voice; dựng từ bài đã trả lời | dự án đổi thật, video đúng độ dài, 0 lượt AI | 4/4 và 8/8, video 30,00 giây. Clip giả, bài trả lời giả theo dạng bài thật | PASS |
+| T-UI231-REST | 2026-12-27 | 2.3.1 | `man-dung`, `ten-canh`, `smoke-dev`, `xep-tay`, `film`, `server-control`, `nhan-vien`, `office-life`, `office-idle`, `unify` có bản xuất, `ui-ca-luong` | mọi ca đạt | đạt cả 11 | PASS |
 | T-UI23-ALL | 2026-12-25 | 2.3.0 | `node --test` toàn bộ | mọi ca đạt | 287/287 | PASS (cloud Linux) |
 | T-UI23-EDIT | 2026-12-25 | 2.3.0 | `e2e/man-dung.mjs` (mới): trang chủ, tìm cảnh, chèn, đổi tốc độ, hoàn tác bằng nút và Ctrl+Z | mọi ca đạt | 13/13 | PASS |
 | T-UI23-FLOW | 2026-12-25 | 2.3.0 | `e2e/ui-ca-luong.mjs`: video có lời từ tạo dự án tới xuất, AI và giọng giả | đúng 10 đến 15 phút | video 776 giây, 0 lỗi giao diện. Hai lần đầu dừng vì giới hạn thời gian của lệnh chạy (280 và 540 giây), không phải lỗi app | PASS |
