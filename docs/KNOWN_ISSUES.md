@@ -2,6 +2,8 @@
 
 | ID | Mức | Vấn đề | Phase sửa |
 |---|---|---|---|
+| UI231-a | Minor | Video dựng theo phương án nhân viên là bản xếp tay nên chưa chèn được nhạc trong app (cùng giới hạn U1-z). "Dựng theo nhạc" thì máy tự chọn lại cảnh | roadmap |
+| UI231-b | Minor | Dàn cảnh đọc từ bài trả lời theo dạng "mã đoạn (2.5s)". Bài viết kiểu khác thì không hiện nút dựng, vẫn đọc được bằng chữ | theo góp ý |
 | UI23-a | Minor | Hoàn tác ở màn dựng video có lời chỉ nhớ trong lúc mở app, tối đa 30 bước | theo góp ý |
 | UI23-b | Observation | Phòng 3D mở sẵn trong màn dự án; chưa đo trên card đồ họa thật. Máy yếu thì bấm Ẩn phòng 3D, app nhớ | theo máy thật |
 | UI23-c | Minor | Thu nhỏ dòng thời gian thì phụ đề gộp nhiều chữ vào một ô cho đọc được; phóng to mới thấy từng chữ | theo thiết kế |

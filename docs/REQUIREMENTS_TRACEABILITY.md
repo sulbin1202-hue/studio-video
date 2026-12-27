@@ -130,3 +130,4 @@ Trạng thái: Not Started / Planned / In Progress / Implemented / Tested / Acce
 | UI23-01 | Giao diện kiểu A: trang chủ, màn dự án, màn dựng ba khung | ui/index.html, app.js, project.js, sample.js, bin.js, editor.js, style.css | Lệnh 25/12 | e2e/man-dung, ui-ca-luong, xep-tay, unify, nhan-vien | Tested (cloud Linux) |
 | UI23-02 | Trang chủ thấy việc thật của tám nhân viên trên mọi dự án của kênh | core/crew.mjs (`officeOf`), projects.mjs, studio.mjs (`home`) | Lệnh 25/12 | crew.test, e2e/man-dung | Tested (cloud Linux) |
 | UI23-03 | Tìm cảnh theo tên, chèn cảnh, hoàn tác ở màn dựng | ui/bin.js, studio.mjs (`tlUndo`) | Lệnh 25/12 | crew.test, e2e/man-dung | Tested (cloud Linux) |
+| UI23-04 | Lời anh giao có tác dụng thật: vào họp, vào viết lời, đổi kiểu video, dựng được từ bài đã trả lời | core/yeu-cau.mjs, pipeline.mjs, studio.mjs, operations.mjs, ui/project.js, ui/workspace.js | Lỗi 27/12 | yeu-cau.test, e2e/giao-viec | Tested (cloud Linux, AI giả) |
