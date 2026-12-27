@@ -277,8 +277,8 @@ export function createStudio(deps) {
     }
   }
   // Nhạc tự chọn trong thư viện, không lặp 3 bài vừa dùng.
-  function pickMusic(ctx) {
-    const list = musicList(ctx);
+  function pickMusic(ctx, skip = []) {
+    const list = musicList(ctx).filter((x) => !skip.includes(x));
     if (!list.length) return '';
     const f = path.join(ctx.cfg.dataDir, 'he-thong', 'nhac-gan-day.json');
     let recent = [];
@@ -965,10 +965,24 @@ export function createStudio(deps) {
       const ctx = p && ctxFor(channelId, p);
       if (!ctx) return {ok: false, error: 'Không thấy dự án.'};
       if (!nguonOf(p).confirmedAt) return {ok: false, error: 'Anh chốt source ở bước 2 trước.'};
-      const file = music || p.sample?.music?.file || pickMusic(ctx);
+      const own = music || p.sample?.music?.file;
+      const file = own || pickMusic(ctx);
       if (!file || !fs.existsSync(file)) return {ok: false, error: 'Chưa có nhạc. Anh chọn một file nhạc có quyền sử dụng.'};
       return runSample(channelId, id, 'Máy đang dựng video mẫu theo nhạc...', async (q, x) => {
-        const next = await buildSample(another ? {...q, sampleSeed: ((q.sampleSeed || 7) * 31 + 17) % 100003} : q, x);
+        const input = another ? {...q, sampleSeed: ((q.sampleSeed || 7) * 31 + 17) % 100003} : q;
+        // Bài máy tự chọn mà ngắn quá hoặc nhịp không rõ thì máy tự đổi bài khác. Bài anh chọn thì báo cho anh, không tự đổi.
+        const tried = [];
+        let next = null;
+        for (let song = file; !next; ) {
+          try {
+            next = await buildSample(input, {...x, music: song});
+          } catch (e) {
+            if (own || !['short-music', 'weak-beat'].includes(e.code)) throw e;
+            tried.push(song);
+            song = tried.length < 5 ? pickMusic(ctx, tried) : '';
+            if (!song) throw Error(`Máy đã thử ${tried.length} bài trong thư viện mà chưa bài nào hợp với video này. Anh chọn một file nhạc khác. Lỗi bài cuối: ${e.message}`);
+          }
+        }
         return {...addLog(next, 'Phòng Dựng phim', `Video mẫu ${Math.round(next.sample.sec)} giây, ${next.sample.clips} shot, nhạc ${next.sample.music.name} ${next.sample.music.bpm} BPM.`), step: Math.max(q.step, 8)};
       }, {music: file, where});
     },
