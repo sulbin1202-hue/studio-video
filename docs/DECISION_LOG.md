@@ -1,6 +1,11 @@
 # DECISION_LOG
 
 ## Đã quyết (từ anh Bin)
+- 2026-12-27: anh Bin báo lỗi nhạc: đặt đúng 1 phút, bài 244 giây mà app báo "Nhạc không đủ dài cho 60–60 s".
+  - Nguyên nhân gốc: `musicWindow` chỉ nhận điểm kết ở cuối cụm 4 ô nhịp hoặc cuối đoạn nhạc. Khoảng 60–60 gần như không có điểm nào rơi trúng, và câu báo lỗi đổ cho bài ngắn.
+  - Quyết định kỹ thuật (Claude): vẫn ưu tiên kết ở ranh giới nhạc khi khoảng cho phép. Không có thì kết đúng độ dài anh đặt, nhạc nhỏ dần trong ô nhịp cuối.
+  - Quyết định kỹ thuật (Claude): bài máy tự chọn mà ngắn quá hoặc nhịp không rõ thì tự thử bài khác, tối đa 5 bài. Bài anh chọn thì chỉ báo, không tự đổi.
+  - QA thời lượng so khoảng anh đặt trên số khung của timeline; độ lệch của file (mux AAC) vẫn bị chặn ở 0,05 giây như cũ.
 - 2026-12-27: anh Bin báo lỗi: giao việc riêng cho Minh Anh "họp lại dự án, không lồng tiếng, không sub", tốn hai lượt AI mà kịch bản không đổi.
   - Nguyên nhân gốc: lượt `employee` chỉ trả một bài góp ý bằng chữ, lưu ở `employeeResults`, không bước nào đọc lại. Buổi họp (`hop`) không nhận yêu cầu nào của anh.
   - Quyết định kỹ thuật (Claude): yêu cầu riêng lưu ở `project.asks` và nối vào cuối đề bài họp, viết lời, sửa lời. Không có yêu cầu thì đề bài giữ nguyên từng chữ, vé và bản nháp cũ vẫn khớp.
