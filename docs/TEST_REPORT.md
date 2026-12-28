@@ -2,6 +2,9 @@
 
 | Test ID | Ngày | Version | Input | Kỳ vọng | Thực tế | Kết quả |
 |---|---|---|---|---|---|---|
+| T-UI25-REAL | 2026-12-28 | 2.5.0 | dự án lắp PC thật của anh Bin: 34 clip gốc, engine của app, 60 giây, có nhạc | xem liền từ đầu tới cuối không vô lý | lần 1: 37 cảnh, đúng thứ tự, soi hình ra 16 chỗ. Lần 2 qua `applyReview`: 35 cảnh, xem 3 khung mỗi cảnh, không còn cảnh lùi hay lặp. Lượt AI do phiên làm việc đóng vai | chờ anh Bin chấm |
+| T-UI25-ALL | 2026-12-28 | 2.5.0 | `node --test` toàn bộ | mọi ca đạt | 302/302 | PASS (cloud Linux) |
+| T-UI25-E2E | 2026-12-28 | 2.5.0 | `giao-viec`, `xep-tay`, `man-dung`, `film`, `unify`, `ten-canh`, `smoke-dev`, `office-idle`, `office-life`, `server-control`, `mach-canh` (thêm bước soi), `nhan-vien`, `ui-ca-luong` | mọi ca đạt | đạt cả 13. `mach-canh` lần đầu đỏ một ca vì câu kiểm tìm sai chữ trong hộp ước tính, đã sửa câu kiểm và chạy lại đạt | PASS |
 | T-UI24-STORY | 2026-12-28 | 2.4.0 | `test/mach-canh.test.mjs` (mới, 4 ca), `e2e/mach-canh.mjs` (mới): xếp mạch, dựng có nhạc, sửa, xuất | đúng trình tự, đúng độ dài, một lượt AI | đạt. AI và clip giả: chứng minh luật và luồng, KHÔNG chứng minh Claude thật xếp mạch hay | PASS |
 | T-UI24-ALL | 2026-12-28 | 2.4.0 | `node --test` toàn bộ; sau đó sửa đường không có nhạc đủ dài và chạy lại 4 tệp test liên quan | mọi ca đạt | 298/298; 4 tệp chạy lại đạt | PASS (cloud Linux) |
 | T-UI24-E2E | 2026-12-28 | 2.4.0 | `giao-viec`, `xep-tay`, `man-dung`, `film`, `unify`, `ten-canh`, `smoke-dev`, `nhan-vien`, `office-life`, `office-idle`, `server-control`, `ui-ca-luong` (776 giây), `mach-canh` | mọi ca đạt | đạt cả 13. Lần đầu `giao-viec` đỏ vì lỗi thật (thư viện chỉ có bài ngắn thì không dựng), đã sửa; `xep-tay` đỏ vì đổi câu chữ | PASS |

@@ -1,6 +1,10 @@
 # DECISION_LOG
 
 ## Đã quyết (từ anh Bin)
+- 2026-12-28: anh Bin chấm 2.4.0 chưa giải quyết được: "chỉ đâu làm đó chứ chưa có đồng nhất cả video". Anh yêu cầu: một lỗi anh nêu là lỗi của cả hệ thống đứng sau, không sửa từng chỗ; thử bằng dự án và footage thật, không lấy clip giả làm căn cứ.
+  - Nguyên nhân gốc (đọc dự án thật): clip có giờ quay (`nguon.clips[].created`) nhưng không bước nào dùng. Thứ tự gom theo vai trò (mọi cảnh "chuẩn bị" lên đầu) nên món đã lắp lại biến mất; bài xếp mạch không biết giờ quay nên Claude thật đặt cắm dây sau tản và card; xếp mạch xong không tự dựng nên anh vẫn xem bản cắt theo nhạc cũ.
+  - Quyết định kỹ thuật (Claude): giờ quay là trục thứ tự khi mọi clip có giờ quay khác nhau. Thiếu giờ quay hoặc các cảnh rời nhau (AI trả `lienMach: false`) thì giữ cách cũ. Mạch xếp bằng 2.4.0 cũng được xếp xuôi lại, không tốn AI. Anh tự kéo thứ tự thì theo anh.
+  - Quyết định kỹ thuật (Claude): thêm bước AI `soi` (`core/soi-video.mjs`), xem ảnh ghép của cả video. AI chỉ được bỏ cảnh hoặc chọn lại giây trong đúng đoạn đã chọn, máy kiểm và dựng lại. Không chạy khi anh đã sửa tay. Có ước tính và chờ anh bấm như mọi bước AI.
 - 2026-12-28: anh Bin xem video app dựng và báo không hiểu được: đang xé bịch ốc thì đóng nắp case, đang mở hộp nguồn thì đã đóng kính và lên đèn.
   - Nguyên nhân gốc: "Dựng theo nhạc" chọn cảnh theo độ khác hình, độ rực và nhịp (`rank` trong planner), không đọc tên hay mô tả cảnh. Đây là U1-x đã ghi từ 23/12. Bộ này còn tự chạy chậm x0.6 ở đầu và cuối bài, tăng tốc ở cao trào, nên cảnh đầu kéo dài, cảnh sau chớp nhanh.
   - Quyết định kỹ thuật (Claude): thêm bước "Xếp mạch cảnh" (`core/mach-canh.mjs`). AI chọn bước và cảnh, máy kiểm mã, trùng, thành phẩm lộ sớm, độ dài. Anh đọc mạch trước khi dựng.

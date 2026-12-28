@@ -2,6 +2,9 @@
 
 | ID | Mức | Vấn đề | Phase sửa |
 |---|---|---|---|
+| UI250-a | Major | Chưa đo Claude thật trong app xếp mạch và soi hình tốt tới đâu với đề bài mới. Bản thử trên footage thật do Claude của phiên làm việc đóng vai | thử trên dự án thật khi anh bấm chạy |
+| UI250-b | Minor | Clip chép qua Zalo hay phần mềm khác có thể mất giờ quay, app lấy giờ của file. Mọi clip phải có giờ khác nhau thì mới xếp theo giờ quay; giờ sai thì mạch sai, anh kéo lại thứ tự | theo góp ý |
+| UI250-c | Minor | Bài soi chỉ sửa trong đoạn đã chọn, không tự lấy thêm cảnh khác vào chỗ thiếu; phần thiếu ghi ở "Nên quay thêm" | theo góp ý |
 | UI240-a | Minor | Xếp mạch cảnh dựa trên mô tả cảnh bằng chữ. Mô tả sai hoặc thiếu thì mạch sai theo; anh sửa tên cảnh rồi xếp lại | theo góp ý |
 | UI231-b | Minor | Dàn cảnh đọc từ bài trả lời theo dạng "mã đoạn (2.5s)". Bài viết kiểu khác thì không hiện nút dựng, vẫn đọc được bằng chữ | theo góp ý |
 | UI23-a | Minor | Hoàn tác ở màn dựng video có lời chỉ nhớ trong lúc mở app, tối đa 30 bước | theo góp ý |
@@ -26,7 +29,7 @@
 | U1-p | Minor | Nhận diện CLIP tách đúng PC với cảnh không liên quan, nhưng nhãn từng linh kiện (quạt, RAM, tản nhiệt) còn lẫn nhau trên footage mẫu. Chưa thử footage thật | cần footage của anh |
 | U1-q | Minor | Máy không có WebGL2: văn phòng 3D báo "Không tải được WebGL2" đúng như thiết kế nhưng còn một lỗi ngầm trong trang 3D (`Cannot access 'unit' before initialization`) | luồng 3D |
 | U1-a | Major | 2.1.3 đã chạy trên một laptop Windows (app, engine, encoder AMD). Chưa thử: bộ cài máy chủ 0.9.0-h8.1, NVENC, máy PC ở nhà | nghiệm thu UNIFY-01 |
-| U1-x | Major | "Cắt nhanh theo nhạc" không hiểu thứ tự lắp ráp. 2.4.0 có "Xếp mạch cảnh" cho video cần trình tự; chưa kiểm chứng Claude thật xếp đúng tới đâu trên footage anh | chờ anh chấm |
+| U1-x | Major | "Cắt nhanh theo nhạc" không hiểu thứ tự lắp ráp. 2.4.0 có "Xếp mạch cảnh" cho video cần trình tự; 2.4.0 anh chấm chưa đạt, 2.5.0 xếp theo giờ quay và soi lại hình (xem UI250-a) | chờ anh chấm |
 | U1-b | Major | NVENC, AMF, QSV chưa chạy trên GPU thật. Mới kiểm logic chọn và lùi về CPU | nghiệm thu trên PC RTX 3060 Ti |
 | U1-c | Major | H8 production mới chạy qua mạng nội bộ của một máy Linux, chưa chạy laptop ↔ PC qua Tailscale | nghiệm thu UNIFY-01 |
 | U1-d | Major | Chưa dựng video nào bằng footage RGB thật và nhạc có bản quyền của anh. Kết quả benchmark là footage và nhạc tự tạo | cần anh cấp quyền |
