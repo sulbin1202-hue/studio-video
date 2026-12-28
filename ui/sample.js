@@ -26,11 +26,16 @@
     if (n === 3 || n === 4) return done(n === 3 ? 'Video không lời thì không cần xem cảnh bằng AI' : 'Đánh dấu cảnh, không bắt buộc', 8, n === 3 ? [{id: 'docRun', label: 'Xem cảnh bằng AI', cls: 'ghost'}] : []);
     if (n === 8) {
       const order = {id: 'smArrange', label: 'Xếp theo thứ tự cảnh, không nhạc', cls: 'ghost'};
-      const fast = {id: 'smBuild', label: v.canStory ? 'Cắt nhanh theo nhạc' : 'Dựng theo nhạc', ...(v.canStory ? {cls: 'ghost'} : {})};
-      if (!s.built && v.story?.usable) return todo('Dựng theo mạch cảnh', `Khải đã xếp ${v.story.steps.length} bước, ${v.story.shots.length} cảnh. Anh xem bên dưới rồi dựng, có nhạc, không tốn AI.`, {id: 'smStory', label: 'Dựng đúng mạch này'}, fast, order);
-      if (!s.built && v.canStory) return todo('Xếp mạch cảnh', 'Video lắp máy, hướng dẫn thì cảnh phải đúng trình tự. Khải đọc mô tả các cảnh rồi xếp từng bước, một lượt AI. Cắt nhanh theo nhạc thì không tốn AI nhưng không theo trình tự.', {id: 'smMach', label: 'Để Khải xếp mạch cảnh'}, fast, order);
+      const fast = {id: 'smBuild', label: 'Dựng theo nhạc'};
+      const mach = {id: 'smMach', label: 'Để Khải xếp mạch và dựng'};
+      if (!s.built && v.story?.usable) return todo('Dựng theo mạch cảnh', `Khải đã xếp ${v.story.steps.length} bước, ${v.story.shots.length} cảnh. Anh xem bên dưới rồi dựng, có nhạc, không tốn AI.`, {id: 'smStory', label: 'Dựng đúng mạch này'});
+      if (!s.built && v.canStory) return todo('Xếp mạch cảnh', 'Khải đọc cả buổi quay, chọn việc nào lên video, xếp xuôi theo giờ anh quay rồi máy dựng luôn có nhạc. Một lượt AI, app báo ước tính trước.', mach, order);
       if (!s.built) return todo('Dựng video mẫu', 'Có nhạc thì máy tự cắt theo nhịp, không theo trình tự công việc. Cần đúng trình tự thì để Tuấn xem cảnh trước, hoặc xếp theo thứ tự cảnh. Cả hai nút đều không tốn AI hay credit.', fast, order);
       if (s.issues.length) return todo('Video mẫu cần dựng lại', s.issues.map((i) => i.label + (i.detail ? ` (${i.detail})` : '')).join('; ') + '.', v.story?.usable ? {id: 'smStory', label: 'Dựng lại đúng mạch cảnh'} : s.arranged ? {id: 'smArrange', label: 'Xếp lại từ đầu'} : {id: 'smBuild', label: 'Dựng lại theo nhạc'});
+      // Bản cắt theo nhạc không theo trình tự: không mời duyệt, mời dựng lại cho đúng mạch.
+      if (!s.approved && !s.arranged && v.canStory) return todo('Video này chưa theo trình tự', 'Bản đang xem do máy cắt theo nhịp nhạc, không biết cảnh nào trước cảnh nào sau.' + (v.story?.usable ? ' Khải đã xếp mạch xuôi từ đầu đến cuối, dựng lại không tốn AI.' : ' Để Khải xếp mạch từ đầu đến cuối rồi máy dựng lại, một lượt AI.'), v.story?.usable ? {id: 'smStory', label: 'Dựng lại đúng mạch cảnh'} : mach, {id: 'smOk', label: 'Vẫn duyệt bản này', cls: 'ghost'});
+      // Xếp mạch chỉ đọc chữ, chưa ai xem hình: mời soi một lượt trước khi duyệt.
+      if (!s.approved && s.arranged && v.story?.usable && !v.story.review && !p.sample.edits) return todo('Xem video mẫu', 'Mạch đã xuôi từ đầu đến cuối. Khải mới đọc mô tả chứ chưa xem hình, để Khải xem lại cả video thì bắt được chỗ tay trống, lặp động tác, cắt lệch rồi tự sửa. Một lượt AI có ảnh, app báo ước tính trước.', {id: 'smSoi', label: 'Để Khải soi lại cả video'}, {id: 'smOk', label: 'Duyệt luôn', cls: 'ghost'});
       if (!s.approved) return todo('Xem video mẫu', 'Cảnh nào chưa ưng thì bấm vào cảnh đó trên timeline để sửa, máy chỉ dựng lại đúng cảnh ấy.', {id: 'smOk', label: 'Duyệt video mẫu'});
       return done('Video mẫu đã duyệt', 12);
     }
@@ -122,12 +127,14 @@
     if (!v.canStory && !extra) return '';
     const t = v.story;
     const lib = new Map(v.library.map((x) => [x.id, x]));
-    if (!t) return `<div class="box sub story r4"><b>Mạch cảnh</b><p class="muted small">Khải đọc mô tả các cảnh, chọn bước và cảnh sao cho việc nào cũng có đầu có cuối. Một lượt AI, app báo ước tính trước.</p><div class="row"><button class="${built ? 'primary' : 'ghost'} small" data-mach ${dis}>Để Khải xếp mạch cảnh</button>${extra}</div></div>`;
+    if (!t) return `<div class="box sub story r4"><b>Mạch cảnh</b><p class="muted small">Khải đọc cả buổi quay, chọn việc nào lên video, xếp xuôi theo giờ anh quay rồi máy dựng luôn. Một lượt AI, app báo ước tính trước.</p><div class="row"><button class="${built ? 'primary' : 'ghost'} small" data-mach ${dis}>Để Khải xếp mạch và dựng</button>${extra}</div></div>`;
     return `<details class="box sub story r4" ${built ? '' : 'open'}><summary>Mạch cảnh Khải đã xếp: ${t.steps.length} bước, ${t.shots.length} cảnh, ${fmt(t.sec)}</summary>
       ${t.usable ? '' : `<p class="warn">${esc(t.why)}</p>`}${t.lost ? `<p class="muted small">${t.lost} cảnh trong mạch nay đã bị bỏ khỏi dự án.</p>` : ''}
-      <ol>${t.steps.map((x) => `<li><b>${esc(x.name)}</b> <span class="muted small">${x.sec.toFixed(1)} giây</span><br><span class="small">${x.shots.map((c) => esc(lib.get(c.seg)?.mota || c.seg)).join('; ')}</span></li>`).join('')}</ol>
+      ${t.timed ? '<p class="muted small">Đi xuôi theo giờ anh quay, máy đã kiểm: không cảnh nào lùi lại.</p>' : ''}<ol>${t.steps.map((x) => `<li><b>${esc(x.name)}</b> <span class="muted small">${x.sec.toFixed(1)} giây</span><br><span class="small">${x.shots.map((c) => esc(lib.get(c.seg)?.mota || c.seg)).join('; ')}</span></li>`).join('')}</ol>
       ${t.missing.length ? `<p><b>Nên quay thêm để mạch liền hơn</b></p><ul>${t.missing.map((x) => `<li>${x.after ? `Sau “${esc(x.after)}”: ` : ''}${esc(x.need)}</li>`).join('')}</ul>` : ''}
-      <div class="row">${t.usable ? `<button class="${built ? 'primary' : 'ghost'} small" id="smStory" ${dis}>${built ? 'Dựng lại đúng mạch này' : 'Dựng đúng mạch này'}</button>` : ''}<button class="ghost small" data-mach ${dis}>Xếp lại mạch (một lượt AI)</button>${extra}</div></details>`;
+      ${t.skipped.length ? `<p><b>Việc đã quay mà Khải không đưa vào</b></p><ul>${t.skipped.map((x) => `<li>${esc(x.name)}${x.why ? `: ${esc(x.why)}` : ''}</li>`).join('')}</ul>` : ''}
+      ${t.review ? `<p><b>${t.review.fixes.length ? `Khải đã xem hình cả video và sửa ${t.review.fixes.length} chỗ` : 'Khải đã xem hình cả video, không chỗ nào phải sửa'}</b></p>${t.review.note ? `<p class="small">${esc(t.review.note)}</p>` : ''}<ul>${t.review.fixes.map((x) => `<li>${esc(x.name)}: ${esc(x.loi)} (${x.bo ? 'bỏ cảnh' : 'chọn lại đoạn'})</li>`).join('')}</ul>` : ''}
+      <div class="row">${t.usable ? `<button class="${built ? 'primary' : 'ghost'} small" id="smStory" ${dis}>${built ? 'Dựng lại đúng mạch này' : 'Dựng đúng mạch này'}</button>` : ''}<button class="ghost small" data-mach ${dis}>Xếp lại mạch và dựng (một lượt AI)</button>${extra}</div></details>`;
   }
 
   function panel(v, n, dis) {
@@ -137,7 +144,7 @@
       const m = p.sample?.music;
       const tools = `<select id="smMusic" aria-label="Nhạc"><option value="">${m ? 'Giữ nhạc: ' + esc(m.name) : 'Tự chọn trong thư viện nhạc'}</option>${v.musics.map((x) => `<option value="${esc(x.file)}">${esc(x.name)}</option>`).join('')}</select>
         <button class="ghost small" id="smPick" ${dis}>Chọn file nhạc khác</button>${choose(v)}
-        ${s.built && !s.issues.length ? `<button class="ghost small" id="smBuild" ${dis}>${v.canStory ? 'Cắt nhanh theo nhạc' : m ? 'Dựng lại theo nhạc' : 'Dựng theo nhạc'}</button><button class="ghost small" id="smArrange" ${dis}>${s.arranged ? 'Xếp lại từ đầu' : 'Xếp theo thứ tự cảnh, không nhạc'}</button>` : ''}${m && !s.arranged ? `<button class="ghost small" id="smOther" ${dis}>Phương án khác</button>` : ''}`;
+        ${s.built && !s.issues.length ? `<button class="ghost small" id="smBuild" ${dis}>${v.canStory ? 'Cắt nhanh theo nhạc, không theo trình tự' : m ? 'Dựng lại theo nhạc' : 'Dựng theo nhạc'}</button><button class="ghost small" id="smArrange" ${dis}>${s.arranged ? 'Xếp lại từ đầu' : 'Xếp theo thứ tự cảnh, không nhạc'}</button>` : ''}${m && !s.arranged ? `<button class="ghost small" id="smOther" ${dis}>Phương án khác</button>` : ''}`;
       if (!s.built) return `<div class="row">${tools}</div>${storyBox(v, dis)}`;
       named(v);
       const c = s.shots.find((x) => x.id === open);
@@ -188,15 +195,17 @@
     const mayReplace = async () => !(v.sample.arranged || v.project.sample?.edits) || ask('Dựng video mẫu mới?', `Dựng mới sẽ thay ${v.sample.arranged ? 'bản đúng thứ tự cảnh' : 'bản anh đã sửa'} đang xem (${v.sample.shots.length} cảnh). Đổi ý thì bấm “Quay lại bản trước”.`, 'Dựng mới');
     both('smBuild', async () => (await mayReplace()) && go('build', {music: $('#smMusic')?.value || ''}));
     both('smStory', async () => (await mayReplace()) && go('story', {music: $('#smMusic')?.value || ''}));
-    act('smMach', () => runAi('mach'));
-    all('[data-mach]').forEach((b) => b.addEventListener('click', () => runAi('mach')));
+    const mach = async () => (await mayReplace()) && runAi('mach');
+    act('smMach', mach);
+    act('smSoi', () => runAi('soi'));
+    all('[data-mach]').forEach((b) => b.addEventListener('click', mach));
     all('[data-plan]').forEach((b) => b.addEventListener('click', () => usePlan(b.dataset.plan)));
     $('#smOther')?.addEventListener('click', async () => (await mayReplace()) && go('build', {another: true}));
     $('#smPick')?.addEventListener('click', async () => {
       if (!(await mayReplace())) return;
       const f = await window.bs.sampleMusic();
       // Đổi nhạc thì giữ cách dựng đang dùng: đúng mạch cảnh vẫn đúng mạch cảnh.
-      if (f) go(v.story?.usable && (v.sample.arranged || !v.sample.built) ? 'story' : 'build', {music: f});
+      if (f) go(v.story?.usable && (v.sample.arranged || !v.sample.built || v.canStory) ? 'story' : 'build', {music: f});
     });
     act('smOk', () => call(window.bs.sample('approve', ...C())).then(advance));
     $('#smUndo')?.addEventListener('click', () => call(window.bs.sample('undo', ...C())));

@@ -12,7 +12,7 @@ const tagAt = (prompt, f) => {
 const WORDS = 'máy này lắp xong chạy mát hơn hẳn vì mình chọn tản nhiệt tốt và đi dây gọn gàng ngay từ đầu nên luồng gió đi rất thoáng'.split(' ');
 const sentence = (n, k) => Array.from({length: n}, (_, i) => WORDS[(i + k) % WORDS.length]).join(' ');
 
-export const kindOf = (prompt) => (/bước ĐỌC SOURCE/.test(prompt) ? 'doc-source' : /bước ĐẶT TÊN CẢNH/.test(prompt) ? 'ten-canh' : /bước XẾP MẠCH CẢNH/.test(prompt) ? 'mach-canh' : /buổi HỌP/.test(prompt) ? 'hop' : /viết KỊCH BẢN/.test(prompt) ? 'kich-ban' : /SỬA kịch bản/.test(prompt) ? 'sua-kich-ban' : 'khac');
+export const kindOf = (prompt) => (/bước ĐỌC SOURCE/.test(prompt) ? 'doc-source' : /bước ĐẶT TÊN CẢNH/.test(prompt) ? 'ten-canh' : /bước XẾP MẠCH CẢNH/.test(prompt) ? 'mach-canh' : /bước SOI LẠI VIDEO/.test(prompt) ? 'soi-video' : /buổi HỌP/.test(prompt) ? 'hop' : /viết KỊCH BẢN/.test(prompt) ? 'kich-ban' : /SỬA kịch bản/.test(prompt) ? 'sua-kich-ban' : 'khac');
 
 export function fakeClaude(calls = []) {
   return async (c) => {
@@ -38,13 +38,14 @@ export function fakeClaude(calls = []) {
     if (c.kind === 'mach-canh') {
       // Mỗi tên cảnh một bước, theo thứ tự gặp trong danh sách.
       const buoc = [];
-      for (const [, id, sec, ten] of c.prompt.split('## Các cảnh')[1].matchAll(/^(\S+#\d+) \| ([\d.]+)s \| [^|]*\| ([^:|]+):/gm)) {
+      for (const [, id, sec, ten] of c.prompt.split('## Các cảnh')[1].matchAll(/^(?:phút \d+ \| )?(\S+#\d+) \| ([\d.]+)s \| [^|]*\| ([^:|]+):/gm)) {
         let b = buoc.find((x) => x.ten === ten.trim());
         if (!b) buoc.push((b = {ten: ten.trim(), canh: []}));
         b.canh.push({id, giay: Math.min(3, Number(sec)), lay: b.canh.length ? 'cuoi' : 'dau'});
       }
-      return {ok: true, structured: {buoc, thieu: [{sau: buoc[0]?.ten || '', can: 'cận tay bắt ốc'}]}};
+      return {ok: true, structured: {viec: buoc.map((b) => ({ten: b.ten, giu: true, viSao: ''})).concat({ten: 'Dọn bàn', giu: false, viSao: 'việc phụ'}), lienMach: /GIỜ QUAY/.test(c.prompt), buoc, thieu: [{sau: buoc[0]?.ten || '', can: 'cận tay bắt ốc'}]}};
     }
+    if (c.kind === 'soi-video') return {ok: true, structured: {nhanXet: 'Xem hiểu được.', sua: [{n: 1, loi: 'tay chưa vào khung', bo: false, tu: 2, giay: 3}, {n: 2, loi: 'lặp lại cảnh trước', bo: true, tu: 0, giay: 0}]}};
     if (c.kind === 'hop') {
       // AI cố đề xuất 3 phút (đúng kiểu lỗi bản 0.5): app phải giữ độ dài anh đặt.
       const outline = Array.from({length: 12}, (_, i) => `Ý ${i + 1}`);

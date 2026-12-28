@@ -8,6 +8,7 @@ import path from 'node:path';
 import {randomUUID} from 'node:crypto';
 import {writeJson, readJson} from './store.mjs';
 import {lengthOf} from './settings.mjs';
+import {clipMetaOf, defaultOrder, roleOrder} from './doc.mjs';
 import {productionOf, sampleMode} from './production.mjs';
 import {KIND, issue, reviewHash, approveScope} from './gates.mjs';
 import {compileBrief, preflight} from './engine/brief.mjs';
@@ -225,7 +226,13 @@ export async function arrangeSample(p, x, {shots = null} = {}) {
   const say = x.onProgress || (() => {});
   const {brief, assets, src} = await gather(p, x, (f, name) => say(`Xem nguồn ${name}`, f * 40), true, !!x.music);
   const open = new Set(src.flatMap((s) => s.ranges.map((r) => r.seg)));
-  const list = shots?.length ? shots : shotsInOrder(x.library.filter((s) => open.has(s.id)), brief.duration.target);
+  const usable = x.library.filter((s) => open.has(s.id));
+  // Thứ tự máy tự gợi ý gom theo vai trò cảnh (mọi cảnh mở hộp rồi mới lắp), làm lùi giờ quay. Anh tự kéo thứ tự thì theo anh.
+  const meta = clipMetaOf(p);
+  const saved = (p.marks?.order || []).join();
+  const mine = saved && ![roleOrder, defaultOrder].some((f) => f(x.library, meta).join() === saved);
+  const at = new Map(defaultOrder(usable, meta).map((id, i) => [id, i]));
+  const list = shots?.length ? shots : shotsInOrder(mine ? usable : [...usable].sort((a, b) => at.get(a.id) - at.get(b.id)), brief.duration.target);
   let music = null;
   let cut = list;
   const byId = new Map(x.library.map((s) => [s.id, s]));

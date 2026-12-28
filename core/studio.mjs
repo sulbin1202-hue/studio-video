@@ -25,7 +25,7 @@ import {loadSegments, rankSegments, thumbPath, videoPath} from './kho.mjs';
 import {STEPS, createProject, getProject, saveProject, listProjects, projectPath, markPosted, addLog} from './projects.mjs';
 import {chooseOption, editOption, editScript, approveScript, loadModel, pasteModel, planStep, runPlanned} from './pipeline.mjs';
 import {khoClips, addKhoClips, addFiles, removeSource, setFileInfo, confirmNguon, projectSegments, librarySegments, nguonOf, VIDEO_EXT} from './nguon.mjs';
-import {rangeCall,refineSegment,STAGES, framesDir, prepareSource, mergePrepared, pendingReads, runReads, skipRead, defaultOrder, setMarks, confirmOrder, acceptGaps, needsHeal, healSource, skipGapSegments, READ_MISSING} from './doc.mjs';
+import {rangeCall,refineSegment,STAGES, framesDir, prepareSource, mergePrepared, pendingReads, runReads, skipRead, defaultOrder, clipMetaOf, setMarks, confirmOrder, acceptGaps, needsHeal, healSource, skipGapSegments, READ_MISSING} from './doc.mjs';
 import {approvalState, approveScope, reviewHash, preRenderIssues, sourceGapIssues, coverageHash, KIND} from './gates.mjs';
 import {fingerprint, fingerprintAsync, rememberIn} from './engine/identity.mjs';
 import {runFfmpeg, listFrames, thumbAt, probe, previewArgs} from './media.mjs';
@@ -37,19 +37,21 @@ import {indexSegments, analyze, buildTimeline} from './script.mjs';
 import {buildPostText, PLATFORMS, accountUrl} from './platforms.mjs';
 import {loadLog, summarize} from './quota.mjs';
 import {createGate} from './gate.mjs';
+import {planReview, runReview} from './soi-video.mjs';
 import {canStory, planStory, runStory, storyOf} from './mach-canh.mjs';
 import {planNames, runNames, renamePatch} from './ten-canh.mjs';
 import {setLength, lengthOf} from './settings.mjs';
 import {durationBudget} from './budget.mjs';
 import {productionOf, durationLedger, capabilityNotices, CAPABILITIES, TRANSITIONS, EFFECTS, SPEEDS, PROFILE_LABEL, SOURCE_POLICIES, RENDER_TOLERANCE_SEC} from './production.mjs';
 
-export const AI_STEPS = ['doc', 'ten', 'mach', 'hop', 'kich-ban', 'sua'];
+export const AI_STEPS = ['doc', 'ten', 'mach', 'soi', 'hop', 'kich-ban', 'sua'];
 const RUN_LABEL = {
   refine:'Đọc lại đoạn nguồn đã chọn...',
   employee:'Đang xử lý việc được giao...',
   doc: 'Phòng Hình ảnh đang xem footage, chia đoạn và đặt tên cảnh...',
   ten: 'Đang đặt tên cho từng cảnh...',
   mach: 'Khải đang xếp mạch cảnh...',
+  soi: 'Khải đang xem lại cả video...',
   hop: 'Các phòng đang họp đưa phương án...',
   'kich-ban': 'Phòng Biên kịch đang viết kịch bản từng chương, chọn hình trong footage của dự án...',
   sua: 'Phòng Biên kịch đang sửa kịch bản...',
@@ -497,6 +499,7 @@ export function createStudio(deps) {
       return calls.length ? {ok: true, calls} : {ok: false, error: 'Cảnh nào cũng đã có tên.'};
     }
     if (step === 'mach') return planStory(ctx, p);
+    if (step === 'soi') return planReview(ctx, p);
     if (step === 'giong') {
       if (!p.script) return {ok: false, error: 'Chưa có kịch bản.'};
       // Video không lời: không có bước giọng, không gọi ElevenLabs, không tốn credit (không phải lỗi).
@@ -546,14 +549,16 @@ export function createStudio(deps) {
   }
 
   // Bước 2: chạy đúng vé anh đã xác nhận.
-  function run({channelId, id, step, request = '', only = null, ticket, confirmed}) {
+  // build: xếp mạch xong thì dựng luôn video mẫu đúng mạch đó (việc của máy, không thêm lượt AI). Nếu không, màn hình vẫn
+  // chiếu bản cũ cắt lộn xộn và anh tưởng đó là kết quả mới (28/12).
+  function run({channelId, id, step, request = '', only = null, ticket, confirmed, build = false}) {
     if (confirmed !== true) return {ok: false, needConfirm: true, error: 'Bước này tốn hạn mức hoặc credit, cần anh bấm xác nhận trên hộp ước tính.'};
     const scope = keyOf(channelId, id) + '/' + step;
     if (!ticket) return {ok: false, stale: true, error: 'Chưa có ước tính cho bước này. Anh bấm lại để xem ước tính.'};
     const before=get(channelId,id);
     if(!before)return {ok:false,error:'Không tìm thấy dự án.'};
     const taskRole=step==='employee'?employeeCall(ctxFor(channelId,before),before,request).role:null;
-    return runStep(channelId, id, RUN_LABEL[step] || 'Đang chạy...', async (ctx, p) => {
+    const r = runStep(channelId, id, RUN_LABEL[step] || 'Đang chạy...', async (ctx, p) => {
       scopeCtx.set(scope, {systemFile: ctx.sysFile, cwd: ctx.chanDir});
       spendBuf.delete(scope);
       try {
@@ -579,6 +584,7 @@ export function createStudio(deps) {
           if (step === 'doc') return {project: autoOrder(ctx, await runReads(gctx, p, {projDir: ctx.projDir, only: request === READ_MISSING ? READ_MISSING : ''}))};
           if (step === 'ten') return {project: await runNames({...gctx, libraryOf: (q) => librarySegments(q, ctx.allSegments)}, p)};
           if (step === 'mach') return {project: await runStory(gctx, p)};
+          if (step === 'soi') return {project: await runReview(gctx, p, {fileOf: (s) => segFile(ctx, s), ffmpeg: (args) => ffRun({bin: deps.ffmpeg(ctx.engineDir), args, timeoutMs: 120000}).done})};
           if (step === 'giong') return {project: await runVoiceStep(ctx, p, only, safePay)};
           return {project: await runPlanned(gctx, p, step, {request})};
         });
@@ -590,10 +596,16 @@ export function createStudio(deps) {
         spendBuf.delete(scope);
       }
     },taskRole?{role:taskRole}:step);
+    if (!r.ok || !build || !['mach', 'soi'].includes(step)) return r;
+    return {...r, done: r.done.then(async (p) => {
+      if (!p || p.error) return p;
+      const b = api.sampleStory({channelId, id});
+      return b.ok ? b.done : p;
+    })};
   }
 
   // Đọc xong thì máy xếp sẵn theo vai trò cảnh và giờ quay, anh chỉ sửa chỗ chưa ưng. Thứ tự anh đã xếp thì giữ.
-  const orderOf = (ctx, p) => defaultOrder(librarySegments(p, ctx.allSegments), new Map(nguonOf(p).clips.map((c, i) => [c.kind === 'kho' ? c.clip : c.key, {created: c.created || 0, pos: i}])));
+  const orderOf = (ctx, p) => defaultOrder(librarySegments(p, ctx.allSegments), clipMetaOf(p));
   const autoOrder = (ctx, p) => (p.error || p.marks?.order?.length ? p : setMarks(p, {order: orderOf(ctx, p)}));
 
   async function runVoiceStep(ctx, p, only, pay) {

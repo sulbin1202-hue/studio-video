@@ -141,6 +141,7 @@ export function librarySegments(p, allSegments) {
         file: c.file,
         abs: true,
         srcDur: c.dur,
+        ...(c.created > 0 ? {shotAt: c.created + Math.round(d.from * 1000)} : {}),
         ...(d.unread ? {unread: true} : {}),
         doc: !!c.vertical,
         tag: d.tag || '',

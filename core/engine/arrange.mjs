@@ -137,7 +137,8 @@ export function fitShots(list, segOf, length = null, min = MIN_SEC) {
 }
 
 // Lấy khúc nào của đoạn: đầu, giữa hay cuối. Tính sau cùng, khi độ dài shot đã chốt.
-export const placeShot = (x, s) => (!x.lay || x.lay === 'dau' || !s ? x : {...x, in: r3(Math.max(s.from, x.lay === 'cuoi' ? s.to - 0.1 - x.sec : (s.from + s.to - x.sec) / 2))});
+// in có sẵn (đã soi hình chọn đúng giây) thì giữ, chỉ kéo vào trong đoạn khi độ dài đổi.
+export const placeShot = (x, s) => (s && isNum(x.in) ? {...x, in: r3(Math.max(s.from, Math.min(x.in, s.to - 0.1 - x.sec)))} : !x.lay || x.lay === 'dau' || !s ? x : {...x, in: r3(Math.max(s.from, x.lay === 'cuoi' ? s.to - 0.1 - x.sec : (s.from + s.to - x.sec) / 2))});
 
 // Có nhạc: dời điểm cắt về nhịp gần nhất (tối đa 0,6 giây) mà giữ nguyên thứ tự, tổng độ dài và không shot nào quá dài.
 // Quy hoạch động trên từng điểm cắt; chỗ nào không dời được thì giữ mốc gốc.
@@ -148,7 +149,8 @@ export function snapToBeats(shots, beats, segOf, min = MIN_SEC) {
   let row = [{t: 0, cost: 0, prev: null}];
   shots.forEach((x, i) => {
     const c = i === shots.length - 1 ? [[ideal[i], 0]] : [[ideal[i], 0.7], ...beats.filter((b) => Math.abs(b - ideal[i]) <= 0.6).map((b) => [b, Math.abs(b - ideal[i])])];
-    const low = Math.min(min, x.sec) - 0.002;
+    // Dời về nhịp không được làm cảnh hụt quá một phần năm: cảnh thao tác ngắn hơn thì người xem không kịp hiểu.
+    const low = Math.max(Math.min(min, x.sec), x.sec * 0.8) - 0.002;
     row = c.map(([t, w]) => {
       let best = null;
       for (const p of row) if (t - p.t >= low && t - p.t <= max[i] && (!best || p.cost < best.cost)) best = p;
