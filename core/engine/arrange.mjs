@@ -79,7 +79,8 @@ export function makeShot(ct, shot, {assets, brief}, id, dur) {
   };
 }
 
-export function arrangeCt({brief, assets, shots}) {
+// music: {file, hash, start, beats, downbeats, fadeSec, bpm}. Không có thì video không tiếng.
+export function arrangeCt({brief, assets, shots, music = null}) {
   if (!Array.isArray(shots) || !shots.length) throw Error('Chưa có shot nào để xếp.');
   const {width, height, fps} = brief.output;
   const ct = {
@@ -90,6 +91,10 @@ export function arrangeCt({brief, assets, shots}) {
     grade: {look: {contrast: 1.06, saturation: 1.08, gamma: 1, lift: [0, 0, 0], gain: [1, 1, 1]}, vignette: 0, reason: 'Look nhẹ, giữ màu thật của linh kiện'},
     provenance: {planner: 'arranged@1', kind: 'xếp tay theo danh sách shot', brief: brief.hash},
   };
+  if (music) {
+    ct.audio.music = {file: music.file, hash: music.hash, start: music.start, fadeOutFrames: Math.round(music.fadeSec * fps), gainDb: 0, reqIds: brief.requirements.filter((x) => x.kind === 'music').map((x) => x.id)};
+    ct.provenance.music = {file: music.file, bpm: music.bpm};
+  }
   // Làm tròn trên mốc cộng dồn: tổng luôn đúng, không trôi vì từng shot làm tròn riêng.
   let sec = 0;
   let at = 0;
@@ -105,9 +110,55 @@ export function arrangeCt({brief, assets, shots}) {
     at = end;
     relayout(ct);
   });
+  if (music) {
+    const frames = (ts) => ts.map((t) => Math.round(t * fps)).filter((f) => f >= 0 && f <= ct.durationFrames);
+    Object.assign(ct.markers, {beats: frames(music.beats), downbeats: frames(music.downbeats)});
+  }
   const v = validate(ct);
   if (!v.ok) throw Error('Chưa xếp được: ' + v.errors.slice(0, 4).join('; '));
   return ct;
+}
+
+// Co giãn đều danh sách shot về độ dài anh đặt, không shot nào dài quá đoạn quay thật (chừa mép: khung cuối của file quay có
+// thể thiếu). Thiếu hình thật thì tổng nhỏ hơn mục tiêu, nơi gọi phải kiểm.
+export function fitShots(list, segOf, length = null, min = MIN_SEC) {
+  const shots = list.map((x) => {
+    const s = segOf.get(x.seg);
+    const max = s.to - s.from - 0.1;
+    return {...x, max, sec: Math.min(x.sec, max)};
+  }).filter((x) => x.max >= min);
+  const sum = () => shots.reduce((a, x) => a + x.sec, 0);
+  const goal = length ? Math.min(length.maxSec, Math.max(length.minSec, sum())) : sum();
+  for (let k = 0; k < 200 && shots.length && Math.abs(sum() - goal) > 0.001; k++) {
+    const f = goal / sum();
+    for (const x of shots) x.sec = Math.max(min, Math.min(x.max, x.sec * f));
+  }
+  return {sec: sum(), shots: shots.map(({max, ...x}) => ({...x, sec: r3(x.sec)}))};
+}
+
+// Lấy khúc nào của đoạn: đầu, giữa hay cuối. Tính sau cùng, khi độ dài shot đã chốt.
+export const placeShot = (x, s) => (!x.lay || x.lay === 'dau' || !s ? x : {...x, in: r3(Math.max(s.from, x.lay === 'cuoi' ? s.to - 0.1 - x.sec : (s.from + s.to - x.sec) / 2))});
+
+// Có nhạc: dời điểm cắt về nhịp gần nhất (tối đa 0,6 giây) mà giữ nguyên thứ tự, tổng độ dài và không shot nào quá dài.
+// Quy hoạch động trên từng điểm cắt; chỗ nào không dời được thì giữ mốc gốc.
+export function snapToBeats(shots, beats, segOf, min = MIN_SEC) {
+  const max = shots.map((x) => (segOf.has(x.seg) ? segOf.get(x.seg).to - segOf.get(x.seg).from - 0.1 : x.sec) + 0.002);
+  let at = 0;
+  const ideal = shots.map((x) => (at += x.sec));
+  let row = [{t: 0, cost: 0, prev: null}];
+  shots.forEach((x, i) => {
+    const c = i === shots.length - 1 ? [[ideal[i], 0]] : [[ideal[i], 0.7], ...beats.filter((b) => Math.abs(b - ideal[i]) <= 0.6).map((b) => [b, Math.abs(b - ideal[i])])];
+    const low = Math.min(min, x.sec) - 0.002;
+    row = c.map(([t, w]) => {
+      let best = null;
+      for (const p of row) if (t - p.t >= low && t - p.t <= max[i] && (!best || p.cost < best.cost)) best = p;
+      return best && {t, cost: best.cost + w, prev: best};
+    }).filter(Boolean);
+  });
+  const cuts = [];
+  for (let n = row[0]; n?.prev; n = n.prev) cuts.unshift(n.t);
+  if (cuts.length !== shots.length) return shots;
+  return shots.map((x, i) => ({...x, sec: cuts[i] - (cuts[i - 1] || 0)}));
 }
 
 // Gợi ý ban đầu khi anh chưa xếp gì: mỗi đoạn một shot theo đúng thứ tự đoạn trong dự án, chia đều cho đủ thời lượng.

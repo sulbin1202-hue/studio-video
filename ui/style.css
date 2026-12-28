@@ -332,4 +332,5 @@ main:has(#view-project.on.edit){padding:12px 16px 14px;overflow:auto}
 @media(max-width:1080px){#projBody{grid-template-columns:minmax(0,1fr)}#pjSide{position:static}.crew{grid-template-columns:repeat(4,minmax(0,1fr))}.stage:not(.on) .stage-b span{display:none}.kt{font-size:12px}.kp{display:none}#top .pick{font-size:0}}
 @media(max-width:900px){.kinds{grid-template-columns:1fr}.act{flex-wrap:wrap}.ed3{height:auto;grid-template-columns:minmax(0,1fr);grid-template-rows:none}.ed-mid{height:56vw}.bin-g{max-height:300px}}
 .chip-t{display:flex;gap:6px;margin-left:auto}
+.story ol{margin:8px 0;padding-left:20px;display:grid;gap:6px}.story{border-left:3px solid var(--c);margin:12px 0}
 .plans{display:grid;gap:12px;margin-bottom:12px}.plans .box{border-left:3px solid var(--c);margin:0}.asks ul{margin:6px 0;padding-left:18px}.asks textarea{margin-top:8px}

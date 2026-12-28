@@ -20,7 +20,7 @@ export const FLOW = Object.freeze([
   {id: 'xuat', role: 8, label: 'Xuất và đăng', steps: [11, 12, 13]},
 ]);
 // Việc nền → những người cùng làm. Người đầu là người chịu trách nhiệm (ghi vào sổ việc).
-const TEAM = Object.freeze({refine: [2], doc: [2], ten: [2], local: [2], 'lay-loi': [1], hop: [1, 3, 4], 'kich-ban': [3, 4], sua: [3], giong: [6], render: [5], phim: [5], mau: [5]});
+const TEAM = Object.freeze({refine: [2], doc: [2], ten: [2], mach: [4], local: [2], 'lay-loi': [1], hop: [1, 3, 4], 'kich-ban': [3, 4], sua: [3], giong: [6], render: [5], phim: [5], mau: [5]});
 export const teamOf = (type, role = 0) => (role ? [role] : TEAM[type] || [2]);
 
 const n = (x) => Number(x || 0).toLocaleString('vi-VN');
@@ -74,6 +74,7 @@ export function crewOf(p, {running = null, progress = null, sample = null, check
     // 4. Đạo diễn: thứ tự cảnh, cảnh cần quay thêm.
     () => {
       const more = p.script?.canQuay?.length || 0;
+      if (quiet && p.story?.steps?.length) return at('xong', `Đã xếp mạch ${p.story.steps.length} bước`, 8);
       if (quiet) return p.orderAt || p.read ? at('xong', `Đã xếp thứ tự${skipped ? `, bỏ ${n(skipped)} cảnh` : ''}`, 4) : at('khong-can', 'Dựng theo thứ tự clip anh thêm', 4);
       if (p.orderAt) return at('xong', more ? `Đề nghị quay thêm ${n(more)} cảnh` : `Đã chốt thứ tự cảnh${skipped ? `, bỏ ${n(skipped)}` : ''}`, more ? 6 : 4);
       if (p.read && !gaps) return at('cho-anh', `Đã xếp sẵn ${scenes ? n(scenes) + ' ' : ''}cảnh, chờ anh xem lại`, 4);

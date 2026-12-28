@@ -37,17 +37,19 @@ import {indexSegments, analyze, buildTimeline} from './script.mjs';
 import {buildPostText, PLATFORMS, accountUrl} from './platforms.mjs';
 import {loadLog, summarize} from './quota.mjs';
 import {createGate} from './gate.mjs';
+import {canStory, planStory, runStory, storyOf} from './mach-canh.mjs';
 import {planNames, runNames, renamePatch} from './ten-canh.mjs';
 import {setLength, lengthOf} from './settings.mjs';
 import {durationBudget} from './budget.mjs';
 import {productionOf, durationLedger, capabilityNotices, CAPABILITIES, TRANSITIONS, EFFECTS, SPEEDS, PROFILE_LABEL, SOURCE_POLICIES, RENDER_TOLERANCE_SEC} from './production.mjs';
 
-export const AI_STEPS = ['doc', 'ten', 'hop', 'kich-ban', 'sua'];
+export const AI_STEPS = ['doc', 'ten', 'mach', 'hop', 'kich-ban', 'sua'];
 const RUN_LABEL = {
   refine:'Đọc lại đoạn nguồn đã chọn...',
   employee:'Đang xử lý việc được giao...',
   doc: 'Phòng Hình ảnh đang xem footage, chia đoạn và đặt tên cảnh...',
   ten: 'Đang đặt tên cho từng cảnh...',
+  mach: 'Khải đang xếp mạch cảnh...',
   hop: 'Các phòng đang họp đưa phương án...',
   'kich-ban': 'Phòng Biên kịch đang viết kịch bản từng chương, chọn hình trong footage của dự án...',
   sua: 'Phòng Biên kịch đang sửa kịch bản...',
@@ -291,6 +293,21 @@ export function createStudio(deps) {
     return pick;
   }
 
+  // Bài máy tự chọn mà ngắn quá hoặc nhịp không rõ thì máy tự đổi bài khác. Bài anh chọn thì báo cho anh, không tự đổi.
+  async function withSong(ctx, {own, file}, build) {
+    const tried = [];
+    for (let song = file; ; ) {
+      try {
+        return await build(song);
+      } catch (e) {
+        if (own || !['short-music', 'weak-beat'].includes(e.code)) throw e;
+        tried.push(song);
+        song = tried.length < 5 ? pickMusic(ctx, tried) : '';
+        if (!song) throw Object.assign(Error(`Máy đã thử ${tried.length} bài trong thư viện mà chưa bài nào hợp với video này. Anh chọn một file nhạc khác. Lỗi bài cuối: ${e.message}`), {code: e.code});
+      }
+    }
+  }
+
   function viewOf(ctx, p) {
     const idx = indexSegments(ctx.library);
     const used = new Set(p.script ? p.script.scenes.flatMap((s) => s.beats.flatMap((b) => b.footage.map((f) => f.id))) : []);
@@ -322,6 +339,8 @@ export function createStudio(deps) {
       timeline: p.script ? buildTimeline(p.script, idx, {project: p}) : null,
       production: productionOf(p),
       proposals: proposalsOf(p, ctx.segments, lengthOf(p)),
+      story: storyOf(p, ctx.segments),
+      canStory: canStory(ctx.segments),
       canUndoTl: !!tlLast(keyOf(p.channelId, p.id), p),
       sample,
       productionInfo: {profiles: PROFILE_LABEL, sourcePolicies: SOURCE_POLICIES, transitions: TRANSITIONS, effects: EFFECTS, speeds: SPEEDS, capabilities: CAPABILITIES, notices: capabilityNotices(p)},
@@ -477,6 +496,7 @@ export function createStudio(deps) {
       const calls = planNames(ctx, p);
       return calls.length ? {ok: true, calls} : {ok: false, error: 'Cảnh nào cũng đã có tên.'};
     }
+    if (step === 'mach') return planStory(ctx, p);
     if (step === 'giong') {
       if (!p.script) return {ok: false, error: 'Chưa có kịch bản.'};
       // Video không lời: không có bước giọng, không gọi ElevenLabs, không tốn credit (không phải lỗi).
@@ -558,6 +578,7 @@ export function createStudio(deps) {
           const gctx = {...ctx, ai};
           if (step === 'doc') return {project: autoOrder(ctx, await runReads(gctx, p, {projDir: ctx.projDir, only: request === READ_MISSING ? READ_MISSING : ''}))};
           if (step === 'ten') return {project: await runNames({...gctx, libraryOf: (q) => librarySegments(q, ctx.allSegments)}, p)};
+          if (step === 'mach') return {project: await runStory(gctx, p)};
           if (step === 'giong') return {project: await runVoiceStep(ctx, p, only, safePay)};
           return {project: await runPlanned(gctx, p, step, {request})};
         });
@@ -830,7 +851,7 @@ export function createStudio(deps) {
       if (!x?.usable) return {ok: false, error: 'Bài trả lời này không có dàn cảnh dựng được.'};
       if (!nguonOf(p).confirmedAt) return {ok: false, error: 'Anh chốt cảnh quay trước.'};
       if (!sampleMode(p)) api.goSilent({channelId, id});
-      return api.sampleArrange({channelId, id, shots: x.shots, where});
+      return api.sampleArrange({channelId, id, shots: x.shots, music: 'auto', where});
     },
     askDrop: ({channelId, id, at}) => mutate(channelId, id, (p) => dropAsk(p, Number(at))),
 
@@ -970,31 +991,38 @@ export function createStudio(deps) {
       if (!file || !fs.existsSync(file)) return {ok: false, error: 'Chưa có nhạc. Anh chọn một file nhạc có quyền sử dụng.'};
       return runSample(channelId, id, 'Máy đang dựng video mẫu theo nhạc...', async (q, x) => {
         const input = another ? {...q, sampleSeed: ((q.sampleSeed || 7) * 31 + 17) % 100003} : q;
-        // Bài máy tự chọn mà ngắn quá hoặc nhịp không rõ thì máy tự đổi bài khác. Bài anh chọn thì báo cho anh, không tự đổi.
-        const tried = [];
-        let next = null;
-        for (let song = file; !next; ) {
-          try {
-            next = await buildSample(input, {...x, music: song});
-          } catch (e) {
-            if (own || !['short-music', 'weak-beat'].includes(e.code)) throw e;
-            tried.push(song);
-            song = tried.length < 5 ? pickMusic(ctx, tried) : '';
-            if (!song) throw Error(`Máy đã thử ${tried.length} bài trong thư viện mà chưa bài nào hợp với video này. Anh chọn một file nhạc khác. Lỗi bài cuối: ${e.message}`);
-          }
-        }
+        const next = await withSong(ctx, {own, file}, (song) => buildSample(input, {...x, music: song}));
         return {...addLog(next, 'Phòng Dựng phim', `Video mẫu ${Math.round(next.sample.sec)} giây, ${next.sample.clips} shot, nhạc ${next.sample.music.name} ${next.sample.music.bpm} BPM.`), step: Math.max(q.step, 8)};
       }, {music: file, where});
     },
     // Xếp tay theo thứ tự đoạn (hoặc danh sách shot), không nhạc.
-    sampleArrange: ({channelId, id, shots = null, where = 'local'}) => {
+    // Dựng đúng mạch cảnh Khải đã xếp, có nhạc. Không gọi AI.
+    sampleStory: ({channelId, id, music = '', where = 'local'}) => {
+      const p = get(channelId, id);
+      const ctx = p && ctxFor(channelId, p);
+      if (!ctx) return {ok: false, error: 'Không thấy dự án.'};
+      const s = storyOf(p, ctx.segments);
+      if (!s) return {ok: false, error: 'Chưa xếp mạch cảnh.'};
+      if (!s.usable) return {ok: false, error: s.why};
+      return api.sampleArrange({channelId, id, shots: s.shots, music: music || 'auto', where});
+    },
+    sampleArrange: ({channelId, id, shots = null, music = '', where = 'local'}) => {
       const p = get(channelId, id);
       if (!p) return {ok: false, error: 'Không thấy dự án.'};
       if (!nguonOf(p).confirmedAt) return {ok: false, error: 'Anh chốt source ở bước 2 trước.'};
+      // music: '' không nhạc, 'auto' máy chọn trong thư viện (thư viện trống thì không nhạc), còn lại là file anh chọn.
+      const own = music === 'auto' ? p.sample?.music?.file : music;
+      const file = own || (music === 'auto' ? pickMusic(ctxFor(channelId, p)) : '');
+      if (own && !fs.existsSync(own)) return {ok: false, error: 'Không thấy file nhạc.'};
       return runSample(channelId, id, 'Máy đang xếp shot theo thứ tự...', async (q, x) => {
-        const next = await arrangeSample(q, x, {shots});
-        return {...addLog(next, 'Phòng Dựng phim', `Video mẫu xếp tay ${Math.round(next.sample.sec)} giây, ${next.sample.clips} shot, không nhạc.`), step: Math.max(q.step, 8)};
-      }, {where});
+        const make = (song) => arrangeSample(q, {...x, music: song}, {shots});
+        // Đúng mạch là chính: thư viện không có bài nào đủ dài thì vẫn dựng, không nhạc, và ghi rõ trong nhật ký.
+        const next = !file ? await make('') : await withSong(ctxFor(channelId, p), {own, file}, make).catch((e) => {
+          if (own || e.code !== 'short-music') throw e;
+          return make('');
+        });
+        return {...addLog(next, 'Phòng Dựng phim', `Video mẫu đúng thứ tự cảnh ${Math.round(next.sample.sec)} giây, ${next.sample.clips} shot, ${next.sample.music ? `nhạc ${next.sample.music.name}` : 'không nhạc'}.`), step: Math.max(q.step, 8)};
+      }, {where, ...(file ? {music: file} : {})});
     },
     sampleEdit: ({channelId, id, op, where = 'local'}) => runSample(channelId, id, 'Máy đang dựng lại shot đã sửa...', (p, x) => editSample(p, x, op || {}), {where}),
     sampleUndo: ({channelId, id}) => mutate(channelId, id, (p) => {

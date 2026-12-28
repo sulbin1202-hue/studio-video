@@ -617,7 +617,7 @@
     const xs = (v.proposals || []).filter((x) => x.usable).slice(0, 3);
     if (!xs.length) return '';
     return `<div class="plans">${xs.map((x) => `<div class="box sub r${x.role}"><b>Phương án ${esc(v.crew[x.role - 1].name)} đã trả lời: ${x.shots.length} cảnh, ${fmt(x.sec)}, không giọng, không phụ đề</b>
-      <p class="muted small">Máy dựng đúng các cảnh trong bài, theo thứ tự đó. Không tốn AI. Chưa có nhạc và chữ.${x.unknown.length ? ` ${x.unknown.length} cảnh trong bài không dùng được nên bỏ qua.` : ''}</p>
+      <p class="muted small">Máy dựng đúng các cảnh trong bài, theo thứ tự đó. Có nhạc nếu thư viện nhạc có bài. Không tốn AI.${x.unknown.length ? ` ${x.unknown.length} cảnh trong bài không dùng được nên bỏ qua.` : ''}</p>
       <details><summary>Đọc cả bài</summary><p class="pre small">${esc(x.text)}</p></details>
       <button class="primary" data-plan="${esc(x.task)}" ${dis()}>Dựng video theo phương án này</button></div>`).join('')}</div>`;
   }
@@ -838,7 +838,7 @@
   function wire(v, n) {
     const p = v.project;
     ACT = {};
-    if (v.sample) window.BSSample.wire(v, {call, C, act, advance, toast, reload: () => P.reload()});
+    if (v.sample) window.BSSample.wire(v, {call, C, act, advance, toast, runAi, usePlan, reload: () => P.reload()});
     $('#jumpScene')?.addEventListener('change',e=>{
       const i=e.target.value;
       if(i==='')return;
