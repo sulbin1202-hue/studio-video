@@ -1,3 +1,4 @@
+import {addAsk, dropAsk, proposalsOf, wantsSilent} from './yeu-cau.mjs';
 import {contextFor,employeeCall,training,skillsOf} from './academy.mjs';
 import {isFilm,loadedFor,buildFilm,codeCheck,trustCode} from './animation/film.mjs';
 import {setFfmpeg} from './engine/ffmpeg.mjs';
@@ -188,6 +189,12 @@ export function createStudio(deps) {
   }
 
   // Sửa dự án ngay (không tốn gì) rồi trả màn mới.
+  // Kiểu theo nhạc mà chưa chọn khung: lấy theo đa số clip anh quay, clip dọc thì ra video dọc.
+  const withAspect = (p, production) => {
+    if (production?.profile !== 'MUSIC_DRIVEN' || production.aspect || p.settings?.production?.aspect) return production;
+    const files = nguonOf(p).clips.filter((c) => c.kind === 'file');
+    return files.length && files.filter((c) => c.vertical).length * 2 > files.length ? {...production, aspect: '9:16'} : production;
+  };
   function mutate(channelId, id, fn) {
     if (busy.has(keyOf(channelId, id))) return null;
     const p = get(channelId, id);
@@ -270,8 +277,8 @@ export function createStudio(deps) {
     }
   }
   // Nhạc tự chọn trong thư viện, không lặp 3 bài vừa dùng.
-  function pickMusic(ctx) {
-    const list = musicList(ctx);
+  function pickMusic(ctx, skip = []) {
+    const list = musicList(ctx).filter((x) => !skip.includes(x));
     if (!list.length) return '';
     const f = path.join(ctx.cfg.dataDir, 'he-thong', 'nhac-gan-day.json');
     let recent = [];
@@ -314,6 +321,7 @@ export function createStudio(deps) {
       analysis: p.script ? analyze(p.script, {project: p}) : null,
       timeline: p.script ? buildTimeline(p.script, idx, {project: p}) : null,
       production: productionOf(p),
+      proposals: proposalsOf(p, ctx.segments, lengthOf(p)),
       canUndoTl: !!tlLast(keyOf(p.channelId, p.id), p),
       sample,
       productionInfo: {profiles: PROFILE_LABEL, sourcePolicies: SOURCE_POLICIES, transitions: TRANSITIONS, effects: EFFECTS, speeds: SPEEDS, capabilities: CAPABILITIES, notices: capabilityNotices(p)},
@@ -757,7 +765,7 @@ export function createStudio(deps) {
     return {...tl, music: {file: music, vol: p.tl?.music?.vol ?? 0.35}};
   };
 
-  return {
+  const api = {
     gate,
     ctxFor,
     sourceMap:ctx=>ctx.library.map(s=>segView(ctx,s)),
@@ -800,7 +808,31 @@ export function createStudio(deps) {
       if (r.ok) notify(channelId, r.project.id);
       return r;
     },
-    setLength: ({channelId, id, min, max,requirements,format,production}) => mutate(channelId, id, (p) => setLength(p, {min, max,requirements,format,production}, {now: now()})),
+    setLength: ({channelId, id, min, max,requirements,format,production}) => mutate(channelId, id, (p) => setLength(p, {min, max,requirements,format,production: withAspect(p, production)}, {now: now()})),
+    // Đổi hẳn sang video không giọng, không phụ đề, dựng theo nhạc hoặc theo thứ tự cảnh. Không gọi AI, không xóa hướng kể hay kịch bản.
+    goSilent: ({channelId, id}) => mutate(channelId, id, (p) => {
+      const L = lengthOf(p);
+      const production = {profile: 'MUSIC_DRIVEN', voice: false, subtitle: false, music: true, beatSync: true, direct: true};
+      return addLogP(setLength(p, {min: L.min, max: L.max, production: withAspect(p, production)}, {now: now()}), 'Đổi sang video không giọng, không phụ đề.');
+    }),
+    // Yêu cầu riêng của anh: đi vào đề bài của buổi họp và bước viết lời sau đó.
+    askAdd: ({channelId, id, text, role}) => {
+      const v = mutate(channelId, id, (p) => addAsk(p, text, {role: Number(role) || 0, now: now()}));
+      return v && {...v, offer: productionOf(v.project).voice && wantsSilent(text) ? 'silent' : ''};
+    },
+    // Dựng thẳng video từ dàn cảnh nhân viên đã trả lời. Máy làm, không gọi AI; bản mẫu cũ vẫn quay lại được.
+    useProposal: ({channelId, id, task, where = 'local'}) => {
+      const p = get(channelId, id);
+      const ctx = p && ctxFor(channelId, p);
+      if (!ctx) return {ok: false, error: 'Không thấy dự án.'};
+      if (busy.has(keyOf(channelId, id))) return {ok: false, error: 'Dự án đang chạy một việc khác.'};
+      const x = proposalsOf(p, ctx.segments, lengthOf(p)).find((r) => r.task === task);
+      if (!x?.usable) return {ok: false, error: 'Bài trả lời này không có dàn cảnh dựng được.'};
+      if (!nguonOf(p).confirmedAt) return {ok: false, error: 'Anh chốt cảnh quay trước.'};
+      if (!sampleMode(p)) api.goSilent({channelId, id});
+      return api.sampleArrange({channelId, id, shots: x.shots, where});
+    },
+    askDrop: ({channelId, id, at}) => mutate(channelId, id, (p) => dropAsk(p, Number(at))),
 
     // Bước 2: chọn source (chỉ clip anh chọn).
     kho: ({channelId, id}) => {
@@ -933,10 +965,24 @@ export function createStudio(deps) {
       const ctx = p && ctxFor(channelId, p);
       if (!ctx) return {ok: false, error: 'Không thấy dự án.'};
       if (!nguonOf(p).confirmedAt) return {ok: false, error: 'Anh chốt source ở bước 2 trước.'};
-      const file = music || p.sample?.music?.file || pickMusic(ctx);
+      const own = music || p.sample?.music?.file;
+      const file = own || pickMusic(ctx);
       if (!file || !fs.existsSync(file)) return {ok: false, error: 'Chưa có nhạc. Anh chọn một file nhạc có quyền sử dụng.'};
       return runSample(channelId, id, 'Máy đang dựng video mẫu theo nhạc...', async (q, x) => {
-        const next = await buildSample(another ? {...q, sampleSeed: ((q.sampleSeed || 7) * 31 + 17) % 100003} : q, x);
+        const input = another ? {...q, sampleSeed: ((q.sampleSeed || 7) * 31 + 17) % 100003} : q;
+        // Bài máy tự chọn mà ngắn quá hoặc nhịp không rõ thì máy tự đổi bài khác. Bài anh chọn thì báo cho anh, không tự đổi.
+        const tried = [];
+        let next = null;
+        for (let song = file; !next; ) {
+          try {
+            next = await buildSample(input, {...x, music: song});
+          } catch (e) {
+            if (own || !['short-music', 'weak-beat'].includes(e.code)) throw e;
+            tried.push(song);
+            song = tried.length < 5 ? pickMusic(ctx, tried) : '';
+            if (!song) throw Error(`Máy đã thử ${tried.length} bài trong thư viện mà chưa bài nào hợp với video này. Anh chọn một file nhạc khác. Lỗi bài cuối: ${e.message}`);
+          }
+        }
         return {...addLog(next, 'Phòng Dựng phim', `Video mẫu ${Math.round(next.sample.sec)} giây, ${next.sample.clips} shot, nhạc ${next.sample.music.name} ${next.sample.music.bpm} BPM.`), step: Math.max(q.step, 8)};
       }, {music: file, where});
     },
@@ -1067,6 +1113,7 @@ export function createStudio(deps) {
         .map((s) => segView(ctx, s));
     },
   };
+  return api;
 
   // Dự án đọc bằng bản cũ: tự trích lại ảnh clip ngắn và nhập phần lẻ dưới một giây (miễn phí). Mỗi lần mở app thử một lần.
   function heal(channelId, p) {

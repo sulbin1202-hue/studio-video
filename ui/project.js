@@ -353,7 +353,16 @@
     $('#roomCard').innerHTML = `<div class="rc-h">${face(c)}<div><b>${esc(c.name)}</b><small>${esc(c.title)}</small></div></div><p class="rc-s ${c.state}">${esc(STATE[c.state])}</p><p>${esc(c.text)}</p>${mates}
       ${open && c.step !== cur.sel ? `<button class="primary" data-rc="open">Mở “${esc(stepName(v, c.step))}”</button>` : ''}<button class="ghost" data-rc="assign">Giao việc riêng</button><button class="ghost" data-rc="all">Đóng</button>`;
     $('[data-rc=open]')?.addEventListener('click', () => go(c.step));
-    $('[data-rc=assign]').addEventListener('click', () => openTools({role: c.role}));
+    // Họp và viết lời có ô yêu cầu ăn thẳng vào dự án; người khác thì mở cửa sổ giao việc.
+    $('[data-rc=assign]').addEventListener('click', () => {
+      const step = c.role === 1 ? 5 : c.role === 3 ? 6 : 0;
+      if (!step || v.sample || !reachable(v.project, step)) return openTools({role: c.role});
+      if (cur.sel !== step) go(step);
+      const box = $('#askText') || $('#reviseText');
+      if (!box) return openTools({role: c.role});
+      box.scrollIntoView({block: 'center'});
+      box.focus({preventScroll: true});
+    });
     $('[data-rc=all]').addEventListener('click', () => {
       cur.role = 0;
       room?.child?.choose?.(0);
@@ -600,7 +609,25 @@
           <button class="${i === p.chosen ? 'ghost' : 'primary'}" data-choose="${i}" ${dis()}>${i === p.chosen ? 'Đang chọn' : 'Chọn hướng này'}</button></div>`,
       )
       .join('');
-    return opts ? `<div class="opts">${opts}</div>` : '<p class="muted empty">Các hướng kể sẽ hiện ở đây để anh chọn.</p>';
+    return `${planCards(v)}${opts ? `<div class="opts">${opts}</div>` : '<p class="muted empty">Các hướng kể sẽ hiện ở đây để anh chọn.</p>'}${askBox(v, 'Họp lại theo yêu cầu này')}
+      <div class="box sub row"><span>Video chỉ có hình và nhạc, không giọng đọc, không phụ đề?</span><button class="ghost" id="goSilent" ${dis()}>Đổi sang video không lời (không tốn AI)</button></div>`;
+  }
+  // Dàn cảnh nhân viên đã trả lời ở "Giao việc riêng": dựng thẳng được, không gọi AI lần nữa.
+  function planCards(v) {
+    const xs = (v.proposals || []).filter((x) => x.usable).slice(0, 3);
+    if (!xs.length) return '';
+    return `<div class="plans">${xs.map((x) => `<div class="box sub r${x.role}"><b>Phương án ${esc(v.crew[x.role - 1].name)} đã trả lời: ${x.shots.length} cảnh, ${fmt(x.sec)}, không giọng, không phụ đề</b>
+      <p class="muted small">Máy dựng đúng các cảnh trong bài, theo thứ tự đó. Không tốn AI. Chưa có nhạc và chữ.${x.unknown.length ? ` ${x.unknown.length} cảnh trong bài không dùng được nên bỏ qua.` : ''}</p>
+      <details><summary>Đọc cả bài</summary><p class="pre small">${esc(x.text)}</p></details>
+      <button class="primary" data-plan="${esc(x.task)}" ${dis()}>Dựng video theo phương án này</button></div>`).join('')}</div>`;
+  }
+  // Yêu cầu riêng của anh: đi vào đề bài của buổi họp và bước viết lời.
+  function askBox(v, label) {
+    const asks = v.project.asks || [];
+    return `<div class="box sub asks"><b>Anh muốn khác đi chỗ nào?</b>
+      ${asks.length ? `<ul>${asks.map((a) => `<li>${esc(a.text)} <button class="ghost small" data-ask-drop="${a.at}" title="Bỏ yêu cầu này" aria-label="Bỏ yêu cầu này" ${dis()}>✕</button></li>`).join('')}</ul>` : ''}
+      <textarea id="askText" rows="2" maxlength="500" placeholder="Ví dụ: tập trung vào đi dây, mở đầu bằng cảnh lên đèn..."></textarea>
+      <div class="row"><button class="ghost" id="askSend" ${dis()}>${esc(label)} (xem ước tính trước)</button><span class="muted small">Yêu cầu được lưu, cả nhóm đọc trước khi họp và viết lời.</span></div></div>`;
   }
 
   // ---- 6. Ý tưởng và lời ----
@@ -614,7 +641,7 @@
         <div class="grid2"><label>Góc kể<textarea data-of="angle" rows="2">${esc(o.angle)}</textarea></label><label>Thông điệp<textarea data-of="message" rows="2">${esc(o.message)}</textarea></label></div>
         <label>Dàn ý (mỗi dòng một ý)<textarea data-of="outline" rows="5">${esc((o.outline || []).join('\n'))}</textarea></label>
         <span class="muted small">Độ dài: ${v.length.label} (theo cài đặt của anh)</span></details>`;
-    if (!p.script) return form;
+    if (!p.script) return form + askBox(v, 'Viết lời theo yêu cầu này');
     const a = v.analysis;
     const sc = p.script;
     const warn = p.scriptWarnings.length ? `<ul class="warns">${p.scriptWarnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>` : '<p class="ok-line">Không thấy lỗi luật nào.</p>';
@@ -830,8 +857,11 @@
       act('gapSkip', () => call(window.bs.gapAccept(...C(), v.coverage.gaps.map((g) => ({...g, reason: 'Anh chọn không dùng phần chưa xem'})), true)).then(advance));
     }
     if (n === 4) wireOrder(v);
+    if (n === 5 || n === 6) wireAsk(n === 5 ? 'hop' : 'kich-ban');
     if (n === 5) {
       act('hopRun', () => runAi('hop'));
+      $('#goSilent')?.addEventListener('click', () => silent());
+      $$('[data-plan]').forEach((b) => b.addEventListener('click', () => usePlan(b.dataset.plan)));
       $$('[data-choose]').forEach((b) => b.addEventListener('click', async () => {
         await call(window.bs.projectChoose(...C(), Number(b.dataset.choose)));
         go(6);
@@ -1077,6 +1107,33 @@
   }
 
   // ---- 6 ----
+  // Đổi kiểu video là việc của máy, không cần AI. Luôn hỏi anh trước.
+  async function silent() {
+    if (!(await E().confirmBox({title: 'Đổi sang video không lời?', html: '<p>Video chỉ có hình và nhạc: không giọng đọc, không phụ đề. Không tốn AI hay credit.</p><p class="muted small">Hướng kể và kịch bản đã có vẫn được giữ. Muốn quay lại thì chọn kiểu “Thuyết minh” ở Đề bài.</p>', ok: 'Đổi'}))) return false;
+    const v = await call(window.bs.projectSilent(...C()));
+    if (!v?.project) return false;
+    toast('Đã đổi sang video không giọng, không phụ đề.', 'ok');
+    go(8);
+    return true;
+  }
+  async function usePlan(task) {
+    if (cur.view.sample?.built && !(await E().confirmBox({title: 'Dựng theo phương án này?', html: '<p>Bản mới thay video mẫu đang có. Đổi ý thì bấm “Quay lại bản trước”.</p>', ok: 'Dựng'}))) return;
+    const r = await window.bs.proposalUse(...C(), task);
+    if (!r?.ok) return toast(r?.error || 'Chưa dựng được.');
+    cur.sel = 8;
+    P.reload();
+  }
+  function wireAsk(step) {
+    $$('[data-ask-drop]').forEach((b) => b.addEventListener('click', () => call(window.bs.askDrop(...C(), Number(b.dataset.askDrop)))));
+    $('#askSend')?.addEventListener('click', async () => {
+      const text = $('#askText').value.trim();
+      if (!text) return toast('Anh ghi yêu cầu trước nhé.');
+      const v = await call(window.bs.askAdd(...C(), text, step === 'hop' ? 1 : 3));
+      if (!v?.project) return;
+      if (v.offer === 'silent' && (await silent())) return;
+      runAi(step);
+    });
+  }
   function wireIdea(v) {
     const p = v.project;
     $$('[data-of]').forEach((i) => i.addEventListener('change', () => call(window.bs.optionEdit(...C(), p.chosen, {[i.dataset.of]: i.value}))));

@@ -7,7 +7,7 @@ import {eligibility, interestCenter, sigAt, sigDiff, trackAt, visibleSpan} from 
 import {aiRange, LABEL_SETS} from './vision.mjs';
 import {sha256} from './ffmpeg.mjs';
 
-export const PLANNER = 'rule-velocity@1.2.0';
+export const PLANNER = 'rule-velocity@1.3.0';
 
 const reqOf = (brief, kind) => brief.requirements.filter((r) => r.kind === kind).map((r) => r.id);
 
@@ -18,6 +18,8 @@ function rng(seed) {
 
 // Chọn đoạn nhạc: bắt đầu ở downbeat đầu tiên, kết thúc ở ranh giới section (ưu tiên) hoặc ô nhịp chẵn 4,
 // thời lượng trong [min, max] gần mục tiêu nhất.
+// Khoảng anh đặt hẹp (vd đúng 60 giây) thì hiếm khi có ranh giới nhạc rơi trúng: lấy ĐÚNG độ dài anh đặt, nhạc nhỏ dần ở
+// ô nhịp cuối (exact). Độ dài anh đặt luôn thắng, chỉ báo thiếu khi bài nhạc ngắn hơn thật.
 export function musicWindow(music, brief, fromSection = null) {
   const sec = fromSection ? music.sections.find((s) => s.label === fromSection) : null;
   const start = sec ? sec.start : music.downbeats[0]?.t ?? 0;
@@ -27,7 +29,12 @@ export function musicWindow(music, brief, fromSection = null) {
   const k0 = music.downbeats.findIndex((d) => d.t >= start - 1e-6);
   music.downbeats.forEach((d, k) => k >= k0 && (k - k0) % 4 === 0 && cands.push({t: d.t, kind: 'ô nhịp 4n', w: 3}));
   const ok = cands.filter((c) => c.t - start >= min - 1e-6 && c.t - start <= max + 1e-6 && c.t <= music.durationSec);
-  if (!ok.length) return {error: `Nhạc không đủ dài cho ${min}–${max} s (bài dài ${music.durationSec.toFixed(1)} s).`};
+  if (!ok.length) {
+    if (music.durationSec < min) return {error: `Nhạc ngắn hơn video: bài dài ${music.durationSec.toFixed(1)} s, video cần ít nhất ${min} s.`};
+    const from = Math.min(start, music.durationSec - min);
+    const sec = Math.min(max, Math.max(min, target), music.durationSec - from);
+    return {start: from, end: from + sec, endKind: 'đúng độ dài anh đặt, nhạc nhỏ dần', exact: true};
+  }
   ok.sort((a, b) => Math.abs(a.t - start - target) + a.w - (Math.abs(b.t - start - target) + b.w));
   return {start, end: ok[0].t, endKind: ok[0].kind};
 }
@@ -67,6 +74,8 @@ export function cutGrid(music, win, fps) {
     }
     k = j;
   }
+  // Kết không rơi vào nhịp: mẩu cuối ngắn hơn 3/4 nhịp thì nhập vào shot trước, không để một shot chớp mắt ở cuối.
+  if (win.exact) while (cuts.length > 1 && N - cuts.at(-1) < (45 / music.tempo.bpm) * fps) cuts.pop();
   cuts.push(N);
   return cuts.slice(0, -1).map((a, i) => {
     const t = win.start + a / fps;
@@ -136,7 +145,7 @@ export function planVelocity({brief, assets, music, seed = 7, fromSection = null
   const {eligible, rejected} = eligibility(assets, brief);
   if (!eligible.length) return {ok: false, error: 'Không có footage đúng chính sách nguồn.', rejected};
   const win = musicWindow(music, brief, fromSection);
-  if (win.error) return {ok: false, error: win.error};
+  if (win.error) return {ok: false, code: 'short-music', error: win.error};
   // Nhịp yếu thì mọi điểm cắt "đúng beat" chỉ là đoán (cổng tin cậy từ Renew Codex): chặn, không bịa lưới nhịp.
   if (music.warnings?.includes('beat-low-confidence')) return {ok: false, code: 'weak-beat', error: `Bài nhạc không có nhịp đủ rõ để cắt theo beat (độ tin cậy ${music.beatConfidence}). Anh chọn bài khác có trống/bass rõ.`};
   const shots = cutGrid(music, win, fps);

@@ -79,3 +79,4 @@ Laptop: `ui/server.js` → IPC `server:*` (main.mjs) → `core/server-control.mj
 - **Trang chủ** (2.3.0): `studio.home(channelId)` → `{projects, office}`. `officeOf` (`core/crew.mjs`) gom bảng nhân viên của mọi dự án thành tám dòng, mỗi người một việc thật; không có việc thì ghi rảnh.
 - **Hoàn tác màn dựng** (2.3.0): mọi thao tác đổi `tl` đi qua `mutateTl` trong `core/studio.mjs`; `tlUndo` lùi một bước, tối đa 30, chỉ khi `tl` hiện tại trùng bản sau thao tác cuối. Giữ trong bộ nhớ, không ghi vào dự án.
 - **Kho cảnh màn dựng** (`ui/bin.js`): chỉ vẽ và gọi lại, dùng chung cho video có lời và video theo nhạc.
+- **Yêu cầu riêng** (`core/yeu-cau.mjs`, 2.3.1): `project.asks` nối vào đề bài qua `withAsks`; `wantsSilent` nhận ra yêu cầu không giọng, không phụ đề để hỏi anh; `proposalsOf` đọc dàn cảnh trong `employeeResults`, `studio.useProposal` dựng bằng đường xếp tay.

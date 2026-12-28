@@ -76,7 +76,7 @@ export function setLength(p, {min, max, requirements, format, production}, {now 
   const prod={...(p.settings?.production||{})};
   if(production){
     if(PROFILE_IDS.includes(production.profile))prod.profile=production.profile;
-    for(const k of ['beatSync','reveal','allFinished','rgbOn'])if(typeof production[k]==='boolean')prod[k]=production[k];
+    for(const k of ['beatSync','reveal','allFinished','rgbOn','direct'])if(typeof production[k]==='boolean')prod[k]=production[k];
     if(['all','result-only'].includes(production.sourcePolicy))prod.sourcePolicy=production.sourcePolicy;
     if(['16:9','9:16'].includes(production.aspect)&&(production.aspect!=='16:9'||prod.aspect))prod.aspect=production.aspect;
     if(['','pc'].includes(production.vision)&&(production.vision||prod.vision))prod.vision=production.vision;

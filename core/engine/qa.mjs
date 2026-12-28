@@ -146,7 +146,8 @@ export async function runQa({ct, brief, assets, finalFile, previewFile, signal})
     decodes: dec.ok,
   };
   // ---- thời lượng + định dạng ----
-  const durOk = tech.frames === N && Math.abs(info.duration - N / fps) <= 0.05 && info.duration >= brief.duration.min && info.duration <= brief.duration.max;
+  // Khoảng anh đặt so trên số khung của timeline: mux AAC làm file dài thêm vài phần trăm giây, đặt đúng 60 giây vẫn phải đạt.
+  const durOk = tech.frames === N && Math.abs(info.duration - N / fps) <= 0.05 && N / fps >= brief.duration.min - 1e-6 && N / fps <= brief.duration.max + 1e-6;
   add('duration', durOk ? 'PASS' : 'FAIL', `${info.duration.toFixed(3)} s; ${tech.frames}/${N} khung (container lệch ${(info.duration - N / fps).toFixed(3)} s do mux AAC); khoảng ${brief.duration.min}–${brief.duration.max} s`);
   const fmtOk = tech.width === brief.output.width && tech.height === brief.output.height && Math.abs(tech.fps - brief.output.fps) < 0.01 && tech.decodes && tech.sar[0] === tech.sar[1];
   add('format', fmtOk ? 'PASS' : 'FAIL', `${tech.width}×${tech.height}, ${tech.fps} fps, SAR ${tech.sar.join(':')}, ${tech.vcodec}/${tech.acodec}, giải mã ${tech.decodes ? 'được' : 'LỖI'}`);

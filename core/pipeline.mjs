@@ -5,6 +5,7 @@
 // Độ dài video luôn lấy từ lengthOf(p) (cài đặt anh đặt). Không chỗ nào ở đây được ghi đè cài đặt đó.
 import {channelBrief} from './channels.mjs';
 import {rankSegments, segmentsForPrompt, coverageSummary} from './kho.mjs';
+import {withAsks} from './yeu-cau.mjs';
 import {SURVEY_SCHEMA, OPTIONS_SCHEMA, SCRIPT_SCHEMA, CHAPTER_SCHEMA, MAU_SCHEMA, EDIT_CHAPTER_SCHEMA, EDIT_SCRIPT_SCHEMA, silentOf, surveyPrompt, optionsPrompt, chapterPrompt, revisePrompt, mauPrompt} from './prompts.mjs';
 import {productionOf, planDuration, planIssues, eligibleSegments} from './production.mjs';
 import {fetchModel, parsePasted, modelDigest, khungText, copyCheck} from './mau.mjs';
@@ -94,7 +95,7 @@ function planMauMeeting(ctx, p) {
     kind: 'hop-mau',
     model: ctx.models.script,
     schema: MAU_SCHEMA,
-    prompt: mauPrompt({brief: channelBrief(ctx.channel), model: m, digest: modelDigest(m), length: lengthOf(p), coverage: coverageSummary(segs), segCount: segs.length}),
+    prompt: withAsks(p, mauPrompt({brief: channelBrief(ctx.channel), model: m, digest: modelDigest(m), length: lengthOf(p), coverage: coverageSummary(segs), segCount: segs.length})),
   };
 }
 
@@ -108,7 +109,7 @@ export function planMeeting(ctx, p) {
     kind: 'hop',
     model: ctx.models.script,
     schema: OPTIONS_SCHEMA,
-    prompt: optionsPrompt({idea: p.idea, brief: channelBrief(ctx.channel), length: lengthOf(p), survey: surveyText(p.survey), coverage: coverageSummary(segs), segCount: segs.length, budget: durationBudget(p, ctx.segments).text, production: briefProduction(p)}),
+    prompt: withAsks(p, optionsPrompt({idea: p.idea, brief: channelBrief(ctx.channel), length: lengthOf(p), survey: surveyText(p.survey), coverage: coverageSummary(segs), segCount: segs.length, budget: durationBudget(p, ctx.segments).text, production: briefProduction(p)})),
   };
 }
 
@@ -171,7 +172,7 @@ function chapterCalls(ctx, p) {
       sec: c.sec,
       model: ctx.models.script,
       schema: silentOf(briefProduction(p)) ? EDIT_CHAPTER_SCHEMA : CHAPTER_SCHEMA,
-      prompt: chapterPrompt({brief: channelBrief(ctx.channel), option: opt, length: L, chapter: c, segments: segmentsForPrompt(segs), thumbSegments: segmentsForPrompt(thumbs), survey: surveyText(p.survey), khung: khungOf(p), production: briefProduction(p)}),
+      prompt: withAsks(p, chapterPrompt({brief: channelBrief(ctx.channel), option: opt, length: L, chapter: c, segments: segmentsForPrompt(segs), thumbSegments: segmentsForPrompt(thumbs), survey: surveyText(p.survey), khung: khungOf(p), production: briefProduction(p)})),
     };
   });
 }
@@ -257,7 +258,7 @@ export function planRevise(ctx, p, request) {
     model: ctx.models.script,
     schema: silentOf(briefProduction(p)) ? EDIT_SCRIPT_SCHEMA : SCRIPT_SCHEMA,
     outputHint: Math.max(4000, Math.ceil(JSON.stringify(p.script).length / 3) + 1000),
-    prompt: revisePrompt({brief: channelBrief(ctx.channel), script: p.script, request: req, segments: segmentsForPrompt([...extra, ...list]), khung: khungOf(p), length: lengthOf(p), production: briefProduction(p)}),
+    prompt: withAsks(p, revisePrompt({brief: channelBrief(ctx.channel), script: p.script, request: req, segments: segmentsForPrompt([...extra, ...list]), khung: khungOf(p), length: lengthOf(p), production: briefProduction(p)})),
   };
 }
 

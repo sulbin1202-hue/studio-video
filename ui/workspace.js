@@ -46,14 +46,15 @@
 const office=()=>`<div class="floor" id="ws-floor">${desks()}</div><span id="ws-talk" aria-live="polite">${esc(describe())}</span>
  <div id="ws-recipient">${recipient()}</div>`;
  const recipient=()=>`<h3>Giao việc · ${names[role-1]} · ${esc(info.roles[role-1])}</h3>
- ${field('text','Yêu cầu cụ thể',drafts.get(role))} ${b('assign','Đưa vào hàng đợi')}${b('broll','Lập đề bài B-roll')}
+ ${field('text','Yêu cầu cụ thể',drafts.get(role))} ${b('assign','Xin góp ý bằng chữ')}${b('broll','Lập đề bài B-roll')}
  ${field('origin','Nguồn / công cụ tạo video AI')}${b('brollFile','Nhập B-roll có nhãn AI')}
- <p>Việc chờ chỉ chạy khi ông duyệt ước tính. Lượt giao cho Claude gồm brief, lời, bản mô tả cảnh và tối đa 5 ghi chú của vai. Không gửi video ở bước giao việc.</p>
+ <p>Nhân viên trả lời bằng chữ, dự án không tự đổi. Muốn đổi thật thì ghi ở ô “Anh muốn khác đi chỗ nào?” trong bước Chọn hướng kể.</p><p>Việc chờ chỉ chạy khi anh duyệt ước tính. Lượt giao cho Claude gồm brief, lời, bản mô tả cảnh và tối đa 5 ghi chú của vai. Không gửi video ở bước giao việc.</p>
  ${info.tasks.filter(t=>t.role===role&&!t.id.startsWith("exam-")).map(t=>{
  const r=p.employeeResults?.[t.id];
  return `<article>${esc(t.text)} · ${esc(t.status)}<p>${t.status==='PENDING'?b('run','Xem ước tính',t.id)+b('pause','Tạm giữ',t.id):t.status==='PAUSED'?b('resume','Tiếp tục',t.id):''}
  ${!['REVIEWED','CANCELLED'].includes(t.status)?b('cancel','Hủy việc',t.id):''}
  ${r?select('to-'+t.id,names.map((n,i)=>[i+1,n+' · '+info.roles[i]]).filter(([id])=>id!==role),role%8+1)+b('handoff','Soạn nháp bàn giao',t.id)+'<p>'+esc(r.proposal)+'</p><p>Bằng chứng · '+esc(r.evidence)+'</p><p>Giới hạn · '+esc(r.limitations)+'</p>':''}
+ ${v.proposals?.find(x=>x.task===t.id)?.usable?b('usePlan','Dựng video theo phương án này (không tốn AI)',t.id):''}
  ${t.status==='READY_FOR_REVIEW'?b('reviewed','Đã xem đề xuất',t.id):''}</p></article>`}).join('')}
  <h3>Nhật ký công việc</h3>${info.jobs.slice(0,10).map(j=>`<p>${date(j.started)} · ${esc(j.type)} · ${esc(j.status)}</p>`).join('')}`;
  function brief(){
@@ -129,6 +130,12 @@ const office=()=>`<div class="floor" id="ws-floor">${desks()}</div><span id="ws-
   role=+recipient;
   drafts.set(role,[drafts.get(role),note].filter(Boolean).join(' '));
  }
+ else if(op==='usePlan'){
+  if(!await ask('Dựng video không giọng, không phụ đề theo các cảnh trong bài này? Máy dựng, không tốn AI.'))return;
+  const r=await window.bs.proposalUse(c,id,key);
+  if(!r?.ok)throw Error(r?.error||'Chưa dựng được');
+  dlg.close();return;
+ }
  else if(op==='tab')tab=+key;
  else if(op.startsWith('film-')){
   const r=await window.BSFilm.act(op,key,{el,val,call,film,c,id,p,player:el('film-player')});
@@ -181,7 +188,15 @@ const office=()=>`<div class="floor" id="ws-floor">${desks()}</div><span id="ws-
     const preview=await call('impact',{change:action});
     if(!await ask('Phạm vi cần kiểm lại · '+preview.affected.join(', ')+'. Lưu phiên bản mới?'))return;
    }
-   const result=await call(action,args);
+   let result=await call(action,args);
+   if(result.offer==='silent'){
+    if(await ask('Anh muốn video không giọng, không phụ đề. Đổi thẳng dự án sang kiểu đó, không tốn AI?')){
+     const r=await window.bs.projectSilent(c,id);
+     if(!r?.project)throw Error('Chưa đổi được, dự án đang chạy việc khác.');
+     toast('Đã đổi sang video không giọng, không phụ đề.','ok');dlg.close();return;
+    }
+    result=await call(action,{...args,asked:true});
+   }
    if(result.cancelled)return;
    if(action==='assign'&&op==='assign')drafts.delete(role);
    if(result.rev){dlg.close();return}

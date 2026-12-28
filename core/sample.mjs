@@ -210,7 +210,7 @@ export async function buildSample(p, x) {
   say('Lên timeline theo nhịp', 41);
   const seed = p.sampleSeed || 7;
   const plan = planVelocity({brief, assets, music, seed});
-  if (!plan.ok) throw Error('Chưa dựng được video mẫu: ' + plan.error + (plan.rejected?.length ? ` Nguồn bị loại: ${plan.rejected.slice(0, 4).map((r) => `${r.name || r.id} (${r.reason})`).join('; ')}.` : ''));
+  if (!plan.ok) throw Object.assign(Error('Chưa dựng được video mẫu: ' + plan.error + (plan.rejected?.length ? ` Nguồn bị loại: ${plan.rejected.slice(0, 4).map((r) => `${r.name || r.id} (${r.reason})`).join('; ')}.` : '')), {code: plan.code || ''});
   await settle(plan.ct, plan.ct.video, x, {auto: true, onProgress: (f) => say('Đo rung từng shot', 42 + f * 8)});
   const hash = keep(x.projDir, plan.ct);
   const pv = await preview(plan.ct, hash, {...x, onProgress: (f) => say('Dựng bản xem thử', 50 + f * 48)});

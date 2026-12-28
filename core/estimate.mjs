@@ -8,7 +8,7 @@ export const OVERHEAD_TOKENS = 12000;
 const OUTPUT = {'doc-source': 6000, 'ten-canh': 3500, 'khao-sat': 2500, hop: 3000, 'hop-mau': 4000, 'kich-ban': 6000, 'sua-kich-ban': 7000};
 const WEB_EXTRA = 30000; // khảo sát đọc trang web: thêm nhiều token đầu vào
 export const IMAGE_TOKENS = 1300; // một tấm ảnh ghép 4x3 ô (1280x720)
-export const LABEL = {'doc-source': 'Phòng Hình ảnh xem footage, chia đoạn, đặt tên cảnh', 'ten-canh': 'Đặt tên cảnh từ mô tả đã có (chỉ gửi chữ, không xem lại ảnh)', 'khao-sat': 'Phòng Khảo sát xem video cùng chủ đề', hop: 'Buổi họp đưa phương án', 'hop-mau': 'Tách khung video mẫu + phương án', 'kich-ban': 'Viết kịch bản và chọn hình', 'sua-kich-ban': 'Sửa kịch bản theo yêu cầu'};
+export const LABEL = {'doc-source': 'Phòng Hình ảnh xem footage, chia đoạn, đặt tên cảnh', 'ten-canh': 'Đặt tên cảnh từ mô tả đã có (chỉ gửi chữ, không xem lại ảnh)', 'khao-sat': 'Phòng Khảo sát xem video cùng chủ đề', hop: 'Buổi họp đưa phương án', 'hop-mau': 'Tách khung video mẫu + phương án', 'kich-ban': 'Viết kịch bản và chọn hình', 'sua-kich-ban': 'Sửa kịch bản theo yêu cầu', employee: 'Nhân viên góp ý bằng chữ, không tự đổi dự án'};
 
 // Lần chạy trước của cùng loại bước (lấy trung bình 10 lần gần nhất thành công).
 export function pastOf(log, kind) {

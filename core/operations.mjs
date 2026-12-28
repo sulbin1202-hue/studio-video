@@ -2,6 +2,8 @@ import {filmOp,filmView} from './animation/film.mjs';
 import {impact} from './dependencies.mjs';
 import {addFiles} from './nguon.mjs';
 import {training,weekly} from './academy.mjs';
+import {wantsSilent} from './yeu-cau.mjs';
+import {productionOf} from './production.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {randomUUID as uid} from 'node:crypto';
@@ -76,6 +78,8 @@ export async function operate({data,studio,open,bin,publish},a){
   if(a.op==='exam')return training(db,roleOf(a.role));
   if (a.op==='assign'){
    requireValue(role&&text(a.text),'Cần chọn vai và nội dung');
+   // Góp ý bằng chữ không đổi được kiểu video: hỏi anh có muốn đổi thẳng dự án không, trước khi tốn lượt AI.
+   if(a.asked!==true&&productionOf(p).voice&&wantsSilent(a.text))return {offer:'silent'};
    db.prepare('INSERT INTO tasks VALUES(?,?,?,?,?,?)').run(uid(),role,text(a.text),'PENDING',p.rev,now);log();return {};
   }
   if(a.op==='task'){

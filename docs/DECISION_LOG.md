@@ -1,6 +1,16 @@
 # DECISION_LOG
 
 ## Đã quyết (từ anh Bin)
+- 2026-12-27: anh Bin báo lỗi nhạc: đặt đúng 1 phút, bài 244 giây mà app báo "Nhạc không đủ dài cho 60–60 s".
+  - Nguyên nhân gốc: `musicWindow` chỉ nhận điểm kết ở cuối cụm 4 ô nhịp hoặc cuối đoạn nhạc. Khoảng 60–60 gần như không có điểm nào rơi trúng, và câu báo lỗi đổ cho bài ngắn.
+  - Quyết định kỹ thuật (Claude): vẫn ưu tiên kết ở ranh giới nhạc khi khoảng cho phép. Không có thì kết đúng độ dài anh đặt, nhạc nhỏ dần trong ô nhịp cuối.
+  - Quyết định kỹ thuật (Claude): bài máy tự chọn mà ngắn quá hoặc nhịp không rõ thì tự thử bài khác, tối đa 5 bài. Bài anh chọn thì chỉ báo, không tự đổi.
+  - QA thời lượng so khoảng anh đặt trên số khung của timeline; độ lệch của file (mux AAC) vẫn bị chặn ở 0,05 giây như cũ.
+- 2026-12-27: anh Bin báo lỗi: giao việc riêng cho Minh Anh "họp lại dự án, không lồng tiếng, không sub", tốn hai lượt AI mà kịch bản không đổi.
+  - Nguyên nhân gốc: lượt `employee` chỉ trả một bài góp ý bằng chữ, lưu ở `employeeResults`, không bước nào đọc lại. Buổi họp (`hop`) không nhận yêu cầu nào của anh.
+  - Quyết định kỹ thuật (Claude): yêu cầu riêng lưu ở `project.asks` và nối vào cuối đề bài họp, viết lời, sửa lời. Không có yêu cầu thì đề bài giữ nguyên từng chữ, vé và bản nháp cũ vẫn khớp.
+  - Quyết định kỹ thuật (Claude): máy nhận ra câu "không giọng, không phụ đề" chỉ để hỏi anh, không tự đổi dự án. Đổi kiểu video không cần AI.
+  - Quyết định kỹ thuật (Claude): `production.direct` cho dự án đã có kịch bản đi đường video không lời. Kịch bản vẫn giữ, đổi lại kiểu Thuyết minh là thấy.
 - 2026-12-25 (12:40): anh Bin chọn giao diện kiểu A: nền xanh đêm, mỗi nhân viên một màu. Làm cả trang chủ, màn dự án và màn dựng trên nhánh riêng, gửi ảnh app thật rồi mới quyết việc lên `main`.
   - Quyết định kỹ thuật (Claude): bố cục học từ ảnh chụp anh gửi, không tải, không mở gói cài và không dùng hình, tên hay logo của phần mềm kia.
   - Quyết định kỹ thuật (Claude): phòng 3D mở sẵn trong màn dự án, trợ lý chat đóng sẵn; app nhớ lựa chọn của anh.
