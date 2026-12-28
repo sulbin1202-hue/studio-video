@@ -1,0 +1,86 @@
+// E2E trên app THẬT (Electron): video không lời đúng trình tự. Khải xếp mạch cảnh, anh đọc từng bước, máy dựng đúng mạch có nhạc.
+// Claude giả, không tốn gì. Chạy: NODE_PATH=/opt/node22/lib/node_modules xvfb-run -a node e2e/mach-canh.mjs   (SHOTS=thư mục để chụp)
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {createRequire} from 'node:module';
+import {fileURLToPath} from 'node:url';
+import {execFileSync} from 'node:child_process';
+import {createStudio} from '../core/studio.mjs';
+import {getProject, saveProject} from '../core/projects.mjs';
+import {resolveFfmpeg} from '../core/media.mjs';
+import {synthPhonk, writeWav} from '../test/fixtures/synth-music.mjs';
+const {_electron} = createRequire(import.meta.url)('playwright');
+const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bs-mach-'));
+const shots = process.env.SHOTS || '';
+const ok = (c, m) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) process.exitCode = 1; };
+fs.mkdirSync(path.join(home, '.local', 'bin'), {recursive: true});
+fs.symlinkSync(path.join(APP, 'e2e', 'claude-gia.mjs'), path.join(home, '.local', 'bin', 'claude'));
+const env = {...process.env, HOME: home, XDG_CONFIG_HOME: path.join(home, '.config')};
+const launch = () => _electron.launch({executablePath: path.join(APP, 'node_modules', 'electron', 'dist', 'electron'), args: ['--no-sandbox', ...(shots ? ['--force-device-scale-factor=2'] : []), APP, '--dev'], env});
+
+let app = await launch();
+let w = await app.firstWindow();
+await w.waitForLoadState('domcontentloaded');
+const seed = await w.evaluate(async () => {
+  const r = await window.bs.saveChannel({name: 'Kênh thử', topic: 'Nhiều chủ đề'});
+  const st = await window.bs.saveConfig({activeChannel: r.channel.id});
+  return {dataDir: st.config.dataDir, channel: r.channel.id};
+});
+await app.close();
+const NAMES = ['Mở hộp nguồn', 'Mở hộp nguồn', 'Gắn nguồn', 'Gắn nguồn', 'Bắt ốc', 'Bắt ốc', 'Đóng nắp', 'Lên đèn'];
+const files = NAMES.map((_, i) => {
+  const f = path.join(home, `c${i}.mp4`);
+  execFileSync(resolveFfmpeg(), ['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', `testsrc2=size=360x640:rate=30:duration=9,hue=h=${i * 40}`, '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', f]);
+  return f;
+});
+const song = path.join(home, 'nhac.wav');
+writeWav(song, synthPhonk({bpm: 97, layout: [['intro', 4], ['build', 4], ['drop', 16]]}));
+const studio = createStudio({config: () => ({dataDir: seed.dataDir, legacyStudioDir: '', models: {}, aiSource: 'plan'}), ai: async () => { throw Error('không gọi AI'); }, fetch: async () => { throw Error('không gọi giọng'); }, ffmpeg: () => resolveFfmpeg()});
+const C = {channelId: seed.channel};
+C.id = studio.create({...C, idea: 'Lắp PC gaming', length: {min: 0.5, max: 0.5}}).project.id;
+const get = () => getProject(seed.dataDir, seed.channel, C.id);
+studio.setLength({...C, min: 0.5, max: 0.5, production: {profile: 'MUSIC_DRIVEN', aspect: '9:16', voice: false, subtitle: false, music: true, beatSync: true}});
+studio.addFiles({...C, files});
+for (let k = 0; k < 300 && get().nguon.clips.some((c) => (!c.poster && !c.posterFail) || (!c.preview && !c.previewFail)); k++) await new Promise((r) => setTimeout(r, 200));
+const q = get();
+saveProject(seed.dataDir, {...q, step: 8, orderAt: 1, read: {at: 1, story: '', coverage: {total: 72, covered: 72, gapSec: 0, gaps: []}}, sample: null, nguon: {...q.nguon, confirmedAt: 1, clips: q.nguon.clips.map((c, i) => ({...c, dur: 9, sheets: 1, doan: [{n: 1, from: 0, to: 9, mota: `${NAMES[i]}, góc ${i + 1}`, tag: NAMES[i], q: 'A', stage: ''}]}))}});
+
+app = await launch();
+w = await app.firstWindow();
+await w.setViewportSize({width: 1440, height: 900});
+await w.evaluate(() => localStorage.setItem('bin.room', 'off'));
+const errors = [];
+w.on('pageerror', (e) => errors.push(e.message));
+w.on('dialog', (d) => (errors.push('hộp báo: ' + d.message()), d.accept()));
+const shot = async (n) => shots && w.screenshot({path: path.join(shots, n + '.png')});
+await w.waitForSelector(`[data-pid="${C.id}"]`, {timeout: 20000});
+await w.click(`[data-pid="${C.id}"]`);
+await w.waitForSelector('#smMach');
+ok(await w.$('#smBuild') && await w.$('#smArrange'), 'xếp mạch là nút chính, hai cách không tốn AI vẫn còn');
+await shot('mc-1-xep');
+await w.click('#smMach');
+await w.waitForSelector('#confirm:not(.hidden)');
+ok(/1 lượt/.test(await w.textContent('#confirm')) && /mạch cảnh/.test(await w.textContent('#confirm')), 'báo ước tính một lượt AI trước khi chạy');
+await w.click('#confirm .cf-ok');
+await w.waitForSelector('.story ol li', {timeout: 30000});
+ok((await w.$$('.story ol > li')).length === 5 && /Nên quay thêm/.test(await w.textContent('.story')), 'hiện 5 bước đúng trình tự và cảnh nên quay thêm');
+ok(!get().sample, 'chưa dựng gì trước khi anh xem mạch');
+await shot('mc-2-mach');
+// Máy thử không có thư viện nhạc trong app: đưa nhạc bằng đúng đường của nút chọn nhạc.
+await w.evaluate(async ([c, id, music]) => window.bs.sample('story', c, id, {music}), [C.channelId, C.id, song]);
+await w.waitForFunction(() => document.querySelector('.act-err') || (document.querySelector('#smPlayer') && !document.querySelector('.act.busy')), null, {timeout: 120000});
+const s = get().sample;
+ok(!get().error && s?.sec === 30 && s.music?.name === 'nhac.wav', `video đúng 30 giây, có nhạc ${get().error}`);
+const names = await w.$$eval('.tl-clip', (xs) => xs.map((x) => x.textContent));
+ok(names.length === 8 && NAMES.every((n, i) => names[i].includes(n)), 'timeline đúng trình tự: ' + names.join(' | '));
+ok(!names.some((x) => /x0\.|x[2-4]/.test(x)), 'không cảnh nào bị tua chậm hay tua nhanh');
+await shot('mc-3-dung');
+await w.click('.story summary');
+await w.click('#smStory');
+await w.waitForSelector('#confirm:not(.hidden)');
+ok(/thay bản đúng thứ tự cảnh/.test(await w.textContent('#confirm')), 'dựng lại thì hỏi trước');
+ok(!errors.length, 'không có lỗi giao diện ' + errors.join(' | '));
+await app.close();
+fs.rmSync(home, {recursive: true, force: true});

@@ -85,6 +85,7 @@ await w.click('[data-plan]');
 await w.waitForFunction(() => document.querySelector('.act-err') || (document.querySelector('#smPlayer') && !document.querySelector('.act.busy')), null, {timeout: 100000});
 ok(!state(A.id).error && (await w.$$('.tl-clip')).length === 4, 'máy dựng xong đủ 4 cảnh ' + state(A.id).error);
 ok(Math.abs(state(A.id).sample.sec - 30) < 0.05 && !spent(A.id), `video ${state(A.id).sample.sec.toFixed(2)} giây, không lượt AI nào`);
+ok(!state(A.id).sample.music, 'thư viện chỉ có bài 20 giây: vẫn dựng đúng thứ tự, không nhạc');
 await shot('gv-4-da-dung');
 ok(!errors.length, 'không có lỗi giao diện ' + errors.join(' | '));
 await app.close();
