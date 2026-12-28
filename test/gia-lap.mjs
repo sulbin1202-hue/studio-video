@@ -12,7 +12,7 @@ const tagAt = (prompt, f) => {
 const WORDS = 'máy này lắp xong chạy mát hơn hẳn vì mình chọn tản nhiệt tốt và đi dây gọn gàng ngay từ đầu nên luồng gió đi rất thoáng'.split(' ');
 const sentence = (n, k) => Array.from({length: n}, (_, i) => WORDS[(i + k) % WORDS.length]).join(' ');
 
-export const kindOf = (prompt) => (/bước ĐỌC SOURCE/.test(prompt) ? 'doc-source' : /bước ĐẶT TÊN CẢNH/.test(prompt) ? 'ten-canh' : /buổi HỌP/.test(prompt) ? 'hop' : /viết KỊCH BẢN/.test(prompt) ? 'kich-ban' : /SỬA kịch bản/.test(prompt) ? 'sua-kich-ban' : 'khac');
+export const kindOf = (prompt) => (/bước ĐỌC SOURCE/.test(prompt) ? 'doc-source' : /bước ĐẶT TÊN CẢNH/.test(prompt) ? 'ten-canh' : /bước XẾP MẠCH CẢNH/.test(prompt) ? 'mach-canh' : /buổi HỌP/.test(prompt) ? 'hop' : /viết KỊCH BẢN/.test(prompt) ? 'kich-ban' : /SỬA kịch bản/.test(prompt) ? 'sua-kich-ban' : 'khac');
 
 export function fakeClaude(calls = []) {
   return async (c) => {
@@ -34,6 +34,16 @@ export function fakeClaude(calls = []) {
     if (c.kind === 'ten-canh') {
       const ids = [...c.prompt.split('## Các cảnh')[1].matchAll(/^(\S+#\d+) \| /gm)].map((x) => x[1]);
       return {ok: true, structured: {ten: ids.map((id, i) => ({id, tag: tagAt(c.prompt, i / ids.length)}))}};
+    }
+    if (c.kind === 'mach-canh') {
+      // Mỗi tên cảnh một bước, theo thứ tự gặp trong danh sách.
+      const buoc = [];
+      for (const [, id, sec, ten] of c.prompt.split('## Các cảnh')[1].matchAll(/^(\S+#\d+) \| ([\d.]+)s \| [^|]*\| ([^:|]+):/gm)) {
+        let b = buoc.find((x) => x.ten === ten.trim());
+        if (!b) buoc.push((b = {ten: ten.trim(), canh: []}));
+        b.canh.push({id, giay: Math.min(3, Number(sec)), lay: b.canh.length ? 'cuoi' : 'dau'});
+      }
+      return {ok: true, structured: {buoc, thieu: [{sau: buoc[0]?.ten || '', can: 'cận tay bắt ốc'}]}};
     }
     if (c.kind === 'hop') {
       // AI cố đề xuất 3 phút (đúng kiểu lỗi bản 0.5): app phải giữ độ dài anh đặt.

@@ -2,6 +2,9 @@
 
 | Test ID | Ngày | Version | Input | Kỳ vọng | Thực tế | Kết quả |
 |---|---|---|---|---|---|---|
+| T-UI24-STORY | 2026-12-28 | 2.4.0 | `test/mach-canh.test.mjs` (mới, 4 ca), `e2e/mach-canh.mjs` (mới): xếp mạch, dựng có nhạc, sửa, xuất | đúng trình tự, đúng độ dài, một lượt AI | đạt. AI và clip giả: chứng minh luật và luồng, KHÔNG chứng minh Claude thật xếp mạch hay | PASS |
+| T-UI24-ALL | 2026-12-28 | 2.4.0 | `node --test` toàn bộ; sau đó sửa đường không có nhạc đủ dài và chạy lại 4 tệp test liên quan | mọi ca đạt | 298/298; 4 tệp chạy lại đạt | PASS (cloud Linux) |
+| T-UI24-E2E | 2026-12-28 | 2.4.0 | `giao-viec`, `xep-tay`, `man-dung`, `film`, `unify`, `ten-canh`, `smoke-dev`, `nhan-vien`, `office-life`, `office-idle`, `server-control`, `ui-ca-luong` (776 giây), `mach-canh` | mọi ca đạt | đạt cả 13. Lần đầu `giao-viec` đỏ vì lỗi thật (thư viện chỉ có bài ngắn thì không dựng), đã sửa; `xep-tay` đỏ vì đổi câu chữ | PASS |
 | T-UI231-MUSIC | 2026-12-27 | 2.3.1 | `test/nhac-dung-do-dai.test.mjs` (mới, 3 ca): đặt đúng 60 giây, bài 244 giây từ 70 đến 180 BPM; qua đúng app với nhạc tự chọn, duyệt, xuất | cắt vừa 60 giây, bài ngắn thì đổi bài | 3/3; file xuất 60,000 giây, 1800 khung, thời lượng, nhịp, nhạc đều PASS. Clip và nhạc giả | PASS |
 | T-UI231-ALL2 | 2026-12-27 | 2.3.1 | chạy lại sau khi sửa nhạc: `node --test` toàn bộ, `unify` có bản xuất, `xep-tay`, `giao-viec` | mọi ca đạt | 294/294, cả 3 e2e đạt | PASS (cloud Linux) |
 | T-UI231-ALL | 2026-12-27 | 2.3.1 | `node --test` toàn bộ | mọi ca đạt | 291/291 | PASS (cloud Linux) |

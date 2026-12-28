@@ -13,10 +13,10 @@ import {KIND, issue, reviewHash, approveScope} from './gates.mjs';
 import {compileBrief, preflight} from './engine/brief.mjs';
 import {analyzeSource, ANALYSIS_VERSION} from './engine/catalog.mjs';
 import {analyzeFile, ANALYZER} from './engine/music.mjs';
-import {planVelocity} from './engine/planner.mjs';
+import {musicWindow, planVelocity} from './engine/planner.mjs';
 import {ctHash, sample as valueAt, validate} from './engine/timeline.mjs';
 import {editCt} from './engine/ct-edit.mjs';
-import {arrangeCt, shotsInOrder} from './engine/arrange.mjs';
+import {arrangeCt, placeShot, shotsInOrder, snapToBeats} from './engine/arrange.mjs';
 import {CAMERA_VERSION, SHAKY, applyCam, isShaky, mainLayer, measureMotion, motionSpan, shakeOf, steadyBlock} from './engine/camera.mjs';
 import {renderVideo, chunksOf, pruneChunks} from './engine/render.mjs';
 import {runQa} from './engine/qa.mjs';
@@ -28,7 +28,7 @@ export {sampleMode};
 // Yêu cầu sáng tạo: QA chưa đạt thì anh được chấp nhận kèm lý do. Các yêu cầu còn lại là lỗi kỹ thuật hoặc sai brief, không vượt được.
 export const CREATIVE = Object.freeze(['speed-ramp', 'punch-zoom', 'flash', 'motion-effects', 'transitions', 'composition', 'color-grade', 'hero-shots', 'sfx', 'loudness']);
 
-export function briefOf(p, {logo = '', arranged = !!p.sample?.arranged} = {}) {
+export function briefOf(p, {logo = '', arranged = !!p.sample?.arranged, music = !arranged || !!p.sample?.music} = {}) {
   const L = lengthOf(p);
   const prod = productionOf(p);
   const tall = prod.aspect === '9:16';
@@ -48,7 +48,7 @@ export function briefOf(p, {logo = '', arranged = !!p.sample?.arranged} = {}) {
       ...(prod.vision ? [['source-product', 'MUST', 'Máy nhận diện có sản phẩm trong khung']] : []),
       ...(prod.pin ? [['opening', 'MUST', 'Mở đầu bằng đoạn anh ghim']] : []),
       ['no-voice', 'MUST', 'Không giọng, không sub'],
-      ...(arranged ? [['silent', 'MUST', 'Không nhạc, file không có tiếng']] : [['music', 'MUST', 'Có nhạc nền'], ['beat-sync', 'MUST', 'Cắt đúng nhịp nhạc']]),
+      ...(!music ? [['silent', 'MUST', 'Không nhạc, file không có tiếng']] : [['music', 'MUST', 'Có nhạc nền'], ['beat-sync', arranged ? 'SHOULD' : 'MUST', arranged ? 'Cắt gần nhịp nhạc, đúng mạch là chính' : 'Cắt đúng nhịp nhạc']]),
       ['no-filler', 'MUST', 'Không lặp, không đứng hình để lấp thời lượng'],
       ['preview-parity', 'MUST', 'Bản xuất giống bản đã duyệt'],
       ...(prod.logo ? [['logo', 'MUST', 'Có logo suốt video']] : []),
@@ -144,15 +144,15 @@ async function preview(ct, hash, {projDir, engine, signal, onProgress}) {
   return {file, hash, at: Date.now(), sec: r.renderSeconds, rendered: r.chunks.rendered, total: r.chunks.total, where: engine.where};
 }
 
-async function gather(p, x, onProgress, arranged = !!p.sample?.arranged) {
-  const brief = briefOf(p, {logo: x.logo, arranged});
+async function gather(p, x, onProgress, arranged = !!p.sample?.arranged, music = !arranged || !!p.sample?.music) {
+  const brief = briefOf(p, {logo: x.logo, arranged, music});
   const pf = preflight(brief);
   if (!pf.ok) throw Error('Engine chưa làm được yêu cầu bắt buộc: ' + pf.blockers.map((b) => b.text).join('; '));
   const src = sourcesOf(p, x.library, x.fileOf);
   if (!src.length) throw Error('Dự án chưa có footage dùng được.');
   const gone = src.filter((s) => !fs.existsSync(s.file));
   if (gone.length) throw Error('File footage không còn trên máy: ' + gone.slice(0, 4).map((s) => path.basename(s.file)).join(', '));
-  await readIds([...src.map((s) => s.file), ...(arranged ? [] : [x.music])], x.signal);
+  await readIds([...src.map((s) => s.file), ...(music && x.music ? [x.music] : [])], x.signal);
   if (brief.vision && !x.engine?.recognize) {
     const st = await x.vision?.status();
     if (!st?.available) throw Error('Chưa dùng được nhận diện hình trên máy này: ' + (st?.missing || ['chưa cài']).join('; ') + '. Anh cài thêm hoặc tắt yêu cầu này trong brief.');
@@ -201,12 +201,14 @@ const stacked = (p) => {
   return [...back, {whole, preview: whole.preview}].slice(-10);
 };
 
+const musicTag = (m) => ({file: m.file, name: path.basename(m.file), bpm: m.tempo.bpm, confidence: m.beatConfidence, id: m.fileHash});
+const musicMap = async (x) => ({...(await cached(x.cacheDir, keyFor(x.music, ANALYZER), () => x.engine.music(x.music, {signal: x.signal}))), file: x.music});
+
 // Dựng mới (hoặc dựng phương án khác khi seed đổi).
 export async function buildSample(p, x) {
   const say = x.onProgress || (() => {});
   const {brief, assets, src} = await gather(p, x, (f, name) => say(`Xem nguồn ${name}`, f * 40), false);
-  const music = await cached(x.cacheDir, keyFor(x.music, ANALYZER), () => x.engine.music(x.music, {signal: x.signal}));
-  music.file = x.music;
+  const music = await musicMap(x);
   say('Lên timeline theo nhịp', 41);
   const seed = p.sampleSeed || 7;
   const plan = planVelocity({brief, assets, music, seed});
@@ -214,20 +216,35 @@ export async function buildSample(p, x) {
   await settle(plan.ct, plan.ct.video, x, {auto: true, onProgress: (f) => say('Đo rung từng shot', 42 + f * 8)});
   const hash = keep(x.projDir, plan.ct);
   const pv = await preview(plan.ct, hash, {...x, onProgress: (f) => say('Dựng bản xem thử', 50 + f * 48)});
-  return {...p, reviewAt: 0, sample: {hash, ...summary(plan.ct), brief: brief.hash, input: inputHash(p, brief, src, music.fileHash), seed, builtAt: Date.now(), music: {file: x.music, name: path.basename(x.music), bpm: music.tempo.bpm, confidence: music.beatConfidence, id: music.fileHash}, rejected: plan.rejected.slice(0, 20), edits: 0, back: stacked(p), preview: pv}};
+  return {...p, reviewAt: 0, sample: {hash, ...summary(plan.ct), brief: brief.hash, input: inputHash(p, brief, src, music.fileHash), seed, builtAt: Date.now(), music: musicTag(music), rejected: plan.rejected.slice(0, 20), edits: 0, back: stacked(p), preview: pv}};
 }
 
-// Xếp tay: đúng thứ tự shot anh đưa vào, không nhạc. Không đưa danh sách thì mỗi đoạn một shot theo thứ tự đoạn trong dự án.
+// Xếp tay: đúng thứ tự shot đưa vào (anh xếp, mạch cảnh, bài của nhân viên). Có x.music thì điểm cắt dời về nhịp gần nhất, thứ tự
+// và tổng độ dài giữ nguyên, tốc độ thường, không hiệu ứng. Không đưa danh sách thì mỗi đoạn một shot theo thứ tự đoạn trong dự án.
 export async function arrangeSample(p, x, {shots = null} = {}) {
   const say = x.onProgress || (() => {});
-  const {brief, assets, src} = await gather(p, x, (f, name) => say(`Xem nguồn ${name}`, f * 40), true);
+  const {brief, assets, src} = await gather(p, x, (f, name) => say(`Xem nguồn ${name}`, f * 40), true, !!x.music);
   const open = new Set(src.flatMap((s) => s.ranges.map((r) => r.seg)));
   const list = shots?.length ? shots : shotsInOrder(x.library.filter((s) => open.has(s.id)), brief.duration.target);
-  const ct = arrangeCt({brief, assets, shots: list});
+  let music = null;
+  let cut = list;
+  const byId = new Map(x.library.map((s) => [s.id, s]));
+  if (x.music) {
+    const m = await musicMap(x);
+    const sec = list.reduce((a, s) => a + Number(s.sec), 0);
+    const win = musicWindow(m, {duration: {min: sec, max: sec, target: sec}});
+    if (win.error) throw Object.assign(Error('Chưa dựng được video mẫu: ' + win.error), {code: 'short-music'});
+    const inWin = (xs) => xs.map((b) => b.t - win.start).filter((t) => t >= 0 && t <= sec);
+    // Bài không rõ nhịp vẫn làm nhạc nền được, chỉ là không dời điểm cắt theo nó.
+    const clear = !m.warnings?.includes('beat-low-confidence');
+    music = {file: m.file, hash: m.fileHash, start: win.start, beats: clear ? inWin(m.beats) : [], downbeats: clear ? inWin(m.downbeats) : [], bpm: m.tempo.bpm, fadeSec: Math.min(3, 240 / m.tempo.bpm), tag: musicTag(m)};
+    cut = snapToBeats(list, music.beats, byId);
+  }
+  const ct = arrangeCt({brief, assets, shots: cut.map((s) => placeShot(s, byId.get(s.seg))), music});
   await settle(ct, ct.video, x, {auto: true, onProgress: (f) => say('Đo rung từng shot', 42 + f * 18)});
   const hash = keep(x.projDir, ct);
   const pv = await preview(ct, hash, {...x, onProgress: (f) => say('Dựng bản xem thử', 60 + f * 38)});
-  return {...p, reviewAt: 0, sample: {arranged: true, hash, ...summary(ct), brief: brief.hash, input: inputHash(p, brief, src, ''), seed: p.sampleSeed || 7, builtAt: Date.now(), music: null, rejected: [], edits: 0, back: stacked(p), preview: pv}};
+  return {...p, reviewAt: 0, sample: {arranged: true, hash, ...summary(ct), brief: brief.hash, input: inputHash(p, brief, src, music?.hash || ''), seed: p.sampleSeed || 7, builtAt: Date.now(), music: music?.tag || null, rejected: [], edits: 0, back: stacked(p), preview: pv}};
 }
 
 export async function editSample(p, x, op) {

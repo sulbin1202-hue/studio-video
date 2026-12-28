@@ -1,6 +1,11 @@
 # DECISION_LOG
 
 ## Đã quyết (từ anh Bin)
+- 2026-12-28: anh Bin xem video app dựng và báo không hiểu được: đang xé bịch ốc thì đóng nắp case, đang mở hộp nguồn thì đã đóng kính và lên đèn.
+  - Nguyên nhân gốc: "Dựng theo nhạc" chọn cảnh theo độ khác hình, độ rực và nhịp (`rank` trong planner), không đọc tên hay mô tả cảnh. Đây là U1-x đã ghi từ 23/12. Bộ này còn tự chạy chậm x0.6 ở đầu và cuối bài, tăng tốc ở cao trào, nên cảnh đầu kéo dài, cảnh sau chớp nhanh.
+  - Quyết định kỹ thuật (Claude): thêm bước "Xếp mạch cảnh" (`core/mach-canh.mjs`). AI chọn bước và cảnh, máy kiểm mã, trùng, thành phẩm lộ sớm, độ dài. Anh đọc mạch trước khi dựng.
+  - Quyết định kỹ thuật (Claude): bản đúng thứ tự nay có nhạc. Điểm cắt dời về nhịp gần nhất trong 0,6 giây, thứ tự và tổng độ dài giữ nguyên, tốc độ thường, không hiệu ứng. Khớp nhịp ở bản này là NÊN CÓ, không phải BẮT BUỘC.
+  - Quyết định kỹ thuật (Claude): "Cắt nhanh theo nhạc" giữ nguyên cho video khoe máy, ghi rõ là không theo trình tự.
 - 2026-12-27: anh Bin báo lỗi nhạc: đặt đúng 1 phút, bài 244 giây mà app báo "Nhạc không đủ dài cho 60–60 s".
   - Nguyên nhân gốc: `musicWindow` chỉ nhận điểm kết ở cuối cụm 4 ô nhịp hoặc cuối đoạn nhạc. Khoảng 60–60 gần như không có điểm nào rơi trúng, và câu báo lỗi đổ cho bài ngắn.
   - Quyết định kỹ thuật (Claude): vẫn ưu tiên kết ở ranh giới nhạc khi khoảng cho phép. Không có thì kết đúng độ dài anh đặt, nhạc nhỏ dần trong ô nhịp cuối.

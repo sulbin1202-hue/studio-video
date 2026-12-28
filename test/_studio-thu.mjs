@@ -16,7 +16,7 @@ export const ff = (args) => {
 };
 export const beat = (say, id = 'f1#01', sec = 6) => ({say, cam: '', speed: 1, footage: id ? [{id, sec}] : []});
 // ---------- Studio thật (ffmpeg thật, AI/giọng không gọi) ----------
-export function setup({bin = FF} = {}) {
+export function setup({bin = FF, ai = null} = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bs-p0a-'));
   const data = path.join(root, 'du-lieu');
   const engine = path.join(root, 'bo-dung');
@@ -31,7 +31,7 @@ export function setup({bin = FF} = {}) {
   const ch = saveChannel(data, {...blankChannel('Kênh thử'), topic: 'PC', engineDir: engine}).channel;
   const studio = createStudio({
     config: () => ({dataDir: data, legacyStudioDir: '', models: {chat: 'sonnet', script: 'sonnet', scan: 'haiku'}, aiSource: 'plan', render: {w: 160, h: 90, fps: 10, crf: 35}}),
-    ai: async () => {
+    ai: ai || async function () {
       throw new Error('P0A test không được gọi AI');
     },
     fetch: async () => {
