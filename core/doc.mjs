@@ -398,7 +398,19 @@ export function skipRead(p, {now = Date.now()} = {}) {
 }
 
 // Thứ tự mặc định: theo vai trò cảnh, rồi giờ quay, rồi vị trí trong clip.
+// Đủ giờ quay thì xếp xuôi theo giờ quay: đó là trình tự thật của công việc. Gom theo vai trò (mọi cảnh mở hộp lên trước rồi
+// mới lắp) làm đồ đã lắp bỗng biến mất rồi hiện lại (28/12). Thiếu giờ quay thì đành theo vai trò.
 export function defaultOrder(segments, clipMeta = new Map()) {
+  const clips = [...new Set(segments.map((s) => s.clip))];
+  const times = clips.map((c) => clipMeta.get(c)?.created || 0);
+  if (clips.length > 1 && times.every((t) => t > 0) && new Set(times).size === times.length)
+    return [...segments].sort((a, b) => clipMeta.get(a.clip).created - clipMeta.get(b.clip).created || a.from - b.from).map((s) => s.id);
+  return roleOrder(segments, clipMeta);
+}
+export const clipMetaOf = (p) => new Map(nguonOf(p).clips.map((c, i) => [c.kind === 'kho' ? c.clip : c.key, {created: c.created || 0, pos: i}]));
+
+// Thứ tự gợi ý của các bản trước 2.5.0: còn dùng khi thiếu giờ quay, và để biết thứ tự đã lưu là máy xếp hay anh tự kéo.
+export function roleOrder(segments, clipMeta = new Map()) {
   const at = (s) => clipMeta.get(s.clip)?.created || 0;
   const pos = (s) => clipMeta.get(s.clip)?.pos ?? 0;
   return [...segments]
